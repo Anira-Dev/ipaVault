@@ -68,6 +68,7 @@ type PurchasesResultDTO struct {
 type VersionListDTO struct {
 	BundleID                   string                        `json:"bundleID"`
 	ExternalVersionIdentifiers []string                      `json:"externalVersionIdentifiers"`
+	SourceID                   string                        `json:"sourceId,omitempty"`
 	SourceName                 string                        `json:"sourceName,omitempty"`
 	PreloadedMetadata          map[string]VersionMetadataDTO `json:"preloadedMetadata,omitempty"`
 }
@@ -180,8 +181,10 @@ type App struct {
 
 func NewApp() *App {
 	ps := loadProfilesFromDisk()
+	cfg := loadSettings()
+	_ = applyProxySetting(cfg.ProxyURL)
 	return &App{
-		settings:        loadSettings(),
+		settings:        cfg,
 		itunes:          newItunesCache(),
 		downloads:       make(map[string]*DownloadTaskDTO),
 		cancels:         make(map[string]context.CancelFunc),
@@ -287,6 +290,10 @@ func (a *App) UpdateSettings(next AppSettings) (AppSettings, error) {
 		next.MaxConcurrentDownloads = 5
 	}
 	next.VersionSources = normalizeVersionSources(next.VersionSources)
+	next.ProxyURL = strings.TrimSpace(next.ProxyURL)
+	if err := applyProxySetting(next.ProxyURL); err != nil {
+		return a.GetSettings(), err
+	}
 
 	a.mu.Lock()
 	a.settings = next
@@ -693,12 +700,34 @@ func (a *App) SearchPurchases(query string, page int, maxResults int, platformVa
 }
 
 func (a *App) ListVersions(appID int64, bundleID string, platformValue string) (VersionListDTO, error) {
+	return a.ListVersionsFromSource(appID, bundleID, platformValue, "")
+}
+
+func (a *App) ListVersionsFromSource(appID int64, bundleID string, platformValue string, sourceID string) (VersionListDTO, error) {
 	platform, err := appstore.ParsePlatform(platformValue)
 	if err != nil {
 		return VersionListDTO{}, err
 	}
 
 	sources := normalizeVersionSources(a.GetSettings().VersionSources)
+	requestedID := strings.TrimSpace(sourceID)
+	if strings.EqualFold(requestedID, "auto") {
+		requestedID = ""
+	}
+	if requestedID != "" {
+		var matched []VersionSourceConfig
+		for _, s := range sources {
+			if s.ID == requestedID {
+				s.Enabled = true // explicitly selected by user in AppDetailSheet
+				matched = append(matched, s)
+				break
+			}
+		}
+		if len(matched) == 0 {
+			return VersionListDTO{}, fmt.Errorf("version source %q not found", requestedID)
+		}
+		sources = matched
+	}
 
 	var (
 		store   appstore.AppStore
@@ -746,6 +775,7 @@ func (a *App) ListVersions(appID int64, bundleID string, platformValue string) (
 				return VersionListDTO{
 					BundleID:                   target.BundleID,
 					ExternalVersionIdentifiers: out.ExternalVersionIdentifiers,
+					SourceID:                   src.ID,
 					SourceName:                 src.Name,
 				}, nil
 			}
@@ -757,6 +787,9 @@ func (a *App) ListVersions(appID int64, bundleID string, platformValue string) (
 
 		// Third-party historical version archive source (iOS / iPadOS / etc.)
 		if platform == appstore.PlatformMacOS {
+			if requestedID != "" {
+				lastErr = errors.New("third-party version archives only index iOS/iPadOS apps")
+			}
 			continue
 		}
 		ids, preloaded, tErr := fetchThirdPartyVersions(a.ctx, src, target.ID)
@@ -765,6 +798,7 @@ func (a *App) ListVersions(appID int64, bundleID string, platformValue string) (
 			return VersionListDTO{
 				BundleID:                   target.BundleID,
 				ExternalVersionIdentifiers: ids,
+				SourceID:                   src.ID,
 				SourceName:                 src.Name,
 				PreloadedMetadata:          preloaded,
 			}, nil
@@ -1162,6 +1196,7 @@ func (a *App) runDownload(
 	var lastErr error
 	purchaseRequired := false
 	purchased := false
+	justPurchased := false
 
 	err := retry.Do(func() error {
 		if errors.Is(lastErr, appstore.ErrPasswordTokenExpired) {
@@ -1225,6 +1260,7 @@ func (a *App) runDownload(
 			}
 			purchaseRequired = false
 			purchased = true
+			justPurchased = true
 			a.addLog("success", "download", "License acquired", req.App.BundleID)
 		}
 
@@ -1274,16 +1310,56 @@ func (a *App) runDownload(
 			}
 		}
 
-		out, dErr := store.Download(appstore.DownloadInput{
-			Context:           ctx,
-			Account:           acc,
-			App:               target,
-			OutputPath:        outputFile,
-			Progress:          bar,
-			ExternalVersionID: resolvedExtVerID,
-			Platform:          platform,
-			ApplySinfs:        true,
-		})
+		var (
+			out  appstore.DownloadOutput
+			dErr error
+		)
+		downloadWithBackoff := func() (appstore.DownloadOutput, error) {
+			res, err := store.Download(appstore.DownloadInput{
+				Context:           ctx,
+				Account:           acc,
+				App:               target,
+				OutputPath:        outputFile,
+				Progress:          bar,
+				ExternalVersionID: resolvedExtVerID,
+				Platform:          platform,
+				ApplySinfs:        true,
+			})
+			if err == nil || !justPurchased || !errors.Is(err, appstore.ErrLicenseRequired) {
+				return res, err
+			}
+			// Apple's storefront can take a moment to propagate a freshly acquired free license
+			// before historical version downloads succeed — retry with gentle stepped backoff.
+			for _, delay := range []time.Duration{
+				350 * time.Millisecond,
+				800 * time.Millisecond,
+				1600 * time.Millisecond,
+				3000 * time.Millisecond,
+			} {
+				select {
+				case <-ctx.Done():
+					return res, ctx.Err()
+				case <-time.After(delay):
+				}
+				res, err = store.Download(appstore.DownloadInput{
+					Context:           ctx,
+					Account:           acc,
+					App:               target,
+					OutputPath:        outputFile,
+					Progress:          bar,
+					ExternalVersionID: resolvedExtVerID,
+					Platform:          platform,
+					ApplySinfs:        true,
+				})
+				if err == nil || !errors.Is(err, appstore.ErrLicenseRequired) {
+					return res, err
+				}
+			}
+			return res, err
+		}
+
+		out, dErr = downloadWithBackoff()
+		justPurchased = false
 		close(stopPoll)
 		if dErr != nil {
 			return dErr
@@ -1297,6 +1373,22 @@ func (a *App) runDownload(
 			if sErr := store.ReplicateSinf(appstore.ReplicateSinfInput{Sinfs: out.Sinfs, PackagePath: out.DestinationPath}); sErr != nil {
 				return sErr
 			}
+		}
+
+		if platform != appstore.PlatformMacOS && strings.EqualFold(filepath.Ext(out.DestinationPath), ".ipa") && a.GetSettings().StripMetadataOnDownload {
+			a.updateDownload(taskID, func(t *DownloadTaskDTO) {
+				t.Stage = "stripping"
+				t.StatusMessage = "Stripping iTunesMetadata.plist to block updates…"
+			})
+			strippedPath, stripErr := stripITunesMetadataFromIPA(out.DestinationPath)
+			if stripErr != nil {
+				return fmt.Errorf("failed to strip iTunesMetadata.plist: %w", stripErr)
+			}
+			if repErr := replaceFileAcrossVolumes(strippedPath, out.DestinationPath); repErr != nil {
+				_ = os.Remove(strippedPath)
+				return fmt.Errorf("failed to save no-update IPA: %w", repErr)
+			}
+			a.addLog("info", "download", "Stripped iTunesMetadata.plist (no-update IPA)", filepath.Base(out.DestinationPath))
 		}
 
 		a.updateDownload(taskID, func(t *DownloadTaskDTO) {
@@ -1315,7 +1407,7 @@ func (a *App) runDownload(
 		retry.LastErrorOnly(true),
 		retry.DelayType(retry.FixedDelay),
 		retry.Delay(time.Millisecond),
-		retry.Attempts(3),
+		retry.Attempts(4),
 		retry.RetryIf(func(err error) bool {
 			lastErr = err
 			if errors.Is(err, context.Canceled) {
@@ -1382,4 +1474,39 @@ func sanitizeDisplayFileName(input string) string {
 		return "app"
 	}
 	return out
+}
+
+// replaceFileAcrossVolumes moves src to dst, falling back to same-directory temp copy
+// when src (e.g. %TEMP% on C:) and dst (e.g. Downloads on D:) live on different drives.
+func replaceFileAcrossVolumes(src, dst string) error {
+	if err := os.Rename(src, dst); err == nil {
+		return nil
+	}
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+
+	tmpDst := dst + ".noupdate.tmp"
+	out, err := os.OpenFile(tmpDst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		out.Close()
+		_ = os.Remove(tmpDst)
+		return err
+	}
+	if err := out.Close(); err != nil {
+		_ = os.Remove(tmpDst)
+		return err
+	}
+	_ = in.Close()
+	if err := os.Rename(tmpDst, dst); err != nil {
+		_ = os.Remove(tmpDst)
+		return err
+	}
+	_ = os.Remove(src)
+	return nil
 }

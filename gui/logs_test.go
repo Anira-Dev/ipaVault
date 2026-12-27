@@ -479,3 +479,29 @@ func TestMigrateLegacyConfigFiles(t *testing.T) {
 		t.Fatalf("expected ipatool-gui.log to migrate to ipavault.log, got %q err=%v", string(gotLog), err)
 	}
 }
+
+func TestValidateProxyURLAndAgzyParsing(t *testing.T) {
+	if u, err := validateProxyURL(""); err != nil || u != nil {
+		t.Fatalf("empty proxy should be allowed: u=%v err=%v", u, err)
+	}
+	for _, valid := range []string{"http://127.0.0.1:7890", "https://proxy.local:8443", "socks5://127.0.0.1:1080", "socks5h://127.0.0.1:1080"} {
+		if u, err := validateProxyURL(valid); err != nil || u == nil {
+			t.Fatalf("expected valid proxy %q, got err=%v", valid, err)
+		}
+	}
+	for _, bad := range []string{"ftp://127.0.0.1:21", "127.0.0.1:7890", "http://"} {
+		if _, err := validateProxyURL(bad); err == nil {
+			t.Fatalf("expected invalid proxy %q to fail", bad)
+		}
+	}
+
+	// Agzy-style response fields (versionId, bundleShortVersionString, createTime, fileSizeBytes)
+	agzy := `{"code":200,"data":[{"versionId":"896092910","bundleShortVersionString":"8.0.81","createTime":"2026-12-04 01:40:57","fileSizeBytes":1035009024},{"versionId":"893607403","bundleShortVersionString":"8.0.80","createTime":"2026-10-24 01:40:03","fileSizeBytes":998750208}]}`
+	ids, meta, err := parseThirdPartyVersionResponse([]byte(agzy))
+	if err != nil || len(ids) != 2 || ids[0] != "893607403" || ids[1] != "896092910" {
+		t.Fatalf("unexpected Agzy parse: ids=%v err=%v", ids, err)
+	}
+	if meta["896092910"].DisplayVersion != "8.0.81" || meta["896092910"].SizeBytes != 1035009024 {
+		t.Fatalf("unexpected Agzy meta: %+v", meta["896092910"])
+	}
+}

@@ -4,6 +4,7 @@ import {
   AlertCircle,
   Bookmark,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -50,6 +51,7 @@ import {
   DEMO_ACCOUNT,
   DEMO_APPS,
   PLATFORM_OPTIONS,
+  extractAppIdFromSearch,
   formatBytes,
   formatCountryRegion,
   formatDate,
@@ -91,6 +93,8 @@ const settings = ref<AppSettings>({
   autoLoadVersionMetadata: true,
   maxConcurrentDownloads: 2,
   privacyMode: false,
+  stripMetadataOnDownload: false,
+  proxyUrl: '',
 });
 
 const keychainPassphrase = ref('');
@@ -160,11 +164,72 @@ const purchasesError = ref('');
 let purchasesSearchTimer: ReturnType<typeof setTimeout> | null = null;
 
 // Downloads state
+const DOWNLOADS_GROUPED_KEY = 'ipavault.downloadsGrouped.v1';
 const downloads = ref<DownloadTask[]>([]);
 const localPackages = ref<LocalPackage[]>([]);
 const loadingLocalPackages = ref(false);
 const pendingDeletePkgPath = ref<string | null>(null);
+const downloadsGrouped = ref<boolean>(localStorage.getItem(DOWNLOADS_GROUPED_KEY) !== 'false');
+const expandedPackageGroups = ref<Record<string, boolean>>({});
 let pendingDeleteTimer: ReturnType<typeof setTimeout> | null = null;
+
+function setDownloadsGrouped(grouped: boolean) {
+  downloadsGrouped.value = grouped;
+  try {
+    localStorage.setItem(DOWNLOADS_GROUPED_KEY, grouped ? 'true' : 'false');
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function togglePackageGroup(key: string) {
+  expandedPackageGroups.value = {
+    ...expandedPackageGroups.value,
+    [key]: !expandedPackageGroups.value[key],
+  };
+}
+
+interface LocalPackageGroup {
+  key: string;
+  appName: string;
+  bundleID?: string;
+  artworkUrl?: string;
+  macIcon: boolean;
+  totalSizeBytes: number;
+  latestModifiedAt: string;
+  packages: LocalPackage[];
+}
+
+const groupedLocalPackages = computed<LocalPackageGroup[]>(() => {
+  const map = new Map<string, LocalPackageGroup>();
+  for (const pkg of localPackages.value) {
+    const key = pkg.bundleID
+      ? pkg.bundleID.toLowerCase()
+      : pkg.appId
+        ? `id:${pkg.appId}`
+        : `name:${pkg.appName.toLowerCase()}`;
+    let group = map.get(key);
+    if (!group) {
+      group = {
+        key,
+        appName: pkg.appName,
+        bundleID: pkg.bundleID,
+        artworkUrl: pkg.artworkUrl,
+        macIcon: pkg.ext === '.pkg' || pkg.platform === 'macos',
+        totalSizeBytes: 0,
+        latestModifiedAt: pkg.modifiedAt,
+        packages: [],
+      };
+      map.set(key, group);
+    }
+    group.packages.push(pkg);
+    group.totalSizeBytes += pkg.sizeBytes;
+    if (!group.artworkUrl && pkg.artworkUrl) group.artworkUrl = pkg.artworkUrl;
+    if (!group.bundleID && pkg.bundleID) group.bundleID = pkg.bundleID;
+    if (pkg.modifiedAt > group.latestModifiedAt) group.latestModifiedAt = pkg.modifiedAt;
+  }
+  return Array.from(map.values());
+});
 
 // Devices & Native Install state
 const devices = ref<AppleDevice[]>([]);
@@ -210,6 +275,7 @@ function localizedPrice(appItem: AppInfo): string {
 
 function localizedDownloadStatus(task: DownloadTask): string {
   if (task.error) return task.error;
+  if (task.stage === 'stripping') return t('downloads.stageStripping');
   if (task.stage === 'signing') return t('downloads.stageSigning');
   switch (task.status) {
     case 'queued':
@@ -412,6 +478,18 @@ async function runSearch(overrideTerm?: string) {
       });
       searchResults.value = filtered.length > 0 ? filtered : DEMO_APPS.slice(0, 4);
       return;
+    }
+
+    const directAppId = extractAppIdFromSearch(query);
+    if (directAppId) {
+      try {
+        const lookedUp = await wailsBridge.lookupApp(directAppId, '', platform.value);
+        searchResults.value = [lookedUp];
+        selectedApp.value = lookedUp;
+        return;
+      } catch {
+        // Fall back to standard catalog search if direct ID lookup fails
+      }
     }
 
     const res = await wailsBridge.search(query, platform.value, 24);
@@ -882,7 +960,12 @@ async function handleExportLogs() {
 
 async function handleUpdateSettings(patch: Partial<AppSettings>) {
   const next: AppSettings = { ...settings.value, ...patch };
-  settings.value = await wailsBridge.updateSettings(next);
+  try {
+    settings.value = await wailsBridge.updateSettings(next);
+  } catch (err) {
+    notify(err instanceof Error ? err.message : String(err));
+    return;
+  }
   if (patch.language !== undefined) {
     setLanguagePreference(patch.language);
   }
@@ -2050,10 +2133,222 @@ watch(platform, () => {
               </template>
 
               <template v-if="localPackages.length > 0">
-                <div class="list-section-header">
-                  {{ t('downloads.localSection') }} ({{ localPackages.length }})
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap">
+                  <div class="list-section-header" style="padding-bottom: 6px">
+                    {{ t('downloads.localSection') }} ({{ localPackages.length }})
+                  </div>
+                  <div class="segmented" role="group">
+                    <button
+                      type="button"
+                      :aria-pressed="downloadsGrouped"
+                      @click="setDownloadsGrouped(true)"
+                    >
+                      {{ t('downloads.viewGrouped') }}
+                    </button>
+                    <button
+                      type="button"
+                      :aria-pressed="!downloadsGrouped"
+                      @click="setDownloadsGrouped(false)"
+                    >
+                      {{ t('downloads.viewList') }}
+                    </button>
+                  </div>
                 </div>
-                <div class="list">
+
+                <!-- Grouped by App view -->
+                <div v-if="downloadsGrouped" class="list">
+                  <template v-for="grp in groupedLocalPackages" :key="grp.key">
+                    <!-- Single-version app: render directly without extra nesting -->
+                    <div
+                      v-if="grp.packages.length === 1"
+                      class="list-row list-row--interactive"
+                      @click="inspectedPackagePath = grp.packages[0].path"
+                    >
+                      <AppIcon
+                        :name="grp.packages[0].appName"
+                        :artwork-url="grp.packages[0].artworkUrl"
+                        :size="44"
+                        :mac-icon="grp.macIcon"
+                      />
+                      <div class="list-row__main">
+                        <div class="list-row__title" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+                          <span>{{ grp.packages[0].appName }}</span>
+                          <span v-if="grp.packages[0].version" class="status-pill">v{{ grp.packages[0].version }}</span>
+                          <span class="status-pill">{{ formatBytes(grp.packages[0].sizeBytes) }}</span>
+                          <span
+                            v-if="grp.packages[0].ext === '.ipa' && grp.packages[0].hasStoreMetadata === false"
+                            class="tag-pill"
+                          >
+                            {{ t('downloads.noUpdatesBadge') }}
+                          </span>
+                        </div>
+                        <div class="list-row__subtitle">
+                          <span class="mono">{{ grp.packages[0].fileName }}</span>
+                          <span> · {{ formatDate(grp.packages[0].modifiedAt) }}</span>
+                          <span v-if="grp.packages[0].bundleID" class="mono"> · {{ grp.packages[0].bundleID }}</span>
+                        </div>
+                      </div>
+                      <div class="list-row__trailing">
+                        <button
+                          type="button"
+                          class="icon-btn"
+                          :aria-label="t('downloads.inspectPackage')"
+                          :title="t('downloads.inspectPackage')"
+                          @click.stop="inspectedPackagePath = grp.packages[0].path"
+                        >
+                          <Info :size="15" />
+                        </button>
+                        <button
+                          v-if="grp.packages[0].ext === '.ipa'"
+                          type="button"
+                          class="btn btn--prominent"
+                          @click.stop="openInstallSheet(grp.packages[0].path, grp.packages[0].appName)"
+                        >
+                          <Smartphone :size="14" />
+                          {{ t('downloads.installToDevice') }}
+                        </button>
+                        <button
+                          type="button"
+                          class="btn btn--tinted"
+                          @click.stop="wailsBridge.revealFile(grp.packages[0].path)"
+                        >
+                          {{ t('downloads.showInFolder') }}
+                        </button>
+                        <button
+                          v-if="pendingDeletePkgPath === grp.packages[0].path"
+                          type="button"
+                          class="btn btn--destructive"
+                          @click.stop="handleDeleteLocalPackage(grp.packages[0])"
+                        >
+                          {{ t('downloads.confirmDelete') }}
+                        </button>
+                        <button
+                          v-else
+                          type="button"
+                          class="icon-btn"
+                          :aria-label="t('downloads.deletePackage')"
+                          :title="t('downloads.deletePackage')"
+                          @click.stop="handleDeleteLocalPackage(grp.packages[0])"
+                        >
+                          <Trash2 :size="14" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <!-- Multi-version app group: expandable header + version sub-rows -->
+                    <template v-else>
+                      <div
+                        class="list-row list-row--interactive"
+                        @click="togglePackageGroup(grp.key)"
+                      >
+                        <AppIcon
+                          :name="grp.appName"
+                          :artwork-url="grp.artworkUrl"
+                          :size="44"
+                          :mac-icon="grp.macIcon"
+                        />
+                        <div class="list-row__main">
+                          <div class="list-row__title" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+                            <span>{{ grp.appName }}</span>
+                            <span class="tag-pill">{{ t('downloads.versionsCount', { count: grp.packages.length }) }}</span>
+                            <span class="status-pill">{{ formatBytes(grp.totalSizeBytes) }}</span>
+                          </div>
+                          <div class="list-row__subtitle">
+                            <span>
+                              {{
+                                grp.packages
+                                  .slice(0, 4)
+                                  .map((p) => (p.version ? `v${p.version}` : p.fileName))
+                                  .join(' · ')
+                              }}
+                            </span>
+                            <span v-if="grp.bundleID" class="mono"> · {{ grp.bundleID }}</span>
+                          </div>
+                        </div>
+                        <div class="list-row__trailing">
+                          <ChevronDown
+                            :size="16"
+                            style="color: var(--label-2); transition: transform 0.16s ease"
+                            :style="{ transform: expandedPackageGroups[grp.key] ? 'rotate(180deg)' : 'rotate(0deg)' }"
+                          />
+                        </div>
+                      </div>
+
+                      <div
+                        v-for="pkg in expandedPackageGroups[grp.key] ? grp.packages : []"
+                        :key="pkg.path"
+                        class="list-row list-row--interactive"
+                        style="padding-left: 44px; background: var(--bg-2)"
+                        @click="inspectedPackagePath = pkg.path"
+                      >
+                        <div class="list-row__main">
+                          <div class="list-row__title" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+                            <span v-if="pkg.version" class="status-pill">v{{ pkg.version }}</span>
+                            <span class="status-pill">{{ formatBytes(pkg.sizeBytes) }}</span>
+                            <span
+                              v-if="pkg.ext === '.ipa' && pkg.hasStoreMetadata === false"
+                              class="tag-pill"
+                            >
+                              {{ t('downloads.noUpdatesBadge') }}
+                            </span>
+                          </div>
+                          <div class="list-row__subtitle">
+                            <span class="mono">{{ pkg.fileName }}</span>
+                            <span> · {{ formatDate(pkg.modifiedAt) }}</span>
+                          </div>
+                        </div>
+                        <div class="list-row__trailing">
+                          <button
+                            type="button"
+                            class="icon-btn"
+                            :aria-label="t('downloads.inspectPackage')"
+                            :title="t('downloads.inspectPackage')"
+                            @click.stop="inspectedPackagePath = pkg.path"
+                          >
+                            <Info :size="15" />
+                          </button>
+                          <button
+                            v-if="pkg.ext === '.ipa'"
+                            type="button"
+                            class="btn btn--prominent"
+                            @click.stop="openInstallSheet(pkg.path, pkg.appName)"
+                          >
+                            <Smartphone :size="14" />
+                            {{ t('downloads.installToDevice') }}
+                          </button>
+                          <button
+                            type="button"
+                            class="btn btn--tinted"
+                            @click.stop="wailsBridge.revealFile(pkg.path)"
+                          >
+                            {{ t('downloads.showInFolder') }}
+                          </button>
+                          <button
+                            v-if="pendingDeletePkgPath === pkg.path"
+                            type="button"
+                            class="btn btn--destructive"
+                            @click.stop="handleDeleteLocalPackage(pkg)"
+                          >
+                            {{ t('downloads.confirmDelete') }}
+                          </button>
+                          <button
+                            v-else
+                            type="button"
+                            class="icon-btn"
+                            :aria-label="t('downloads.deletePackage')"
+                            :title="t('downloads.deletePackage')"
+                            @click.stop="handleDeleteLocalPackage(pkg)"
+                          >
+                            <Trash2 :size="14" />
+                          </button>
+                        </div>
+                      </div>
+                    </template>
+                  </template>
+                </div>
+
+                <!-- Flat list view -->
+                <div v-else class="list">
                   <div
                     v-for="pkg in localPackages"
                     :key="pkg.path"
@@ -2071,6 +2366,12 @@ watch(platform, () => {
                         <span>{{ pkg.appName }}</span>
                         <span v-if="pkg.version" class="status-pill">v{{ pkg.version }}</span>
                         <span class="status-pill">{{ formatBytes(pkg.sizeBytes) }}</span>
+                        <span
+                          v-if="pkg.ext === '.ipa' && pkg.hasStoreMetadata === false"
+                          class="tag-pill"
+                        >
+                          {{ t('downloads.noUpdatesBadge') }}
+                        </span>
                       </div>
                       <div class="list-row__subtitle">
                         <span class="mono">{{ pkg.fileName }}</span>
@@ -2397,6 +2698,7 @@ watch(platform, () => {
       :demo-mode="settings.demoMode"
       :auto-load-versions="settings.autoLoadVersionMetadata"
       :account-country="account?.country"
+      :version-sources="settings.versionSources"
       @close="selectedApp = null"
       @download="handleStartDownload"
       @purchase="handlePurchase"

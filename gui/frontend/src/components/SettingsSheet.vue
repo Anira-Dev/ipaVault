@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import { ArrowDown, ArrowUp, Download, FolderOpen, Loader2, Plus, RefreshCw, RotateCcw, Trash2, Upload, X } from 'lucide-vue-next';
 import { wailsBridge } from '../bridge';
 import { useI18n } from '../i18n';
@@ -44,6 +44,50 @@ const importingBackup = ref(false);
 const showAddSource = ref(false);
 const newSourceName = ref('');
 const newSourceUrl = ref('');
+
+const proxyInput = ref(props.settings.proxyUrl || '');
+const testingProxy = ref(false);
+const proxyTestResult = ref<{ ok: boolean; text: string } | null>(null);
+
+watch(
+  () => props.settings.proxyUrl,
+  (next) => {
+    proxyInput.value = next || '';
+  },
+);
+
+function handleSaveProxy() {
+  proxyTestResult.value = null;
+  const val = proxyInput.value.trim();
+  if (val && !/^(https?|socks5h?):\/\/.+/i.test(val)) {
+    proxyTestResult.value = {
+      ok: false,
+      text: t('settings.proxyTestFail', { error: 'http:// / https:// / socks5://' }),
+    };
+    return;
+  }
+  emit('updateSettings', { proxyUrl: val });
+  emit('notify', t('settings.proxySaved'));
+}
+
+async function handleTestProxy() {
+  if (testingProxy.value) return;
+  testingProxy.value = true;
+  proxyTestResult.value = null;
+  try {
+    const ms = await wailsBridge.testProxy(proxyInput.value.trim());
+    proxyTestResult.value = { ok: true, text: t('settings.proxyTestOk', { ms }) };
+  } catch (err) {
+    proxyTestResult.value = {
+      ok: false,
+      text: t('settings.proxyTestFail', {
+        error: err instanceof Error ? err.message : String(err),
+      }),
+    };
+  } finally {
+    testingProxy.value = false;
+  }
+}
 
 function commitSources(next: VersionSourceConfig[]) {
   emit('updateSettings', { versionSources: next });
@@ -296,6 +340,85 @@ async function handleImportBackup() {
                 >
                   {{ n }}
                 </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="list-row">
+            <div class="list-row__main">
+              <div class="list-row__title">{{ t('settings.stripOnDownload') }}</div>
+              <div class="list-row__subtitle">
+                {{ t('settings.stripOnDownloadDesc') }}
+              </div>
+            </div>
+            <div class="list-row__trailing">
+              <button
+                type="button"
+                role="switch"
+                class="switch"
+                :aria-checked="settings.stripMetadataOnDownload"
+                :aria-label="t('settings.stripOnDownload')"
+                @click="
+                  emit('updateSettings', {
+                    stripMetadataOnDownload: !settings.stripMetadataOnDownload,
+                  })
+                "
+              />
+            </div>
+          </div>
+        </div>
+
+        <div class="list-section-header">{{ t('settings.networkSection') }}</div>
+        <div class="list" style="margin-bottom: 14px">
+          <div class="list-row" style="display: block">
+            <div class="field-group" style="margin-bottom: 0">
+              <label for="proxy-url-input" class="field-label">
+                {{ t('settings.proxyLabel') }}
+              </label>
+              <div style="display: flex; gap: 8px; align-items: center">
+                <input
+                  id="proxy-url-input"
+                  v-model="proxyInput"
+                  type="text"
+                  class="field mono"
+                  style="flex: 1"
+                  :placeholder="t('settings.proxyPlaceholder')"
+                  @keydown.enter.prevent="handleSaveProxy"
+                />
+                <button
+                  type="button"
+                  class="btn btn--tinted"
+                  @click="handleSaveProxy"
+                >
+                  {{ t('settings.proxySave') }}
+                </button>
+                <button
+                  v-if="isNative"
+                  type="button"
+                  class="btn btn--plain"
+                  :disabled="testingProxy"
+                  @click="handleTestProxy"
+                >
+                  <Loader2 v-if="testingProxy" :size="13" class="spin" />
+                  {{ t('settings.proxyTest') }}
+                </button>
+              </div>
+              <div
+                style="
+                  margin-top: 6px;
+                  font-size: var(--text-caption-1);
+                  color: var(--label-2);
+                  line-height: 1.45;
+                "
+              >
+                {{ t('settings.proxyDesc') }}
+              </div>
+              <div
+                v-if="proxyTestResult"
+                style="margin-top: 4px; font-size: var(--text-caption-1)"
+                :style="{ color: proxyTestResult.ok ? 'var(--green)' : 'var(--red)' }"
+              >
+                {{ proxyTestResult.text }}
               </div>
             </div>
           </div>

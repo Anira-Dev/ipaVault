@@ -58,7 +58,14 @@ interface WailsAppBindings {
     forceRefresh: boolean,
   ) => Promise<PurchasesResult>;
   ListVersions: (appID: number, bundleID: string, platform: string) => Promise<VersionListResult>;
+  ListVersionsFromSource: (
+    appID: number,
+    bundleID: string,
+    platform: string,
+    sourceID: string,
+  ) => Promise<VersionListResult>;
   CheckVersionSource: (src: VersionSourceConfig) => Promise<VersionSourceCheckResult>;
+  TestProxy: (proxyURL: string) => Promise<string>;
   GetVersionMetadata: (
     appID: number,
     bundleID: string,
@@ -166,6 +173,8 @@ export const wailsBridge = {
         autoLoadVersionMetadata: true,
         maxConcurrentDownloads: 2,
         privacyMode: false,
+        stripMetadataOnDownload: false,
+        proxyUrl: '',
         versionSources: DEFAULT_VERSION_SOURCES,
       };
     }
@@ -177,6 +186,8 @@ export const wailsBridge = {
       autoLoadVersionMetadata: loaded.autoLoadVersionMetadata ?? true,
       maxConcurrentDownloads: loaded.maxConcurrentDownloads || 2,
       privacyMode: Boolean(loaded.privacyMode),
+      stripMetadataOnDownload: Boolean(loaded.stripMetadataOnDownload),
+      proxyUrl: loaded.proxyUrl || '',
       versionSources:
         loaded.versionSources && loaded.versionSources.length > 0
           ? loaded.versionSources
@@ -266,12 +277,24 @@ export const wailsBridge = {
     return getApp().SearchPurchases(query, page, maxResults, platform, forceRefresh);
   },
 
-  async listVersions(app: Pick<AppInfo, 'id' | 'bundleID'>, platform: Platform): Promise<VersionListResult> {
+  async listVersions(
+    app: Pick<AppInfo, 'id' | 'bundleID'>,
+    platform: Platform,
+    sourceID = '',
+  ): Promise<VersionListResult> {
+    if (sourceID && getApp().ListVersionsFromSource) {
+      return getApp().ListVersionsFromSource(app.id, app.bundleID, platform, sourceID);
+    }
     return getApp().ListVersions(app.id, app.bundleID, platform);
   },
 
   async checkVersionSource(src: VersionSourceConfig): Promise<VersionSourceCheckResult> {
     return getApp().CheckVersionSource(src);
+  },
+
+  async testProxy(proxyURL: string): Promise<string> {
+    if (!isWailsRuntime()) return '24 ms';
+    return getApp().TestProxy(proxyURL);
   },
 
   async getVersionMetadata(

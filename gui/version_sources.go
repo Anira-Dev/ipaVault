@@ -55,6 +55,13 @@ func defaultVersionSources() []VersionSourceConfig {
 			Enabled:     true,
 		},
 		{
+			ID:          "agzy",
+			Name:        "Agzy",
+			Type:        "custom",
+			URLTemplate: "https://app.agzy.cn/searchVersion?appid={id}",
+			Enabled:     true,
+		},
+		{
 			ID:          "iosdump",
 			Name:        "iosdump",
 			Type:        "custom",
@@ -121,16 +128,25 @@ func buildVersionSourceURL(tpl string, appID int64) (string, error) {
 }
 
 type rawThirdPartyVersionItem struct {
-	BundleVersion      any `json:"bundle_version"`
-	ExternalIdentifier any `json:"external_identifier"`
-	VersionID          any `json:"version_id"`
-	ExternalVersionID  any `json:"externalVersionId"`
-	DisplayVersion     any `json:"display_version"`
-	Version            any `json:"version"`
-	Size               any `json:"size"`
-	SizeBytes          any `json:"size_bytes"`
-	CreatedAt          any `json:"created_at"`
-	ReleaseDate        any `json:"release_date"`
+	BundleVersion            any `json:"bundle_version"`
+	BundleShortVersionString any `json:"bundleShortVersionString"`
+	ExternalIdentifier       any `json:"external_identifier"`
+	VersionID                any `json:"version_id"`
+	VersionIDCamel           any `json:"versionId"`
+	ExternalVersionID        any `json:"externalVersionId"`
+	ID                       any `json:"id"`
+	DisplayVersion           any `json:"display_version"`
+	Version                  any `json:"version"`
+	Size                     any `json:"size"`
+	SizeBytes                any `json:"size_bytes"`
+	FileSize                 any `json:"fileSize"`
+	FileSizeBytes            any `json:"fileSizeBytes"`
+	CreatedAt                any `json:"created_at"`
+	CreateTime               any `json:"createTime"`
+	UpdateTime               any `json:"updateTime"`
+	ReleaseDate              any `json:"release_date"`
+	Date                     any `json:"date"`
+	Time                     any `json:"time"`
 }
 
 func anyToCleanString(v any) string {
@@ -256,7 +272,13 @@ func parseThirdPartyVersionResponse(body []byte) ([]string, map[string]VersionMe
 			vid = anyToCleanString(item.ExternalVersionID)
 		}
 		if vid == "" {
+			vid = anyToCleanString(item.VersionIDCamel)
+		}
+		if vid == "" {
 			vid = anyToCleanString(item.VersionID)
+		}
+		if vid == "" {
+			vid = anyToCleanString(item.ID)
 		}
 		if vid == "" || seen[vid] {
 			continue
@@ -264,6 +286,9 @@ func parseThirdPartyVersionResponse(body []byte) ([]string, map[string]VersionMe
 		seen[vid] = true
 
 		ver := anyToCleanString(item.BundleVersion)
+		if ver == "" {
+			ver = anyToCleanString(item.BundleShortVersionString)
+		}
 		if ver == "" {
 			ver = anyToCleanString(item.DisplayVersion)
 		}
@@ -278,10 +303,28 @@ func parseThirdPartyVersionResponse(body []byte) ([]string, map[string]VersionMe
 		if sz <= 0 {
 			sz = anyToInt64(item.SizeBytes)
 		}
+		if sz <= 0 {
+			sz = anyToInt64(item.FileSize)
+		}
+		if sz <= 0 {
+			sz = anyToInt64(item.FileSizeBytes)
+		}
 
 		dateStr := parseFlexibleDate(anyToCleanString(item.CreatedAt))
 		if dateStr == "" {
+			dateStr = parseFlexibleDate(anyToCleanString(item.CreateTime))
+		}
+		if dateStr == "" {
+			dateStr = parseFlexibleDate(anyToCleanString(item.UpdateTime))
+		}
+		if dateStr == "" {
 			dateStr = parseFlexibleDate(anyToCleanString(item.ReleaseDate))
+		}
+		if dateStr == "" {
+			dateStr = parseFlexibleDate(anyToCleanString(item.Date))
+		}
+		if dateStr == "" {
+			dateStr = parseFlexibleDate(anyToCleanString(item.Time))
 		}
 
 		idNum, _ := strconv.ParseInt(vid, 10, 64)

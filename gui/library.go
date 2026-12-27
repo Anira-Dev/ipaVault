@@ -29,18 +29,20 @@ type LocalPackageDTO struct {
 	AppName    string `json:"appName"`
 	BundleID   string `json:"bundleID,omitempty"`
 	Version    string `json:"version,omitempty"`
-	AppID      int64  `json:"appId,omitempty"`
-	ArtworkURL string `json:"artworkUrl,omitempty"`
-	Platform   string `json:"platform,omitempty"`
+	AppID            int64  `json:"appId,omitempty"`
+	ArtworkURL       string `json:"artworkUrl,omitempty"`
+	Platform         string `json:"platform,omitempty"`
+	HasStoreMetadata bool   `json:"hasStoreMetadata"`
 }
 
 type savedPackageMeta struct {
 	AppName    string `json:"appName,omitempty"`
 	BundleID   string `json:"bundleID,omitempty"`
 	Version    string `json:"version,omitempty"`
-	AppID      int64  `json:"appId,omitempty"`
-	ArtworkURL string `json:"artworkUrl,omitempty"`
-	Platform   string `json:"platform,omitempty"`
+	AppID            int64  `json:"appId,omitempty"`
+	ArtworkURL       string `json:"artworkUrl,omitempty"`
+	Platform         string `json:"platform,omitempty"`
+	HasStoreMetadata bool   `json:"hasStoreMetadata"`
 }
 
 type ipaMetadataPlist struct {
@@ -172,6 +174,7 @@ func (a *App) ListLocalPackages() ([]LocalPackageDTO, error) {
 		// 2. Inspect archive directly for metadata / embedded artwork
 		if ext == ".ipa" {
 			meta, artworkDataURI, hasMeta := readIPAMetadataAndArtwork(fullPath)
+			dto.HasStoreMetadata = hasMeta
 			if hasMeta {
 				if meta.ItemName != "" {
 					dto.AppName = meta.ItemName

@@ -16,6 +16,7 @@ import { wailsBridge } from '../bridge';
 import { useI18n } from '../i18n';
 import AppIcon from './AppIcon.vue';
 import {
+  DEFAULT_VERSION_SOURCES,
   DEMO_VERSIONS,
   formatBytes,
   formatCountryRegion,
@@ -24,6 +25,7 @@ import {
   type AppInfo,
   type Platform,
   type VersionMetadata,
+  type VersionSourceConfig,
 } from '../types';
 
 const props = defineProps<{
@@ -32,6 +34,7 @@ const props = defineProps<{
   demoMode: boolean;
   autoLoadVersions: boolean;
   accountCountry?: string;
+  versionSources?: VersionSourceConfig[];
 }>();
 
 const emit = defineEmits<{
@@ -48,10 +51,22 @@ const backdropDown = ref(false);
 
 const versionIds = ref<string[]>([]);
 const versionSourceName = ref('');
+const selectedSourceId = ref('auto');
 const visibleCount = ref(20);
 const loadingVersions = ref(false);
 const versionsError = ref('');
 const purchasing = ref(false);
+
+const availableSources = computed<VersionSourceConfig[]>(() => {
+  const list =
+    props.versionSources && props.versionSources.length > 0
+      ? props.versionSources
+      : DEFAULT_VERSION_SOURCES;
+  if (props.platform === 'macos') {
+    return list.filter((s) => s.type === 'apple');
+  }
+  return list;
+});
 
 const metadataMap = reactive<Record<string, VersionMetadata>>({});
 const loadingMeta = reactive<Record<string, boolean>>({});
@@ -149,7 +164,11 @@ async function loadVersions() {
       return;
     }
 
-    const res = await wailsBridge.listVersions(props.app, props.platform);
+    const res = await wailsBridge.listVersions(
+      props.app,
+      props.platform,
+      selectedSourceId.value === 'auto' ? '' : selectedSourceId.value,
+    );
     if (token !== activeRunToken) return;
     versionIds.value = [...res.externalVersionIdentifiers].reverse();
     versionSourceName.value = res.sourceName || '';
@@ -209,6 +228,7 @@ onBeforeUnmount(() => {
 watch(
   () => [props.app.id, props.app.bundleID, props.platform],
   () => {
+    selectedSourceId.value = 'auto';
     void loadVersions();
   },
 );
@@ -372,24 +392,52 @@ watch(
           </div>
         </template>
 
-        <div style="display: flex; align-items: center; justify-content: space-between">
-          <div class="list-section-header" style="padding-bottom: 6px; display: flex; align-items: center; gap: 8px">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap">
+          <div class="list-section-header" style="padding-bottom: 6px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
             <span>
               {{ t('detail.versionsSection') }}
               <span v-if="versionIds.length > 0">({{ versionIds.length }})</span>
             </span>
-            <span v-if="versionSourceName" class="status-pill" style="text-transform: none; font-weight: 500">
+            <span
+              v-if="versionSourceName && selectedSourceId === 'auto'"
+              class="status-pill"
+              style="text-transform: none; font-weight: 500"
+            >
               {{ t('detail.sourceBadge', { name: versionSourceName }) }}
             </span>
           </div>
-          <button
-            type="button"
-            class="btn btn--plain"
-            :disabled="loadingVersions"
-            @click="loadVersions"
-          >
-            {{ t('detail.refresh') }}
-          </button>
+          <div style="display: flex; align-items: center; gap: 6px">
+            <select
+              v-if="!demoMode && availableSources.length > 1"
+              v-model="selectedSourceId"
+              :aria-label="t('detail.sourceSelectAria')"
+              :disabled="loadingVersions"
+              style="
+                height: 28px;
+                padding: 0 8px;
+                border-radius: 8px;
+                border: 1px solid var(--sep);
+                background: var(--bg-2);
+                color: var(--label-1);
+                font-size: var(--text-caption-1);
+                outline: none;
+              "
+              @change="loadVersions"
+            >
+              <option value="auto">{{ t('detail.sourceAuto') }}</option>
+              <option v-for="src in availableSources" :key="src.id" :value="src.id">
+                {{ src.name }}
+              </option>
+            </select>
+            <button
+              type="button"
+              class="btn btn--plain"
+              :disabled="loadingVersions"
+              @click="loadVersions"
+            >
+              {{ t('detail.refresh') }}
+            </button>
+          </div>
         </div>
 
         <div v-if="loadingVersions" class="list" style="padding: 20px; text-align: center">

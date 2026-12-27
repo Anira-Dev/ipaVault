@@ -51,19 +51,19 @@
   - Save and switch between multiple Apple Accounts across regions (`CN` / `US` / `JP` / etc.) with isolated cookies and system keychains, plus full 2FA support.
   - Optional **Privacy Mode** shows only the account's country/region code (e.g. `US`, `CN`) in the sidebar and Purchases header, hiding name and email.
 - **Full-Platform Search, Purchases & Delisted Apps**
-  - Search across **iOS, iPadOS, macOS, tvOS, watchOS, and visionOS** with storefront-accurate pricing/currency and persistent search history.
+  - Search across **iOS, iPadOS, macOS, tvOS, watchOS, and visionOS** with storefront-accurate pricing/currency, direct **App Store URL / numeric App ID** paste-to-open in the search bar, and persistent search history.
   - **Instant full-library Purchases search** across all owned apps by name, Bundle ID, or numeric App ID.
   - **Direct ID Download** to inspect or download delisted purchased apps by numeric App ID, with clear region-availability notices and 1-click account switching when an app is not listed in the active storefront.
   - **Batch List Download** (`AppID`, `BundleID`, or `ID@ExternalVersionID`) with automatic display-name resolution and configurable download concurrency (1–5).
 - **Multi-Source Historical Versions, Real Per-Version Icons & Sanitized Backup**
   - Automatically resolves display version numbers, release dates, **exact package sizes**, and **real per-version IPA icons** (low-bandwidth partial-zip fetch with pure-Go Apple `CgBI`/`iDOT` decoding so you can avoid promotional holiday icons).
-  - **Multi-source version history fallback & custom priority**: queries Apple's official API first by default and automatically falls back to third-party archives (`Bilin` / `Timbrd` / `iosdump`) on failure or unpurchased apps — fully reorderable, toggleable, extensible, and testable in Settings.
+  - **Multi-source version history fallback, per-app switcher & custom priority**: queries Apple's official API first by default and automatically falls back to third-party archives (`Bilin` / `Timbrd` / `Agzy` / `iosdump`) on failure or unpurchased apps — switch sources per app right inside App Details, or reorder, toggle, extend, and test them in Settings.
   - Save favorite historical versions as **Version Bookmarks** with multi-select tags, notes, 1-click Download All, plus **1-click Settings & Bookmarks Backup/Restore** in Settings (strictly excludes Apple Account IDs, emails, and credentials).
 - **Native Apple Device Installation & Update Blocking**
   - Connect an iPhone or iPad over USB (`usbmuxd` + AFC + `com.apple.mobile.installation_proxy`) to install App Store-signed `.ipa` packages natively — no jailbreak or developer mode required.
   - Preserves `iTunesMetadata.plist` by default for future **App Store updates**, or enable **Block App Store Updates** to strip it cleanly without breaking the App Store signature.
 - **Local Package Inspector & Redacted Diagnostic Logs**
-  - Automatically scans your download folder for `.ipa` and `.pkg` files with embedded artwork & metadata, App Store display filenames, and optional Apple Account ID suffix.
+  - Automatically scans your download folder (defaulting to the OS system Downloads folder) for `.ipa` and `.pkg` files with **Group by App** collapsible cards, embedded artwork & metadata, App Store display filenames, optional **Save No-Update IPA on Download**, optional Apple Account ID suffix, and built-in **HTTP / HTTPS / SOCKS5 proxy settings** with 1-click connectivity testing.
   - Click any local package to open the **Package Details Inspector**: view bundle version, build number, external version ID, supported devices (`UIDeviceFamily`), minimum OS, build SDK, Xcode version, FairPlay DRM & App Store update status, plus a searchable **Archive Contents Browser**.
   - Real-time activity logs for sign-in, downloads, and device installations with automatic PII/credential redaction on write and export.
 

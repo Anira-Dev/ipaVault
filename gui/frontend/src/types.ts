@@ -78,6 +78,7 @@ export interface PurchasesResult {
 export interface VersionListResult {
   bundleID: string;
   externalVersionIdentifiers: string[];
+  sourceId?: string;
   sourceName?: string;
   preloadedMetadata?: Record<string, VersionMetadata>;
 }
@@ -150,6 +151,13 @@ export const DEFAULT_VERSION_SOURCES: VersionSourceConfig[] = [
     enabled: true,
   },
   {
+    id: 'agzy',
+    name: 'Agzy',
+    type: 'custom',
+    urlTemplate: 'https://app.agzy.cn/searchVersion?appid={id}',
+    enabled: true,
+  },
+  {
     id: 'iosdump',
     name: 'iosdump',
     type: 'custom',
@@ -169,6 +177,8 @@ export interface AppSettings {
   autoLoadVersionMetadata: boolean;
   maxConcurrentDownloads: number;
   privacyMode: boolean;
+  stripMetadataOnDownload: boolean;
+  proxyUrl?: string;
   versionSources?: VersionSourceConfig[];
 }
 
@@ -286,6 +296,7 @@ export interface LocalPackage {
   appId?: number;
   artworkUrl?: string;
   platform?: Platform;
+  hasStoreMetadata?: boolean;
 }
 
 export interface PackageEntry {
@@ -605,4 +616,19 @@ export function parseBookmarkTags(raw?: string): string[] {
 
 export function joinBookmarkTags(tags: string[]): string {
   return parseBookmarkTags(tags.join(',')).join(', ');
+}
+
+export function extractAppIdFromSearch(input: string): number | null {
+  const trimmed = input.trim();
+  if (!trimmed) return null;
+  const idMatch = trimmed.match(/(?:^|[^a-zA-Z0-9])id(\d{5,})(?:\D|$)/i);
+  if (idMatch) {
+    const n = Number(idMatch[1]);
+    return Number.isSafeInteger(n) && n > 0 ? n : null;
+  }
+  if (/^\d{5,}$/.test(trimmed)) {
+    const n = Number(trimmed);
+    return Number.isSafeInteger(n) && n > 0 ? n : null;
+  }
+  return null;
 }

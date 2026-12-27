@@ -12,10 +12,12 @@ type AppSettings struct {
 	AutoPurchase             bool   `json:"autoPurchase"`
 	DemoMode                 bool   `json:"demoMode"`
 	Language                 string `json:"language"`
-	IncludeAccountInFilename bool   `json:"includeAccountInFilename"`
-	AutoLoadVersionMetadata  bool   `json:"autoLoadVersionMetadata"`
+	IncludeAccountInFilename bool                  `json:"includeAccountInFilename"`
+	AutoLoadVersionMetadata  bool                  `json:"autoLoadVersionMetadata"`
 	MaxConcurrentDownloads   int                   `json:"maxConcurrentDownloads"`
 	PrivacyMode              bool                  `json:"privacyMode"`
+	StripMetadataOnDownload  bool                  `json:"stripMetadataOnDownload"`
+	ProxyURL                 string                `json:"proxyUrl,omitempty"`
 	VersionSources           []VersionSourceConfig `json:"versionSources,omitempty"`
 }
 
@@ -30,6 +32,8 @@ func defaultSettings() AppSettings {
 		AutoLoadVersionMetadata:  true,
 		MaxConcurrentDownloads:   2,
 		PrivacyMode:              false,
+		StripMetadataOnDownload:  false,
+		ProxyURL:                 "",
 		VersionSources:           defaultVersionSources(),
 	}
 }
