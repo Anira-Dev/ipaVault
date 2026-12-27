@@ -440,7 +440,7 @@ async function handleImportBackup() {
             <div
               style="
                 margin-top: 8px;
-                font-size: var(--text-caption-1);
+                font-size: var(--text-caption);
                 color: var(--label-2);
                 line-height: 1.45;
               "
@@ -474,7 +474,7 @@ async function handleImportBackup() {
 
             <div
               v-if="proxyTestResult"
-              style="margin-top: 6px; font-size: var(--text-caption-1)"
+              style="margin-top: 6px; font-size: var(--text-caption)"
               :style="{ color: proxyTestResult.ok ? 'var(--green)' : 'var(--red)' }"
             >
               {{ proxyTestResult.text }}
@@ -482,8 +482,8 @@ async function handleImportBackup() {
           </div>
         </div>
 
-        <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 4px">
-          <div class="list-section-header" style="padding-bottom: 4px">
+        <div class="list-section-bar" style="margin-bottom: var(--space-1)">
+          <div class="list-section-header">
             {{ t('settings.versionSourcesSection') }}
           </div>
           <div style="display: flex; gap: 6px; align-items: center">
@@ -506,8 +506,8 @@ async function handleImportBackup() {
         </div>
         <div
           style="
-            margin: 0 4px 8px;
-            font-size: var(--text-caption-1);
+            margin: 0 var(--space-4) var(--space-2);
+            font-size: var(--text-caption);
             color: var(--label-2);
             line-height: 1.45;
           "
@@ -527,7 +527,7 @@ async function handleImportBackup() {
               </div>
               <div
                 v-if="checkResults[src.id]"
-                style="font-size: var(--text-caption-1); margin-top: 3px"
+                style="font-size: var(--text-caption); margin-top: 3px"
                 :style="{ color: checkResults[src.id].ok ? 'var(--green)' : 'var(--red)' }"
               >
                 {{

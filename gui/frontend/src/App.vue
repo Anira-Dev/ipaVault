@@ -2288,8 +2288,8 @@ watch(platform, () => {
               </template>
 
               <template v-if="localPackages.length > 0">
-                <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap">
-                  <div class="list-section-header" style="padding-bottom: 6px">
+                <div class="list-section-bar">
+                  <div class="list-section-header">
                     {{ t('downloads.localSection') }} ({{ localPackages.length }})
                   </div>
                   <div class="segmented" role="group">
@@ -2433,7 +2433,7 @@ watch(platform, () => {
                         v-for="pkg in expandedPackageGroups[grp.key] ? grp.packages : []"
                         :key="pkg.path"
                         class="list-row list-row--interactive"
-                        style="padding-left: 44px; background: var(--bg-2)"
+                        style="padding-left: 44px; background: var(--fill-2)"
                         @click="inspectedPackagePath = pkg.path"
                       >
                         <div class="list-row__main">

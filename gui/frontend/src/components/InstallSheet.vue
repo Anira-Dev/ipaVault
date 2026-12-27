@@ -74,7 +74,7 @@ function handleConfirm() {
           </div>
         </div>
 
-        <div style="display: flex; align-items: center; justify-content: space-between">
+        <div class="list-section-bar">
           <div class="list-section-header">{{ t('install.selectDevice') }}</div>
           <button
             type="button"

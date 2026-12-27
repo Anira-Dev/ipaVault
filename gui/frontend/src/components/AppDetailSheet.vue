@@ -486,8 +486,8 @@ watch(
           </div>
         </template>
 
-        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap">
-          <div class="list-section-header" style="padding-bottom: 6px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+        <div class="list-section-bar">
+          <div class="list-section-header" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
             <span>
               {{ t('detail.versionsSection') }}
               <span v-if="versionIds.length > 0">({{ versionIds.length }})</span>
@@ -504,18 +504,9 @@ watch(
             <select
               v-if="!demoMode && availableSources.length > 1"
               v-model="selectedSourceId"
+              class="select-pill"
               :aria-label="t('detail.sourceSelectAria')"
               :disabled="loadingVersions"
-              style="
-                height: 28px;
-                padding: 0 8px;
-                border-radius: 8px;
-                border: 1px solid var(--sep);
-                background: var(--bg-2);
-                color: var(--label-1);
-                font-size: var(--text-caption-1);
-                outline: none;
-              "
               @change="loadVersions"
             >
               <option value="auto">{{ t('detail.sourceAuto') }}</option>
@@ -570,7 +561,7 @@ watch(
               gap: 6px;
               margin: 2px 4px 10px;
               color: var(--label-2);
-              font-size: var(--text-caption-1);
+              font-size: var(--text-caption);
               line-height: 1.45;
             "
           >
