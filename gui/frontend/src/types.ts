@@ -172,6 +172,13 @@ export interface AppSettings {
   versionSources?: VersionSourceConfig[];
 }
 
+export interface BackupImportResult {
+  settings: AppSettings;
+  bookmarks: VersionBookmark[];
+  addedBookmarks: number;
+  restored: boolean;
+}
+
 export interface BinaryStatus {
   found: boolean;
   path: string;

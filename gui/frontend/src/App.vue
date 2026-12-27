@@ -59,6 +59,7 @@ import {
   type AppInfo,
   type AppSettings,
   type AppleDevice,
+  type BackupImportResult,
   type BatchDownloadItem,
   type DownloadTask,
   type InstallTask,
@@ -902,6 +903,24 @@ async function handleUpdateSettings(patch: Partial<AppSettings>) {
 async function handleUpdateKeychainPassphrase(value: string) {
   keychainPassphrase.value = value;
   await wailsBridge.setKeychainPassphrase(value);
+}
+
+async function handleBackupRestored(result: BackupImportResult) {
+  const prevDir = settings.value.downloadDir;
+  const prevDemo = settings.value.demoMode;
+  settings.value = result.settings;
+  bookmarks.value = result.bookmarks;
+  setLanguagePreference(result.settings.language || 'auto');
+  platform.value = result.settings.defaultPlatform || 'iphone';
+  if (result.settings.downloadDir !== prevDir) {
+    void refreshLocalPackages();
+  }
+  if (result.settings.demoMode !== prevDemo) {
+    await refreshAccount();
+    if (activeTab.value === 'purchases') {
+      await loadPurchases(1);
+    }
+  }
 }
 
 async function handleToggleMaximise() {
@@ -2469,6 +2488,8 @@ watch(platform, () => {
       @close="showSettings = false"
       @update-settings="handleUpdateSettings"
       @update-keychain-passphrase="handleUpdateKeychainPassphrase"
+      @backup-restored="handleBackupRestored"
+      @notify="notify"
     />
 
     <!-- Non-intrusive Liquid Glass Toast -->

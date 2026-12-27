@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"compress/flate"
 	"encoding/binary"
+	"encoding/json"
 	"image"
 	"image/color"
 	"image/png"
@@ -361,5 +362,67 @@ func TestParseThirdPartyVersionResponse(t *testing.T) {
 	}
 	if meta2["896092910"].DisplayVersion != "8.0.81" || meta2["896092910"].SizeBytes != 1035009024 {
 		t.Fatalf("unexpected Bilin meta: %+v", meta2["896092910"])
+	}
+}
+
+func TestBackupExportExcludesAccountDataAndRestores(t *testing.T) {
+	cfg := AppSettings{
+		DownloadDir:              `D:\Downloads\Apps`,
+		DefaultPlatform:          "macos",
+		AutoPurchase:             false,
+		DemoMode:                 false,
+		Language:                 "zh-CN",
+		IncludeAccountInFilename: true,
+		AutoLoadVersionMetadata:  true,
+		MaxConcurrentDownloads:   4,
+		PrivacyMode:              true,
+		VersionSources: []VersionSourceConfig{
+			{ID: "apple", Name: "Apple App Store", Type: "apple", Enabled: true},
+			{ID: "custom-1", Name: "Mirror", Type: "custom", URLTemplate: "https://secretuser:secretpass@mirror.example.com/history/{id}", Enabled: true},
+		},
+	}
+	bms := []VersionBookmarkDTO{
+		{
+			ID:                "bm-1",
+			AppID:             414478124,
+			BundleID:          "com.tencent.xin",
+			AppName:           "微信",
+			Platform:          "iphone",
+			ExternalVersionID: "893607403",
+			DisplayVersion:    "8.0.80",
+			Tag:               "养老版, 纯净图标",
+		},
+	}
+
+	payload := buildBackupPayload(cfg, bms)
+	if payload.ContainsAccountData {
+		t.Fatalf("expected ContainsAccountData=false")
+	}
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		t.Fatalf("marshal failed: %v", err)
+	}
+	text := string(raw)
+
+	// Verify no account credentials or URL userinfo leaked
+	for _, forbidden := range []string{"secretuser", "secretpass", "profiles", "passwordToken", "keychainPassphrase", "storeFront"} {
+		if strings.Contains(text, forbidden) {
+			t.Fatalf("exported backup must not contain %q; got %s", forbidden, text)
+		}
+	}
+	if !strings.Contains(text, "https://mirror.example.com/history/{id}") {
+		t.Fatalf("expected sanitized custom URL to preserve {id} placeholder, got %s", text)
+	}
+
+	// Restore into default settings
+	restored, restoredBms, err := parseBackupPayload(raw, defaultSettings())
+	if err != nil {
+		t.Fatalf("parseBackupPayload failed: %v", err)
+	}
+	if restored.DefaultPlatform != "macos" || restored.MaxConcurrentDownloads != 4 || !restored.PrivacyMode || restored.Language != "zh-CN" {
+		t.Fatalf("unexpected restored settings: %+v", restored)
+	}
+	if len(restoredBms) != 1 || restoredBms[0].BundleID != "com.tencent.xin" || restoredBms[0].Tag != "养老版, 纯净图标" {
+		t.Fatalf("unexpected restored bookmarks: %+v", restoredBms)
 	}
 }

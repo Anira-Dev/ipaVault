@@ -5,6 +5,7 @@ import type {
   AppInfo,
   AppSettings,
   AppleDevice,
+  BackupImportResult,
   BatchDownloadItem,
   DownloadRequest,
   DownloadTask,
@@ -83,6 +84,8 @@ interface WailsAppBindings {
   DeleteBookmark: (id: string) => Promise<VersionBookmark[]>;
   ExportBookmarks: () => Promise<string>;
   ImportBookmarks: () => Promise<VersionBookmark[]>;
+  ExportBackup: () => Promise<string>;
+  ImportBackup: () => Promise<BackupImportResult>;
   ListLogs: () => Promise<LogEntry[]>;
   ClearLogs: () => Promise<LogEntry[]>;
   ExportLogs: () => Promise<string>;
@@ -371,6 +374,23 @@ export const wailsBridge = {
   async importBookmarks(): Promise<VersionBookmark[]> {
     if (!isWailsRuntime()) return [];
     return getApp().ImportBookmarks();
+  },
+
+  async exportBackup(): Promise<string> {
+    if (!isWailsRuntime()) return '';
+    return getApp().ExportBackup();
+  },
+
+  async importBackup(): Promise<BackupImportResult> {
+    if (!isWailsRuntime()) {
+      return {
+        settings: await this.getSettings(),
+        bookmarks: [],
+        addedBookmarks: 0,
+        restored: false,
+      };
+    }
+    return getApp().ImportBackup();
   },
 
   async listLogs(): Promise<LogEntry[]> {

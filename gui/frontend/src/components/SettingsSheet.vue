@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue';
-import { ArrowDown, ArrowUp, FolderOpen, Loader2, Plus, RefreshCw, RotateCcw, Trash2, X } from 'lucide-vue-next';
+import { ArrowDown, ArrowUp, Download, FolderOpen, Loader2, Plus, RefreshCw, RotateCcw, Trash2, Upload, X } from 'lucide-vue-next';
 import { wailsBridge } from '../bridge';
 import { useI18n } from '../i18n';
 import {
   DEFAULT_VERSION_SOURCES,
   PLATFORM_OPTIONS,
   type AppSettings,
+  type BackupImportResult,
   type LanguagePreference,
   type Platform,
   type VersionSourceCheckResult,
@@ -23,6 +24,8 @@ const emit = defineEmits<{
   close: [];
   updateSettings: [patch: Partial<AppSettings>];
   updateKeychainPassphrase: [value: string];
+  backupRestored: [result: BackupImportResult];
+  notify: [message: string];
 }>();
 
 const { t } = useI18n();
@@ -36,6 +39,8 @@ const versionSources = computed<VersionSourceConfig[]>(() =>
 
 const checkResults = reactive<Record<string, VersionSourceCheckResult>>({});
 const checkingAll = ref(false);
+const exportingBackup = ref(false);
+const importingBackup = ref(false);
 const showAddSource = ref(false);
 const newSourceName = ref('');
 const newSourceUrl = ref('');
@@ -113,6 +118,37 @@ async function handlePickFolder() {
 
 async function handleOpenFolder() {
   await wailsBridge.openDownloadsFolder();
+}
+
+async function handleExportBackup() {
+  if (!props.isNative || exportingBackup.value) return;
+  exportingBackup.value = true;
+  try {
+    const dest = await wailsBridge.exportBackup();
+    if (dest) {
+      emit('notify', t('settings.exportBackupSuccess', { path: dest }));
+    }
+  } catch (err) {
+    emit('notify', err instanceof Error ? err.message : t('downloads.failed'));
+  } finally {
+    exportingBackup.value = false;
+  }
+}
+
+async function handleImportBackup() {
+  if (!props.isNative || importingBackup.value) return;
+  importingBackup.value = true;
+  try {
+    const res = await wailsBridge.importBackup();
+    if (res.restored) {
+      emit('backupRestored', res);
+      emit('notify', t('settings.importBackupSuccess', { count: res.addedBookmarks }));
+    }
+  } catch (err) {
+    emit('notify', err instanceof Error ? err.message : t('downloads.failed'));
+  } finally {
+    importingBackup.value = false;
+  }
 }
 </script>
 
@@ -455,6 +491,51 @@ async function handleOpenFolder() {
                 :value="keychainPassphrase"
                 @input="emit('updateKeychainPassphrase', ($event.target as HTMLInputElement).value)"
               />
+            </div>
+          </div>
+        </div>
+
+        <div class="list-section-header">{{ t('settings.backupSection') }}</div>
+        <div class="list">
+          <div class="list-row">
+            <div class="list-row__main">
+              <div class="list-row__title">{{ t('settings.exportBackup') }}</div>
+              <div class="list-row__subtitle">
+                {{ t('settings.exportBackupDesc') }}
+              </div>
+            </div>
+            <div class="list-row__trailing">
+              <button
+                type="button"
+                class="btn btn--tinted"
+                :disabled="!isNative || exportingBackup"
+                @click="handleExportBackup"
+              >
+                <Loader2 v-if="exportingBackup" :size="14" class="spin" />
+                <Download v-else :size="14" />
+                {{ t('settings.exportBackupBtn') }}
+              </button>
+            </div>
+          </div>
+
+          <div class="list-row">
+            <div class="list-row__main">
+              <div class="list-row__title">{{ t('settings.importBackup') }}</div>
+              <div class="list-row__subtitle">
+                {{ t('settings.importBackupDesc') }}
+              </div>
+            </div>
+            <div class="list-row__trailing">
+              <button
+                type="button"
+                class="btn btn--tinted"
+                :disabled="!isNative || importingBackup"
+                @click="handleImportBackup"
+              >
+                <Loader2 v-if="importingBackup" :size="14" class="spin" />
+                <Upload v-else :size="14" />
+                {{ t('settings.importBackupBtn') }}
+              </button>
             </div>
           </div>
         </div>

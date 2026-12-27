@@ -217,6 +217,15 @@ const messages = {
     'settings.sourceCheckFail': '不可用：{error}',
     'settings.moveUp': '上移优先级',
     'settings.moveDown': '下移优先级',
+    'settings.backupSection': '备份与恢复',
+    'settings.exportBackup': '一键导出设置与书签',
+    'settings.exportBackupDesc': '导出全部偏好设置、历史版本接口配置与版本书签（JSON）。严禁导出任何 Apple 账号 ID、邮箱或登录凭据。',
+    'settings.exportBackupBtn': '导出备份',
+    'settings.exportBackupSuccess': '设置与书签已导出到 {path}（不含账号信息）',
+    'settings.importBackup': '导入备份文件',
+    'settings.importBackupDesc': '从备份 JSON 恢复设置并合并版本书签，不会影响当前已登录的 Apple 账户。',
+    'settings.importBackupBtn': '导入恢复',
+    'settings.importBackupSuccess': '已恢复设置并合并 {count} 条新书签',
 
     // Devices & Native Install
     'devices.title': 'Apple 设备',
@@ -586,6 +595,15 @@ const messages = {
     'settings.sourceCheckFail': 'Failed: {error}',
     'settings.moveUp': 'Move up',
     'settings.moveDown': 'Move down',
+    'settings.backupSection': 'Backup & Restore',
+    'settings.exportBackup': 'Export Settings & Bookmarks',
+    'settings.exportBackupDesc': 'Export all preferences, version history sources, and bookmarks as JSON. Apple Account IDs, emails, and credentials are never exported.',
+    'settings.exportBackupBtn': 'Export Backup',
+    'settings.exportBackupSuccess': 'Settings & bookmarks exported to {path} (no account data)',
+    'settings.importBackup': 'Import Backup',
+    'settings.importBackupDesc': 'Restore preferences and merge bookmarks from a backup JSON without affecting signed-in Apple Accounts.',
+    'settings.importBackupBtn': 'Import Backup',
+    'settings.importBackupSuccess': 'Settings restored and {count} new bookmarks merged',
 
     // Devices & Native Install
     'devices.title': 'Apple Devices',

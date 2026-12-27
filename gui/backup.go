@@ -1,0 +1,253 @@
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
+)
+
+var backupURLUserinfoRe = regexp.MustCompile(`(?i)(https?://)[^/\s@]+@`)
+
+// BackupSettingsDTO is an explicit allowlist of non-account preferences safe to export.
+// Apple Account IDs, emails, profiles, cookies, and keychain passphrases are NEVER included.
+type BackupSettingsDTO struct {
+	DownloadDir              string                `json:"downloadDir,omitempty"`
+	DefaultPlatform          string                `json:"defaultPlatform"`
+	AutoPurchase             bool                  `json:"autoPurchase"`
+	DemoMode                 bool                  `json:"demoMode"`
+	Language                 string                `json:"language"`
+	IncludeAccountInFilename bool                  `json:"includeAccountInFilename"`
+	AutoLoadVersionMetadata  bool                  `json:"autoLoadVersionMetadata"`
+	MaxConcurrentDownloads   int                   `json:"maxConcurrentDownloads"`
+	PrivacyMode              bool                  `json:"privacyMode"`
+	VersionSources           []VersionSourceConfig `json:"versionSources,omitempty"`
+}
+
+type BackupFile struct {
+	SchemaVersion       int                  `json:"schemaVersion"`
+	App                 string               `json:"app"`
+	ExportedAt          string               `json:"exportedAt"`
+	ContainsAccountData bool                 `json:"containsAccountData"`
+	Settings            BackupSettingsDTO    `json:"settings"`
+	Bookmarks           []VersionBookmarkDTO `json:"bookmarks"`
+}
+
+type BackupImportResultDTO struct {
+	Settings       AppSettings          `json:"settings"`
+	Bookmarks      []VersionBookmarkDTO `json:"bookmarks"`
+	AddedBookmarks int                  `json:"addedBookmarks"`
+	Restored       bool                 `json:"restored"`
+}
+
+func sanitizeVersionSourcesForBackup(list []VersionSourceConfig) []VersionSourceConfig {
+	normalized := normalizeVersionSources(list)
+	out := make([]VersionSourceConfig, 0, len(normalized))
+	for _, src := range normalized {
+		item := src
+		if item.URLTemplate != "" {
+			item.URLTemplate = backupURLUserinfoRe.ReplaceAllString(item.URLTemplate, "$1")
+		}
+		out = append(out, item)
+	}
+	return out
+}
+
+func buildBackupPayload(cfg AppSettings, bookmarks []VersionBookmarkDTO) BackupFile {
+	bms := make([]VersionBookmarkDTO, 0, len(bookmarks))
+	for _, b := range bookmarks {
+		bms = append(bms, VersionBookmarkDTO{
+			ID:                b.ID,
+			AppID:             b.AppID,
+			BundleID:          b.BundleID,
+			AppName:           b.AppName,
+			Developer:         b.Developer,
+			ArtworkURL:        b.ArtworkURL,
+			Platform:          b.Platform,
+			ExternalVersionID: b.ExternalVersionID,
+			DisplayVersion:    b.DisplayVersion,
+			Tag:               b.Tag,
+			Note:              b.Note,
+			CreatedAt:         b.CreatedAt,
+		})
+	}
+
+	return BackupFile{
+		SchemaVersion:       1,
+		App:                 "ipatool-gui",
+		ExportedAt:          time.Now().Format(time.RFC3339),
+		ContainsAccountData: false,
+		Settings: BackupSettingsDTO{
+			DownloadDir:              cfg.DownloadDir,
+			DefaultPlatform:          cfg.DefaultPlatform,
+			AutoPurchase:             cfg.AutoPurchase,
+			DemoMode:                 cfg.DemoMode,
+			Language:                 cfg.Language,
+			IncludeAccountInFilename: cfg.IncludeAccountInFilename,
+			AutoLoadVersionMetadata:  cfg.AutoLoadVersionMetadata,
+			MaxConcurrentDownloads:   cfg.MaxConcurrentDownloads,
+			PrivacyMode:              cfg.PrivacyMode,
+			VersionSources:           sanitizeVersionSourcesForBackup(cfg.VersionSources),
+		},
+		Bookmarks: bms,
+	}
+}
+
+func parseBackupPayload(raw []byte, current AppSettings) (AppSettings, []VersionBookmarkDTO, error) {
+	var parsed struct {
+		SchemaVersion int                  `json:"schemaVersion"`
+		Settings      *BackupSettingsDTO   `json:"settings"`
+		Bookmarks     []VersionBookmarkDTO `json:"bookmarks"`
+	}
+	if err := json.Unmarshal(raw, &parsed); err != nil {
+		return current, nil, errors.New("invalid backup JSON format")
+	}
+	if parsed.Settings == nil && parsed.Bookmarks == nil {
+		return current, nil, errors.New("backup file contains neither settings nor bookmarks")
+	}
+
+	next := current
+	if parsed.Settings != nil {
+		s := parsed.Settings
+		if strings.TrimSpace(s.DownloadDir) != "" {
+			next.DownloadDir = strings.TrimSpace(s.DownloadDir)
+		}
+		if strings.TrimSpace(s.DefaultPlatform) != "" {
+			next.DefaultPlatform = strings.TrimSpace(s.DefaultPlatform)
+		}
+		if s.Language == "auto" || s.Language == "zh-CN" || s.Language == "en" {
+			next.Language = s.Language
+		}
+		next.AutoPurchase = s.AutoPurchase
+		next.DemoMode = s.DemoMode
+		next.IncludeAccountInFilename = s.IncludeAccountInFilename
+		next.AutoLoadVersionMetadata = s.AutoLoadVersionMetadata
+		next.PrivacyMode = s.PrivacyMode
+		if s.MaxConcurrentDownloads >= 1 && s.MaxConcurrentDownloads <= 5 {
+			next.MaxConcurrentDownloads = s.MaxConcurrentDownloads
+		} else if s.MaxConcurrentDownloads > 5 {
+			next.MaxConcurrentDownloads = 5
+		} else if next.MaxConcurrentDownloads < 1 {
+			next.MaxConcurrentDownloads = 2
+		}
+		if len(s.VersionSources) > 0 {
+			next.VersionSources = sanitizeVersionSourcesForBackup(s.VersionSources)
+		}
+	}
+	next.VersionSources = normalizeVersionSources(next.VersionSources)
+
+	return next, parsed.Bookmarks, nil
+}
+
+func (a *App) ExportBackup() (string, error) {
+	if a.ctx == nil {
+		return "", errors.New("application not initialized")
+	}
+	defaultName := fmt.Sprintf("ipatool-gui-backup-%s.json", time.Now().Format("20060102"))
+	dest, err := wailsRuntime.SaveFileDialog(a.ctx, wailsRuntime.SaveDialogOptions{
+		Title:           "Export Settings & Bookmarks Backup",
+		DefaultFilename: defaultName,
+		Filters: []wailsRuntime.FileFilter{
+			{DisplayName: "JSON Files (*.json)", Pattern: "*.json"},
+		},
+	})
+	if err != nil || dest == "" {
+		return "", err
+	}
+
+	payload := buildBackupPayload(a.GetSettings(), a.ListBookmarks())
+	data, err := json.MarshalIndent(payload, "", "  ")
+	if err != nil {
+		return "", err
+	}
+	if err := os.WriteFile(dest, data, 0o644); err != nil {
+		return "", err
+	}
+	a.addLog("success", "system", "Exported settings & bookmarks backup (no account data)", dest)
+	return dest, nil
+}
+
+func (a *App) ImportBackup() (*BackupImportResultDTO, error) {
+	if a.ctx == nil {
+		return nil, errors.New("application not initialized")
+	}
+	src, err := wailsRuntime.OpenFileDialog(a.ctx, wailsRuntime.OpenDialogOptions{
+		Title: "Import Settings & Bookmarks Backup",
+		Filters: []wailsRuntime.FileFilter{
+			{DisplayName: "JSON Files (*.json)", Pattern: "*.json"},
+		},
+	})
+	if err != nil || src == "" {
+		return &BackupImportResultDTO{
+			Settings:  a.GetSettings(),
+			Bookmarks: a.ListBookmarks(),
+			Restored:  false,
+		}, err
+	}
+
+	raw, err := os.ReadFile(src)
+	if err != nil {
+		return nil, err
+	}
+
+	nextSettings, importedBookmarks, err := parseBackupPayload(raw, a.GetSettings())
+	if err != nil {
+		return nil, err
+	}
+
+	updatedSettings, err := a.UpdateSettings(nextSettings)
+	if err != nil {
+		return nil, err
+	}
+
+	a.bookmarksMu.Lock()
+	existing := make(map[string]bool, len(a.bookmarks))
+	for _, b := range a.bookmarks {
+		key := strings.ToLower(b.BundleID) + "|" + b.ExternalVersionID + "|" + b.DisplayVersion
+		existing[key] = true
+	}
+
+	added := 0
+	for _, item := range importedBookmarks {
+		if strings.TrimSpace(item.AppName) == "" && strings.TrimSpace(item.BundleID) == "" && item.AppID == 0 {
+			continue
+		}
+		key := strings.ToLower(item.BundleID) + "|" + item.ExternalVersionID + "|" + item.DisplayVersion
+		if existing[key] {
+			continue
+		}
+		if item.ID == "" {
+			item.ID = uuid.NewString()
+		}
+		if item.CreatedAt == "" {
+			item.CreatedAt = time.Now().Format(time.RFC3339)
+		}
+		if item.Platform == "" {
+			item.Platform = "iphone"
+		}
+		a.bookmarks = append(a.bookmarks, item)
+		existing[key] = true
+		added++
+	}
+	err = saveBookmarksToDisk(a.bookmarks)
+	outBookmarks := make([]VersionBookmarkDTO, len(a.bookmarks))
+	copy(outBookmarks, a.bookmarks)
+	a.bookmarksMu.Unlock()
+	if err != nil {
+		return nil, err
+	}
+
+	a.addLog("success", "system", "Imported settings & bookmarks backup", fmt.Sprintf("%s (+%d bookmarks)", src, added))
+	return &BackupImportResultDTO{
+		Settings:       updatedSettings,
+		Bookmarks:      outBookmarks,
+		AddedBookmarks: added,
+		Restored:       true,
+	}, nil
+}
