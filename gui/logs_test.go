@@ -614,3 +614,25 @@ func TestVersionMetaCacheAndTransportTuning(t *testing.T) {
 		t.Fatalf("cache keys should isolate platforms")
 	}
 }
+
+func TestItunesSearchCacheAndPurchasesHash(t *testing.T) {
+	c := newItunesCache()
+	sample := []AppInfoDTO{{ID: 414478124, BundleID: "com.tencent.xin", Name: "微信"}}
+	c.putCachedSearch("cn|iphone|24|微信", sample)
+
+	got, ok := c.getCachedSearch("cn|iphone|24|微信")
+	if !ok || len(got) != 1 || got[0].ID != 414478124 {
+		t.Fatalf("expected search cache hit, got %+v ok=%v", got, ok)
+	}
+	if _, ok := c.getCachedSearch("us|iphone|24|微信"); ok {
+		t.Fatalf("search cache should isolate storefronts")
+	}
+
+	h := hashAccountKey("Alice@iCloud.com")
+	if h == "" || strings.Contains(strings.ToLower(h), "alice") || strings.Contains(strings.ToLower(h), "icloud") {
+		t.Fatalf("account disk cache key must be hashed, got %q", h)
+	}
+	if h != hashAccountKey("  alice@icloud.com ") {
+		t.Fatalf("account hash should be case-insensitive")
+	}
+}

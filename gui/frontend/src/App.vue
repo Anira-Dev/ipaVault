@@ -558,7 +558,7 @@ function handlePurchasesQueryInput() {
   if (purchasesSearchTimer) clearTimeout(purchasesSearchTimer);
   purchasesSearchTimer = setTimeout(() => {
     void loadPurchases(1, false);
-  }, 180);
+  }, 60);
 }
 
 function clearPurchasesQuery() {

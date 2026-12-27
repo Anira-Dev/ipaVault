@@ -50,6 +50,11 @@ func (c *itunesCache) searchCatalog(
 		cc = "us"
 	}
 
+	searchKey := fmt.Sprintf("%s|%s|%d|%s", cc, strings.ToLower(string(platform)), limit, strings.ToLower(strings.TrimSpace(term)))
+	if cached, ok := c.getCachedSearch(searchKey); ok {
+		return cached, nil
+	}
+
 	var entity string
 	switch platform {
 	case "", appstore.PlatformIPhone:
@@ -148,6 +153,7 @@ func (c *itunesCache) searchCatalog(
 	}
 
 	c.seedFromDTOs(cc, out)
+	c.putCachedSearch(searchKey, out)
 	return out, nil
 }
 
@@ -160,17 +166,61 @@ type itunesCacheKey struct {
 	id      int64
 }
 
+type cachedSearchEntry struct {
+	expiresAt time.Time
+	apps      []AppInfoDTO
+}
+
 type itunesCache struct {
-	mu       sync.RWMutex
-	items    map[itunesCacheKey]itunesItem
-	byBundle map[string]itunesItem
+	mu          sync.RWMutex
+	items       map[itunesCacheKey]itunesItem
+	notFound    map[itunesCacheKey]bool
+	byBundle    map[string]itunesItem
+	searchCache map[string]cachedSearchEntry
 }
 
 func newItunesCache() *itunesCache {
 	return &itunesCache{
-		items:    make(map[itunesCacheKey]itunesItem),
-		byBundle: make(map[string]itunesItem),
+		items:       make(map[itunesCacheKey]itunesItem),
+		notFound:    make(map[itunesCacheKey]bool),
+		byBundle:    make(map[string]itunesItem),
+		searchCache: make(map[string]cachedSearchEntry),
 	}
+}
+
+func (c *itunesCache) getCachedSearch(key string) ([]AppInfoDTO, bool) {
+	c.mu.RLock()
+	entry, ok := c.searchCache[key]
+	c.mu.RUnlock()
+	if !ok || time.Now().After(entry.expiresAt) {
+		return nil, false
+	}
+	out := make([]AppInfoDTO, len(entry.apps))
+	copy(out, entry.apps)
+	return out, true
+}
+
+func (c *itunesCache) putCachedSearch(key string, apps []AppInfoDTO) {
+	cp := make([]AppInfoDTO, len(apps))
+	copy(cp, apps)
+	c.mu.Lock()
+	if c.searchCache == nil {
+		c.searchCache = make(map[string]cachedSearchEntry)
+	}
+	// Keep cache bounded
+	if len(c.searchCache) > 64 {
+		now := time.Now()
+		for k, v := range c.searchCache {
+			if now.After(v.expiresAt) {
+				delete(c.searchCache, k)
+			}
+		}
+	}
+	c.searchCache[key] = cachedSearchEntry{
+		expiresAt: time.Now().Add(5 * time.Minute),
+		apps:      cp,
+	}
+	c.mu.Unlock()
 }
 
 func normalizeCountryCode(country string) string {
@@ -238,10 +288,22 @@ func (c *itunesCache) fetchBatch(ctx context.Context, ids []string, country stri
 			continue
 		}
 
+		foundIDs := make(map[int64]bool, len(parsed.Results))
 		c.mu.Lock()
 		for _, item := range parsed.Results {
 			if item.TrackID > 0 {
-				c.items[itunesCacheKey{country: cc, id: item.TrackID}] = item
+				key := itunesCacheKey{country: cc, id: item.TrackID}
+				c.items[key] = item
+				delete(c.notFound, key)
+				foundIDs[item.TrackID] = true
+			}
+		}
+		if c.notFound == nil {
+			c.notFound = make(map[itunesCacheKey]bool)
+		}
+		for _, idStr := range ids {
+			if id, err := strconv.ParseInt(idStr, 10, 64); err == nil && id > 0 && !foundIDs[id] {
+				c.notFound[itunesCacheKey{country: cc, id: id}] = true
 			}
 		}
 		c.mu.Unlock()
@@ -349,7 +411,10 @@ func (c *itunesCache) enrich(ctx context.Context, apps []AppInfoDTO, country str
 	c.mu.RLock()
 	for _, a := range apps {
 		if a.ID > 0 && !seen[a.ID] {
-			if _, ok := c.items[itunesCacheKey{country: cc, id: a.ID}]; !ok {
+			key := itunesCacheKey{country: cc, id: a.ID}
+			_, ok := c.items[key]
+			_, neg := c.notFound[key]
+			if !ok && !neg {
 				missing = append(missing, strconv.FormatInt(a.ID, 10))
 				seen[a.ID] = true
 			}
@@ -365,10 +430,10 @@ func (c *itunesCache) enrich(ctx context.Context, apps []AppInfoDTO, country str
 		// and localized metadata match the signed-in region.
 		c.fetchBatch(ctx, missing, cc)
 
-		// Fallback to alternate storefronts ONLY for artwork/metadata of apps not
-		// listed in the active region (e.g. delisted or cross-region purchases).
-		fallbacks := []string{"us", "cn"}
-		for _, fb := range fallbacks {
+		// Fallback to alternate storefronts in parallel ONLY for artwork/metadata of apps
+		// not listed in the active region (e.g. delisted or cross-region purchases).
+		var wg sync.WaitGroup
+		for _, fb := range []string{"us", "cn"} {
 			if fb == cc || (fb == "us" && cc == "") {
 				continue
 			}
@@ -378,16 +443,22 @@ func (c *itunesCache) enrich(ctx context.Context, apps []AppInfoDTO, country str
 				if id, err := strconv.ParseInt(idStr, 10, 64); err == nil {
 					_, inPrimary := c.items[itunesCacheKey{country: cc, id: id}]
 					_, inFallback := c.items[itunesCacheKey{country: fb, id: id}]
-					if !inPrimary && !inFallback {
+					_, negFallback := c.notFound[itunesCacheKey{country: fb, id: id}]
+					if !inPrimary && !inFallback && !negFallback {
 						stillMissing = append(stillMissing, idStr)
 					}
 				}
 			}
 			c.mu.RUnlock()
 			if len(stillMissing) > 0 {
-				c.fetchBatch(ctx, stillMissing, fb)
+				wg.Add(1)
+				go func(region string, ids []string) {
+					defer wg.Done()
+					c.fetchBatch(ctx, ids, region)
+				}(fb, stillMissing)
 			}
 		}
+		wg.Wait()
 	}
 
 	c.mu.RLock()

@@ -244,6 +244,7 @@ func (a *App) SwitchAccountProfile(profileID string) (*AccountDTO, error) {
 
 	a.upsertActiveProfileMetadata(profileID, "", out.Account)
 	a.addLog("success", "auth", "Switched Apple Account", fmt.Sprintf("%s (%s)", out.Account.Name, out.Account.Email))
+	a.prefetchPurchasesAsync()
 
 	return &AccountDTO{
 		Name:       out.Account.Name,

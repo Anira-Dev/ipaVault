@@ -175,9 +175,14 @@ type App struct {
 	activeProfileID string
 	profiles        []AccountProfileDTO
 
-	purchasesMu         sync.RWMutex
-	purchasesCacheEmail string
-	purchasesCache      []AppInfoDTO
+	purchasesMu            sync.RWMutex
+	purchasesCacheEmail    string
+	purchasesCache         []AppInfoDTO
+	purchasesCacheTime     time.Time
+	purchasesInFlight      bool
+	purchasesInFlightEmail string
+	purchasesInFlightCh    chan struct{}
+	purchasesInFlightErr   error
 
 	verMetaMu       sync.RWMutex
 	verMetaCache    map[string]VersionMetadataDTO
@@ -209,6 +214,7 @@ func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
 	a.addLog("info", "system", "Application started", fmt.Sprintf("%s/%s", runtime.GOOS, runtime.GOARCH))
 	_, _ = a.ensureStore()
+	a.prefetchPurchasesAsync()
 }
 
 func (a *App) shutdown() {
@@ -603,56 +609,9 @@ func (a *App) SearchPurchases(query string, page int, maxResults int, platformVa
 
 	acc := info.Account
 
-	a.purchasesMu.RLock()
-	cached := a.purchasesCache
-	cacheHit := !forceRefresh && len(cached) > 0 && strings.EqualFold(a.purchasesCacheEmail, acc.Email)
-	a.purchasesMu.RUnlock()
-
-	var allApps []AppInfoDTO
-	if cacheHit {
-		allApps = cached
-	} else {
-		var lastErr error
-		var out appstore.OwnedAppsOutput
-
-		err = retry.Do(func() error {
-			if errors.Is(lastErr, appstore.ErrPasswordTokenExpired) {
-				loginRes, lErr := store.Login(appstore.LoginInput{Email: acc.Email, Password: acc.Password})
-				if lErr != nil {
-					return lErr
-				}
-				acc = loginRes.Account
-			}
-			var oErr error
-			if fetcher, ok := store.(allOwnedAppsFetcher); ok {
-				out, oErr = fetcher.OwnedAppsAll(appstore.OwnedAppsInput{
-					Account: acc,
-				})
-			} else {
-				out, oErr = store.OwnedApps(appstore.OwnedAppsInput{
-					Account: acc,
-					Page:    1,
-					Limit:   appstore.MaxOwnedAppsLimit,
-				})
-			}
-			return oErr
-		}, retry.Attempts(2), retry.Delay(time.Millisecond), retry.LastErrorOnly(true), retry.RetryIf(func(err error) bool {
-			lastErr = err
-			return errors.Is(err, appstore.ErrPasswordTokenExpired)
-		}))
-		if err != nil {
-			return PurchasesResultDTO{}, err
-		}
-
-		allApps = make([]AppInfoDTO, len(out.Results))
-		for i, item := range out.Results {
-			allApps[i] = toAppDTO(item)
-		}
-
-		a.purchasesMu.Lock()
-		a.purchasesCacheEmail = acc.Email
-		a.purchasesCache = allApps
-		a.purchasesMu.Unlock()
+	allApps, err := a.loadOrFetchPurchases(store, acc, forceRefresh)
+	if err != nil {
+		return PurchasesResultDTO{}, err
 	}
 
 	needle := strings.ToLower(strings.TrimSpace(query))
@@ -701,6 +660,19 @@ func (a *App) SearchPurchases(query string, page int, maxResults int, platformVa
 	pageSlice := filtered[start:end]
 	country := countryFromStorefront(acc.StoreFront)
 	enriched := a.itunes.enrich(a.ctx, pageSlice, country)
+
+	// Quietly pre-warm the next page's iTunes artwork in a background goroutine
+	if end < total && a.ctx != nil {
+		nextEnd := end + maxResults
+		if nextEnd > total {
+			nextEnd = total
+		}
+		nextSlice := append([]AppInfoDTO(nil), filtered[end:nextEnd]...)
+		go func(items []AppInfoDTO, cc string) {
+			_ = a.itunes.enrich(a.ctx, items, cc)
+		}(nextSlice, country)
+	}
+
 	return PurchasesResultDTO{
 		Count:      len(enriched),
 		TotalCount: total,
