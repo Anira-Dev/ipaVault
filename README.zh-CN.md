@@ -1,0 +1,135 @@
+<p align="center">
+  <img src="./gui/build/appicon.png" width="108" height="108" alt="ipatool-gui 图标" />
+</p>
+
+<h1 align="center">ipatool-gui</h1>
+
+<p align="center">
+  基于 <a href="https://github.com/majd/ipatool"><code>ipatool</code></a> 的原生跨平台桌面客户端，采用 <strong>Wails v2 (Go) + 纯 Vue 3</strong> 构建，严格遵循 <strong>Apple Human Interface Guidelines（Liquid Glass）</strong> 设计规范。
+</p>
+
+<p align="center">
+  <a href="https://github.com/Anira-Dev/ipatool-gui/releases"><img src="https://img.shields.io/github/v/release/Anira-Dev/ipatool-gui?label=Release" alt="Release" /></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MITNC--1.0-orange.svg" alt="License: MITNC-1.0" /></a>
+  <img src="https://img.shields.io/badge/Stack-Wails%20v2%20%2B%20Vue%203-007aff" alt="Wails v2 + Vue 3" />
+  <img src="https://img.shields.io/badge/Platforms-macOS%20%7C%20Windows%20%7C%20Linux-34c759" alt="Platforms" />
+</p>
+
+<p align="center">
+  <a href="./README.md">English</a> · <strong>简体中文</strong>
+</p>
+
+---
+
+## 界面预览
+
+<p align="center">
+  <img src="./docs/screenshots/01-purchases.jpg" alt="已购项目全库搜索与账号隐私模式" width="100%" />
+</p>
+
+| 应用详情与历史版本（居中 Page Sheet） | 全平台搜索与历史搜索记录 |
+| :---: | :---: |
+| <img src="./docs/screenshots/02-app-detail.jpg" alt="应用详情与历史版本" /> | <img src="./docs/screenshots/03-search.jpg" alt="全平台搜索与历史搜索记录" /> |
+| **版本书签（自定义标签、一键全下、导入导出）** | **下载与本地安装包管理** |
+| <img src="./docs/screenshots/04-bookmarks.jpg" alt="版本书签" /> | <img src="./docs/screenshots/05-downloads.jpg" alt="下载与本地安装包管理" /> |
+| **Apple 设备直连原生安装** | **偏好设置（多语言、并发数与隐私模式）** |
+| <img src="./docs/screenshots/06-devices.jpg" alt="Apple 设备直连原生安装" /> | <img src="./docs/screenshots/07-settings.jpg" alt="偏好设置" /> |
+
+---
+
+## 核心特性
+
+- **苹果风格桌面体验（无 Electron 臃肿占用）**
+  - 基于 **Wails v2 + 纯 Vue 3 + TypeScript**，直接复用系统原生 WebView（macOS `WKWebView` / Windows `WebView2` / Linux `WebKitGTK`），内存占用低，单文件分发。
+  - Windows 11 无边框一体化窗口 + Mica 材质，macOS 原生 `TitleBarHiddenInset` 透明毛玻璃；自动跟随系统浅色 / 深色模式，全部配色通过 WCAG AA（≥ 4.5:1）对比度检验。
+  - Go 侧像素级自动裁剪 macOS PNG 图标透明留白，全平台图标视觉尺寸统一对齐。
+  - 内置中英文国际化（跟随系统 / 简体中文 / English）。
+- **多 Apple ID 账号一键切换 & 隐私模式**
+  - 支持保存国区、美区、日区等多个 Apple 账户（独立 Cookie 与系统钥匙串隔离，完整支持双重认证），一键无缝切换。
+  - 支持开启 **账号隐私模式**：左下角与已购项目页仅显示账号国家/地区（头像显示如 `US`、`CN`），隐藏姓名与邮箱，截图录屏无隐私泄露。
+- **全平台搜索、已购全库搜索与已下架应用下载**
+  - 支持 **iOS、iPadOS、macOS、tvOS、watchOS、visionOS** 六大平台搜索，自动持久化保存历史搜索记录。
+  - **已购项目全库实时搜索**：单次拉取并内存缓存全部已购应用，按应用名称、Bundle ID 或数字 App ID 毫秒级检索。
+  - **按 ID 直下**：支持直接通过数字 App ID 查看历史版本或下载已下架的已购应用。
+  - **批量清单下载**：支持多行粘贴 `AppID`、`BundleID` 或 `ID@外部版本ID` 批量入队，并可在设置中自定义同时下载并发数（1–5）。
+- **历史版本解析 & 自定义版本书签**
+  - 打开应用详情时自动并发解析历史版本的具体版本号与发布日期（可在设置中自由开关，默认开启）。
+  - 支持收藏常用历史版本（如 `养老版`、`无广告`、`体积小`），按标签筛选、一键下载全部，并支持 JSON 导入导出备份。
+- **Apple 设备 USB 直连原生安装 & 阻止更新**
+  - 通过 `usbmuxd` + AFC + `com.apple.mobile.installation_proxy` 将已签名的 `.ipa` 原生安装到 iPhone / iPad，**免越狱、免开发者模式**。
+  - 默认保留 `iTunesMetadata.plist`，支持后续在 App Store 中正常更新；安装时也可勾选 **阻止 App Store 更新**（无损移除 `iTunesMetadata.plist` 且不破坏官方签名）。
+- **本地安装包管理 & 脱敏运行日志**
+  - 自动扫描下载目录下的 `.ipa` 与 `.pkg`（读取包内元数据与官方图标），默认使用 App Store 应用名命名，可选在文件名中附带购买账号 ID。
+  - 完整记录登录、下载、安装过程日志，写入文件与导出时均自动对邮箱、姓名、本机用户名路径、设备 UDID 及敏感凭据脱敏。
+
+---
+
+## 下载与使用
+
+前往 [**GitHub Releases**](https://github.com/Anira-Dev/ipatool-gui/releases) 下载对应系统的独立可执行包，**普通用户无需安装 Go、Node.js 或任何运行环境**，解压双击即可使用：
+
+- **Windows**：`ipatool-gui-windows-amd64.zip`（复用 Windows 10/11 自带 WebView2；如需 USB 直装 iPhone/iPad，请先安装 Apple 设备或 iTunes 驱动）
+- **macOS**：`ipatool-gui-macos-arm64.zip`（Apple Silicon）/ `ipatool-gui-macos-amd64.zip`（Intel）
+- **Linux**：`ipatool-gui-linux-amd64.tar.gz`（需系统已安装 GTK3 与 WebKit2GTK）
+
+---
+
+## 本地从源码编译
+
+### 环境要求
+- **Go 1.26+**
+- **Node.js 20+**
+
+### 1. 构建 Vue 3 前端
+```bash
+cd gui/frontend
+npm ci
+npm run typecheck
+npm run build
+```
+
+### 2. 编译独立原生可执行文件
+**Windows（PowerShell）：**
+```powershell
+cd gui
+go build -tags "desktop,production" -ldflags "-w -s -H windowsgui" -o build/bin/ipatool-gui.exe .
+```
+
+**macOS / Linux：**
+```bash
+cd gui
+go build -tags "desktop,production" -ldflags "-w -s" -o build/bin/ipatool-gui .
+```
+
+### GitHub Actions 自动跨平台发版
+推送形如 `gui-v*` 的标签（例如 `git tag gui-v1.0.0 && git push origin gui-v1.0.0`），或在仓库 Actions 中手动触发 **Build & Release GUI (Wails v2 + Vue 3)**，即可自动编译并发布 macOS（`arm64` / `amd64`）、Windows（`amd64`）与 Linux（`amd64`）安装包。
+
+---
+
+## 命令行（`ipatool` CLI）
+
+本仓库根目录完整保留了上游 [`majd/ipatool`](https://github.com/majd/ipatool) 的 Go 核心与 CLI 命令：
+
+```bash
+go build -o ipatool .
+./ipatool --help
+```
+
+---
+
+## 致谢上游
+
+本项目的实现离不开以下优秀开源项目：
+
+- [**majd/ipatool**](https://github.com/majd/ipatool) — 提供强大的 App Store 认证、搜索、已购列表、历史版本查询以及 `.ipa` / macOS `.pkg` 原生解密下载核心；
+- [**wailsapp/wails**](https://github.com/wailsapp/wails) — 轻量优雅的 Go + Web 前端原生桌面应用框架；
+- [**danielpaulus/go-ios**](https://github.com/danielpaulus/go-ios) — 纯 Go 实现的 `usbmuxd` / AFC / `installation_proxy` 协议库，支撑跨平台直连 Apple 设备原生安装；
+- [**dickwu/apple-design-skill**](https://github.com/dickwu/apple-design-skill) — 提供 Apple Human Interface Guidelines、Liquid Glass 设计规范与 WCAG 对比度审计工具。
+
+---
+
+## 许可证
+
+本项目及其桌面端 GUI（`gui/`）采用 [**MIT + NO CLAUDE License (MITNC-1.0)**](./LICENSE) 许可协议（`SPDX-License-Identifier: LicenseRef-MITNC-1.0`）。
+
+上游 [`majd/ipatool`](https://github.com/majd/ipatool) 核心代码保留其原始 MIT 许可证与版权声明，详见 [LICENSE-MIT-UPSTREAM](./LICENSE-MIT-UPSTREAM)。

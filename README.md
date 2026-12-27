@@ -15,9 +15,13 @@
   <img src="https://img.shields.io/badge/Platforms-macOS%20%7C%20Windows%20%7C%20Linux-34c759" alt="Platforms" />
 </p>
 
+<p align="center">
+  <strong>English</strong> · <a href="./README.zh-CN.md">简体中文</a>
+</p>
+
 ---
 
-## Screenshots / 界面预览
+## Screenshots
 
 <p align="center">
   <img src="./docs/screenshots/01-purchases.jpg" alt="Purchased Apps Library & Privacy Mode" width="100%" />
@@ -26,51 +30,51 @@
 | App Details & Version History | App Store Search & History |
 | :---: | :---: |
 | <img src="./docs/screenshots/02-app-detail.jpg" alt="App Details & Version History" /> | <img src="./docs/screenshots/03-search.jpg" alt="App Store Search & Search History" /> |
-| **Version Bookmarks (`养老版` Tags & Export)** | **Downloads & Local IPA/PKG Manager** |
+| **Version Bookmarks (Custom Tags & Export)** | **Downloads & Local IPA/PKG Manager** |
 | <img src="./docs/screenshots/04-bookmarks.jpg" alt="Version Bookmarks" /> | <img src="./docs/screenshots/05-downloads.jpg" alt="Downloads & Local Packages" /> |
 | **Apple Devices (Native USB Install)** | **Settings (i18n, Concurrency & Privacy Mode)** |
 | <img src="./docs/screenshots/06-devices.jpg" alt="Apple Devices" /> | <img src="./docs/screenshots/07-settings.jpg" alt="Settings" /> |
 
 ---
 
-## Features / 核心特性
+## Features
 
-- **Apple HIG + Liquid Glass Desktop UI**：
-  - Built on **Wails v2 + Vue 3 + TypeScript** (no Electron bloat — reuses OS native WKWebView / WebView2 / WebKitGTK).
+- **Apple HIG + Liquid Glass Desktop UI**
+  - Powered by **Wails v2 + Vue 3 + TypeScript** — reuses the OS native WebView (`WKWebView` / `WebView2` / `WebKitGTK`) with low memory footprint and no Electron bloat.
   - Frameless integrated window chrome on Windows 11 (Mica) and native `TitleBarHiddenInset` vibrancy on macOS; automatic system Light/Dark Mode with WCAG AA (≥ 4.5:1) verified semantic colors.
-  - Pixel-accurate transparent icon border trimming for crisp, uniform macOS & iOS App Store artwork.
-  - Full **i18n** support (Follow System / 简体中文 / English).
-- **Multi-Apple ID Account Switcher & Privacy Mode**：
-  - Save and switch between multiple Apple Accounts across regions (CN / US / JP / etc.) with isolated cookies and system keychains, full 2FA support.
-  - Optional **Privacy Mode** displays only the account's country/region badge (e.g. `US`, `CN`) in the sidebar and Purchases header, hiding name and email.
-- **Full-Platform App Store Search, Purchases & Delisted Apps**：
+  - Pixel-accurate transparent border trimming for crisp, uniformly aligned macOS and iOS App Store icons.
+  - Built-in **i18n** (Follow System, Simplified Chinese, English).
+- **Multi-Apple ID Account Switcher & Privacy Mode**
+  - Save and switch between multiple Apple Accounts across regions (`CN` / `US` / `JP` / etc.) with isolated cookies and system keychains, plus full 2FA support.
+  - Optional **Privacy Mode** shows only the account's country/region code (e.g. `US`, `CN`) in the sidebar and Purchases header, hiding name and email.
+- **Full-Platform Search, Purchases & Delisted Apps**
   - Search across **iOS, iPadOS, macOS, tvOS, watchOS, and visionOS** with persistent search history.
-  - **Instant full-library Purchases search** across all owned apps by name, Bundle ID, or App ID.
+  - **Instant full-library Purchases search** across all owned apps by name, Bundle ID, or numeric App ID.
   - **Direct ID Download** to inspect or download delisted purchased apps by numeric App ID.
   - **Batch List Download** (`AppID`, `BundleID`, or `ID@ExternalVersionID`) with configurable download concurrency (1–5).
-- **Historical Versions & Version Bookmarks**：
-  - Automatically resolve display version numbers & release dates in App Details (toggleable in Settings, ON by default).
-  - Save favorite historical versions (e.g. `养老版` / `Classic`) as **Version Bookmarks** with custom tags & notes, 1-click download all, and JSON import/export.
-- **Native Apple Device Installation & Update Blocking**：
-  - Connect iPhone / iPad over USB (`usbmuxd` + AFC + `com.apple.mobile.installation_proxy`) to install App Store-signed `.ipa` packages natively — no jailbreak or developer mode required.
-  - Supports future **App Store updates** by default, or toggle **Block App Store Updates** (strips `iTunesMetadata.plist` cleanly without breaking the App Store signature).
-- **Local Package Manager & Redacted Diagnostic Logs**：
-  - Automatically scans your download folder for `.ipa` and `.pkg` packages with metadata & artwork, App Store display filenames, and optional Apple Account ID suffix.
+- **Historical Versions & Version Bookmarks**
+  - Automatically resolves display version numbers and release dates in App Details (toggleable in Settings, ON by default).
+  - Save favorite historical versions as **Version Bookmarks** with custom tags and notes, 1-click Download All, and JSON import/export.
+- **Native Apple Device Installation & Update Blocking**
+  - Connect an iPhone or iPad over USB (`usbmuxd` + AFC + `com.apple.mobile.installation_proxy`) to install App Store-signed `.ipa` packages natively — no jailbreak or developer mode required.
+  - Preserves `iTunesMetadata.plist` by default for future **App Store updates**, or enable **Block App Store Updates** to strip it cleanly without breaking the App Store signature.
+- **Local Package Manager & Redacted Diagnostic Logs**
+  - Automatically scans your download folder for `.ipa` and `.pkg` files with embedded artwork & metadata, App Store display filenames, and optional Apple Account ID suffix.
   - Real-time activity logs for sign-in, downloads, and device installations with automatic PII/credential redaction on write and export.
 
 ---
 
-## Download / 安装使用
+## Installation
 
-Grab the latest standalone binary from [**GitHub Releases**](https://github.com/Anira-Dev/ipatool-gui/releases) — no Go, Node.js, or external runtime required for end users:
+Download the latest standalone binary from [**GitHub Releases**](https://github.com/Anira-Dev/ipatool-gui/releases) — no Go, Node.js, or external runtime required:
 
-- **Windows**: `ipatool-gui-windows-amd64.zip` (requires Windows 10/11 built-in WebView2; for USB device installation, install Apple Devices or iTunes drivers)
+- **Windows**: `ipatool-gui-windows-amd64.zip` (uses Windows 10/11 built-in WebView2; install Apple Devices or iTunes drivers for USB device installation)
 - **macOS**: `ipatool-gui-macos-arm64.zip` / `ipatool-gui-macos-amd64.zip`
 - **Linux**: `ipatool-gui-linux-amd64.tar.gz` (requires GTK3 & WebKit2GTK)
 
 ---
 
-## Building from Source / 本地编译
+## Building from Source
 
 ### Prerequisites
 - **Go 1.26+**
@@ -98,18 +102,31 @@ go build -tags "desktop,production" -ldflags "-w -s" -o build/bin/ipatool-gui .
 ```
 
 ### Automated Releases (GitHub Actions)
-Push a tag matching `gui-v*` (e.g. `git tag gui-v1.0.0 && git push origin gui-v1.0.0`) or run **Build & Release GUI (Wails v2 + Vue 3)** manually via `workflow_dispatch` to automatically build and publish macOS (`arm64` / `amd64`), Windows (`amd64`), and Linux (`amd64`) binaries.
+Push a tag matching `gui-v*` (e.g. `git tag gui-v1.0.0 && git push origin gui-v1.0.0`) or trigger **Build & Release GUI (Wails v2 + Vue 3)** manually via `workflow_dispatch` to build and publish macOS (`arm64` / `amd64`), Windows (`amd64`), and Linux (`amd64`) packages automatically.
 
 ---
 
 ## CLI Usage (`ipatool`)
 
-This repository preserves the full upstream [`majd/ipatool`](https://github.com/majd/ipatool) Go core & CLI in the repository root.
+This repository preserves the full upstream [`majd/ipatool`](https://github.com/majd/ipatool) Go core and CLI in the repository root.
 
 ```bash
 go build -o ipatool .
 ./ipatool --help
 ```
+
+---
+
+## Acknowledgments
+
+This project would not be possible without these upstream open-source projects:
+
+- [**majd/ipatool**](https://github.com/majd/ipatool) — The upstream Go core that powers App Store authentication, search, purchase history, version lookup, and native `.ipa` / macOS `.pkg` decryption and downloads.
+- [**wailsapp/wails**](https://github.com/wailsapp/wails) — Lightweight Go + Web frontend desktop application framework.
+- [**danielpaulus/go-ios**](https://github.com/danielpaulus/go-ios) — Pure-Go `usbmuxd` / AFC / `installation_proxy` implementation enabling cross-platform USB installation on Apple devices.
+- [**dickwu/apple-design-skill**](https://github.com/dickwu/apple-design-skill) — Apple Human Interface Guidelines & Liquid Glass design reference and WCAG contrast verification tooling.
+
+---
 
 ## License
 
