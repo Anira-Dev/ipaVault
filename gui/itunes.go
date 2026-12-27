@@ -5,28 +5,150 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/majd/ipatool/v2/pkg/appstore"
 )
 
 type itunesItem struct {
-	TrackID           int64   `json:"trackId"`
-	TrackName         string  `json:"trackName"`
-	BundleID          string  `json:"bundleId"`
-	ArtworkUrl512     string  `json:"artworkUrl512"`
-	ArtworkUrl100     string  `json:"artworkUrl100"`
-	ArtworkUrl60      string  `json:"artworkUrl60"`
-	ArtistName        string  `json:"artistName"`
-	PrimaryGenreName  string  `json:"primaryGenreName"`
-	AverageUserRating float64 `json:"averageUserRating"`
-	UserRatingCount   int64   `json:"userRatingCount"`
-	FileSizeBytes     string  `json:"fileSizeBytes"`
-	Description       string  `json:"description"`
-	FormattedPrice    string  `json:"formattedPrice"`
-	Price             float64 `json:"price"`
-	Currency          string  `json:"currency"`
+	TrackID           int64    `json:"trackId"`
+	TrackName         string   `json:"trackName"`
+	BundleID          string   `json:"bundleId"`
+	Version           string   `json:"version"`
+	Kind              string   `json:"kind"`
+	SupportedDevices  []string `json:"supportedDevices"`
+	ArtworkUrl512     string   `json:"artworkUrl512"`
+	ArtworkUrl100     string   `json:"artworkUrl100"`
+	ArtworkUrl60      string   `json:"artworkUrl60"`
+	ArtistName        string   `json:"artistName"`
+	PrimaryGenreName  string   `json:"primaryGenreName"`
+	AverageUserRating float64  `json:"averageUserRating"`
+	UserRatingCount   int64    `json:"userRatingCount"`
+	FileSizeBytes     string   `json:"fileSizeBytes"`
+	Description       string   `json:"description"`
+	FormattedPrice    string   `json:"formattedPrice"`
+	Price             float64  `json:"price"`
+	Currency          string   `json:"currency"`
+}
+
+// searchCatalog queries Apple's public iTunes Search API directly with a clean browser User-Agent.
+// Sending Apple Configurator's User-Agent causes Apple's catalog search to filter out certain
+// consumer apps (such as Mi Home / 米家) from exact-name queries.
+func (c *itunesCache) searchCatalog(
+	ctx context.Context,
+	term string,
+	country string,
+	limit int64,
+	platform appstore.Platform,
+) ([]AppInfoDTO, error) {
+	cc := normalizeCountryCode(country)
+	if cc == "" {
+		cc = "us"
+	}
+
+	var entity string
+	switch platform {
+	case "", appstore.PlatformIPhone:
+		entity = "software"
+	case appstore.PlatformIPad:
+		entity = "iPadSoftware"
+	case appstore.PlatformMacOS:
+		entity = "macSoftware"
+	case appstore.PlatformAppleTV:
+		entity = "software,tvSoftware"
+	case appstore.PlatformWatchOS:
+		entity = "software,watchSoftware"
+	default:
+		return nil, fmt.Errorf("platform %q uses storefront search", platform)
+	}
+
+	params := url.Values{}
+	params.Set("term", term)
+	params.Set("country", cc)
+	params.Set("media", "software")
+	params.Set("entity", entity)
+	params.Set("limit", strconv.FormatInt(limit, 10))
+
+	endpoint := "https://itunes.apple.com/search?" + params.Encode()
+	reqCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+
+	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15")
+	req.Header.Set("Accept", "application/json")
+
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("iTunes search returned HTTP %d", resp.StatusCode)
+	}
+
+	var parsed itunesResponse
+	if err := json.NewDecoder(resp.Body).Decode(&parsed); err != nil {
+		return nil, err
+	}
+
+	out := make([]AppInfoDTO, 0, len(parsed.Results))
+	for _, item := range parsed.Results {
+		if item.TrackID <= 0 {
+			continue
+		}
+		if platform == appstore.PlatformWatchOS {
+			hasWatch := false
+			for _, dev := range item.SupportedDevices {
+				if strings.HasPrefix(dev, "Watch") {
+					hasWatch = true
+					break
+				}
+			}
+			if !hasWatch {
+				continue
+			}
+		}
+
+		artwork := item.ArtworkUrl512
+		if artwork == "" {
+			artwork = item.ArtworkUrl100
+		}
+		if artwork == "" {
+			artwork = item.ArtworkUrl60
+		}
+		dto := AppInfoDTO{
+			ID:             item.TrackID,
+			BundleID:       item.BundleID,
+			Name:           item.TrackName,
+			Version:        item.Version,
+			Price:          item.Price,
+			ArtworkURL:     artwork,
+			Developer:      item.ArtistName,
+			Genre:          item.PrimaryGenreName,
+			Rating:         item.AverageUserRating,
+			RatingCount:    item.UserRatingCount,
+			Description:    item.Description,
+			FormattedPrice: item.FormattedPrice,
+		}
+		if dto.FormattedPrice == "" && item.Price > 0 {
+			dto.FormattedPrice = formatStorefrontPrice(item.Price, item.Currency, cc)
+		}
+		if sz, sErr := strconv.ParseInt(item.FileSizeBytes, 10, 64); sErr == nil {
+			dto.FileSizeBytes = sz
+		}
+		out = append(out, dto)
+	}
+
+	c.seedFromDTOs(cc, out)
+	return out, nil
 }
 
 type itunesResponse struct {

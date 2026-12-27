@@ -514,6 +514,13 @@ func (a *App) Search(term string, platformValue string, limit int64) (SearchResu
 		limit = 20
 	}
 
+	country := countryFromStorefront(info.Account.StoreFront)
+	if platform != appstore.PlatformVisionOS && country != "" {
+		if directApps, dErr := a.itunes.searchCatalog(a.ctx, term, country, limit, platform); dErr == nil {
+			return SearchResultDTO{Count: len(directApps), Apps: directApps}, nil
+		}
+	}
+
 	out, err := store.Search(appstore.SearchInput{
 		Account:  info.Account,
 		Term:     term,
@@ -532,7 +539,6 @@ func (a *App) Search(term string, platformValue string, limit int64) (SearchResu
 			needEnrich = true
 		}
 	}
-	country := countryFromStorefront(info.Account.StoreFront)
 	a.itunes.seedFromDTOs(country, dtos)
 	if needEnrich {
 		dtos = a.itunes.enrich(a.ctx, dtos, country)

@@ -293,4 +293,51 @@ func TestNormalizeAppleCgBIPNG(t *testing.T) {
 	if c1.A != 128 || c1.G < 195 || c1.G > 205 || c1.B < 95 || c1.B > 105 {
 		t.Fatalf("unexpected pixel 1 (un-premultiplied): %+v", c1)
 	}
+
+	// Also verify Apple iDOT multi-stream CgBI PNG (2 independent raw-deflate IDAT chunks for top & bottom rows)
+	rowTop := []byte{0, 10, 20, 250, 255}    // BGRA -> RGBA(250, 20, 10, 255)
+	rowBot := []byte{0, 200, 150, 30, 255}   // BGRA -> RGBA(30, 150, 200, 255)
+	var fTop, fBot bytes.Buffer
+	wTop, _ := flate.NewWriter(&fTop, flate.DefaultCompression)
+	_, _ = wTop.Write(rowTop)
+	_ = wTop.Close()
+	wBot, _ := flate.NewWriter(&fBot, flate.DefaultCompression)
+	_, _ = wBot.Write(rowBot)
+	_ = wBot.Close()
+
+	var idotCgbi bytes.Buffer
+	idotCgbi.Write([]byte{0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A})
+	writeChunk2 := func(kind string, payload []byte) {
+		var lenBuf [4]byte
+		binary.BigEndian.PutUint32(lenBuf[:], uint32(len(payload)))
+		idotCgbi.Write(lenBuf[:])
+		idotCgbi.WriteString(kind)
+		idotCgbi.Write(payload)
+		idotCgbi.Write([]byte{0, 0, 0, 0})
+	}
+	writeChunk2("CgBI", []byte{0x50, 0x00, 0x20, 0x06})
+	ihdr2 := make([]byte, 13)
+	binary.BigEndian.PutUint32(ihdr2[0:4], 1)
+	binary.BigEndian.PutUint32(ihdr2[4:8], 2)
+	ihdr2[8] = 8
+	ihdr2[9] = 6
+	writeChunk2("IHDR", ihdr2)
+	writeChunk2("iDOT", make([]byte, 28))
+	writeChunk2("IDAT", fTop.Bytes())
+	writeChunk2("IDAT", fBot.Bytes())
+	writeChunk2("IEND", nil)
+
+	std2, err := appstore.NormalizeApplePNG(idotCgbi.Bytes())
+	if err != nil {
+		t.Fatalf("NormalizeApplePNG (iDOT multi-stream) failed: %v", err)
+	}
+	dec2, err := png.Decode(bytes.NewReader(std2))
+	if err != nil {
+		t.Fatalf("standard png.Decode (iDOT) failed: %v", err)
+	}
+	topPx := color.NRGBAModel.Convert(dec2.At(0, 0)).(color.NRGBA)
+	botPx := color.NRGBAModel.Convert(dec2.At(0, 1)).(color.NRGBA)
+	if topPx.R != 250 || topPx.G != 20 || topPx.B != 10 || botPx.R != 30 || botPx.G != 150 || botPx.B != 200 {
+		t.Fatalf("unexpected iDOT decoded pixels: top=%+v bot=%+v", topPx, botPx)
+	}
 }

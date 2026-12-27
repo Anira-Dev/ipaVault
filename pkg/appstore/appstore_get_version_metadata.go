@@ -108,6 +108,9 @@ func (t *appstore) GetVersionMetadata(input GetVersionMetadataInput) (GetVersion
 	if err != nil {
 		return GetVersionMetadataOutput{}, fmt.Errorf("failed to read version metadata: %w", err)
 	}
+	if metadata.ArtworkURL == "" && item.ArtworkURL != "" {
+		metadata.ArtworkURL = item.ArtworkURL
+	}
 
 	return GetVersionMetadataOutput(metadata), nil
 }

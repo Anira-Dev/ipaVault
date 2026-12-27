@@ -2,6 +2,7 @@ package appstore
 
 import (
 	"archive/zip"
+	"bufio"
 	"bytes"
 	"compress/flate"
 	"encoding/base64"
@@ -103,7 +104,7 @@ func findMainAppIconFile(files []*zip.File, appDir string, iconPrefixes []string
 		if !matchedPrefix {
 			if strings.HasPrefix(lower, "appicon") {
 				score += 600
-			} else if strings.HasPrefix(lower, "icon-") || strings.HasPrefix(lower, "icon60") || strings.HasPrefix(lower, "icon76") || lower == "icon.png" || lower == "icon@2x.png" {
+			} else if strings.HasPrefix(lower, "icon-") || strings.HasPrefix(lower, "icon_") || strings.HasPrefix(lower, "icon60") || strings.HasPrefix(lower, "icon76") || lower == "icon.png" || lower == "icon@2x.png" {
 				score += 400
 			} else {
 				continue
@@ -170,8 +171,68 @@ func readVersionIconDataURI(reader *httpRangeReaderAt, zipReader *zip.Reader, in
 	return "data:image/png;base64," + base64.StdEncoding.EncodeToString(stdPNG)
 }
 
-// NormalizeApplePNG converts an Apple Xcode-crushed CgBI PNG (raw deflate + BGRA premultiplied)
-// into a standard RGBA PNG readable by browsers and WebViews. Standard PNGs are returned unchanged.
+// inflateCgBIIDATs decompresses Apple CgBI IDAT payloads, supporting both single raw-deflate
+// streams and Apple iDOT multi-stream parallel-decode PNGs (where Xcode splits top and bottom
+// halves into independent raw-deflate IDAT streams).
+func inflateCgBIIDATs(chunks [][]byte, expectedSize int) ([]byte, error) {
+	if len(chunks) == 0 {
+		return nil, errors.New("no IDAT chunks")
+	}
+
+	// 1. Standard CgBI: single raw deflate stream across concatenated IDAT chunks.
+	joined := bytes.Join(chunks, nil)
+	fr := flate.NewReader(bytes.NewReader(joined))
+	single, err := io.ReadAll(io.LimitReader(fr, int64(expectedSize)+4096))
+	_ = fr.Close()
+	if len(single) >= expectedSize {
+		return single[:expectedSize], nil
+	}
+
+	// 2. Apple iDOT split-stream CgBI: each IDAT chunk (or sequential group) is its own
+	// independent raw deflate stream. Try decompressing each IDAT chunk sequentially first.
+	if len(chunks) > 1 {
+		var combined bytes.Buffer
+		for _, ch := range chunks {
+			r := flate.NewReader(bytes.NewReader(ch))
+			part, _ := io.ReadAll(io.LimitReader(r, int64(expectedSize)+4096))
+			_ = r.Close()
+			if len(part) > 0 {
+				combined.Write(part)
+			}
+		}
+		if combined.Len() >= expectedSize {
+			return combined.Bytes()[:expectedSize], nil
+		}
+	}
+
+	// 3. Fallback: sequential raw deflate streams packed inside the joined IDAT byte stream.
+	br := bufio.NewReader(bytes.NewReader(joined))
+	var seq bytes.Buffer
+	for seq.Len() < expectedSize {
+		if _, peekErr := br.Peek(1); peekErr != nil {
+			break
+		}
+		r := flate.NewReader(br)
+		part, _ := io.ReadAll(io.LimitReader(r, int64(expectedSize-seq.Len())+4096))
+		_ = r.Close()
+		if len(part) == 0 {
+			break
+		}
+		seq.Write(part)
+	}
+	if seq.Len() >= expectedSize {
+		return seq.Bytes()[:expectedSize], nil
+	}
+
+	if err != nil {
+		return nil, err
+	}
+	return nil, errors.New("truncated CgBI PNG pixel data")
+}
+
+// NormalizeApplePNG converts an Apple Xcode-crushed CgBI PNG (raw deflate + BGRA premultiplied,
+// including iDOT multi-stream PNGs) into a standard RGBA PNG readable by browsers and WebViews.
+// Standard PNGs are returned unchanged.
 func NormalizeApplePNG(raw []byte) ([]byte, error) {
 	if len(raw) < 8 || !bytes.Equal(raw[:8], pngSignature) {
 		return nil, errors.New("not a PNG image")
@@ -181,7 +242,9 @@ func NormalizeApplePNG(raw []byte) ([]byte, error) {
 	isCgBI := false
 	var width, height int
 	var bitDepth, colorType, interlace byte
-	var idat bytes.Buffer
+	var idatChunks [][]byte
+	var palette []byte
+	var trns []byte
 
 	for pos+12 <= len(raw) {
 		chunkLen := int(binary.BigEndian.Uint32(raw[pos : pos+4]))
@@ -204,9 +267,13 @@ func NormalizeApplePNG(raw []byte) ([]byte, error) {
 				colorType = chunkData[9]
 				interlace = chunkData[12]
 			}
+		case "PLTE":
+			palette = append([]byte(nil), chunkData...)
+		case "tRNS":
+			trns = append([]byte(nil), chunkData...)
 		case "IDAT":
 			if isCgBI {
-				idat.Write(chunkData)
+				idatChunks = append(idatChunks, chunkData)
 			}
 		case "IEND":
 			pos = len(raw)
@@ -228,25 +295,30 @@ func NormalizeApplePNG(raw []byte) ([]byte, error) {
 	if width <= 0 || height <= 0 || width > 2048 || height > 2048 {
 		return nil, errors.New("invalid CgBI PNG dimensions")
 	}
-	if bitDepth != 8 || interlace != 0 || (colorType != 6 && colorType != 2) {
-		return nil, errors.New("unsupported CgBI PNG pixel format")
+	if bitDepth != 8 || interlace != 0 {
+		return nil, errors.New("unsupported CgBI PNG bit depth or interlace")
 	}
 
-	bpp := 4
-	if colorType == 2 {
+	var bpp int
+	switch colorType {
+	case 0, 3:
+		bpp = 1
+	case 2:
 		bpp = 3
+	case 4:
+		bpp = 2
+	case 6:
+		bpp = 4
+	default:
+		return nil, errors.New("unsupported CgBI PNG color type")
 	}
+
 	stride := width * bpp
 	expectedSize := height * (stride + 1)
 
-	fr := flate.NewReader(bytes.NewReader(idat.Bytes()))
-	inflated, err := io.ReadAll(io.LimitReader(fr, int64(expectedSize)+1024))
-	_ = fr.Close()
-	if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
+	inflated, err := inflateCgBIIDATs(idatChunks, expectedSize)
+	if err != nil {
 		return nil, err
-	}
-	if len(inflated) < expectedSize {
-		return nil, errors.New("truncated CgBI PNG pixel data")
 	}
 
 	img := image.NewNRGBA(image.Rect(0, 0, width, height))
@@ -289,7 +361,8 @@ func NormalizeApplePNG(raw []byte) ([]byte, error) {
 			return nil, errors.New("unknown PNG scanline filter")
 		}
 
-		if bpp == 4 {
+		switch colorType {
+		case 6: // BGRA premultiplied
 			for x := 0; x < width; x++ {
 				o := x * 4
 				b, g, r, a := curRow[o], curRow[o+1], curRow[o+2], curRow[o+3]
@@ -302,11 +375,40 @@ func NormalizeApplePNG(raw []byte) ([]byte, error) {
 				}
 				img.SetNRGBA(x, y, color.NRGBA{R: r, G: g, B: b, A: a})
 			}
-		} else {
+		case 2: // BGR
 			for x := 0; x < width; x++ {
 				o := x * 3
 				b, g, r := curRow[o], curRow[o+1], curRow[o+2]
 				img.SetNRGBA(x, y, color.NRGBA{R: r, G: g, B: b, A: 255})
+			}
+		case 4: // Grayscale + Alpha
+			for x := 0; x < width; x++ {
+				o := x * 2
+				g, a := curRow[o], curRow[o+1]
+				if a == 0 {
+					g = 0
+				} else if a < 255 {
+					g = uint8(min(255, int(g)*255/int(a)))
+				}
+				img.SetNRGBA(x, y, color.NRGBA{R: g, G: g, B: g, A: a})
+			}
+		case 0: // Grayscale
+			for x := 0; x < width; x++ {
+				g := curRow[x]
+				img.SetNRGBA(x, y, color.NRGBA{R: g, G: g, B: g, A: 255})
+			}
+		case 3: // Indexed palette
+			for x := 0; x < width; x++ {
+				idx := int(curRow[x])
+				var r, g, b byte
+				a := byte(255)
+				if idx*3+2 < len(palette) {
+					r, g, b = palette[idx*3], palette[idx*3+1], palette[idx*3+2]
+				}
+				if idx < len(trns) {
+					a = trns[idx]
+				}
+				img.SetNRGBA(x, y, color.NRGBA{R: r, G: g, B: b, A: a})
 			}
 		}
 
