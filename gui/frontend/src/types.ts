@@ -117,6 +117,9 @@ export interface DownloadTask {
   status: DownloadStatus;
   stage?: string;
   progress: number;
+  downloadedBytes?: number;
+  totalBytes?: number;
+  speedBytesPerSec?: number;
   statusMessage: string;
   error?: string;
   startedAt: string;
@@ -559,6 +562,32 @@ export function formatBytes(bytes?: number): string {
     unit++;
   }
   return `${value.toFixed(value >= 100 || unit === 0 ? 0 : 1)} ${units[unit]}`;
+}
+
+export function formatSpeed(bytesPerSec?: number): string {
+  if (!bytesPerSec || bytesPerSec <= 0) return '';
+  const formatted = formatBytes(bytesPerSec);
+  return formatted ? `${formatted}/s` : '';
+}
+
+export function formatEta(remainingBytes: number, bytesPerSec: number, locale: 'zh-CN' | 'en'): string {
+  if (remainingBytes <= 0 || bytesPerSec <= 0) return '';
+  const secs = Math.ceil(remainingBytes / bytesPerSec);
+  if (!Number.isFinite(secs) || secs <= 0 || secs > 86400) return '';
+  const mins = Math.floor(secs / 60);
+  const rem = secs % 60;
+  if (locale === 'zh-CN') {
+    if (mins >= 60) {
+      const hrs = Math.floor(mins / 60);
+      return `剩余 ${hrs} 小时 ${mins % 60} 分`;
+    }
+    return mins > 0 ? `剩余 ${mins} 分 ${rem} 秒` : `剩余 ${rem} 秒`;
+  }
+  if (mins >= 60) {
+    const hrs = Math.floor(mins / 60);
+    return `${hrs}h ${mins % 60}m left`;
+  }
+  return mins > 0 ? `${mins}m ${rem}s left` : `${rem}s left`;
 }
 
 export function formatDate(iso?: string): string {

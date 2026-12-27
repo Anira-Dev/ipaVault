@@ -116,6 +116,9 @@ type DownloadTaskDTO struct {
 	Status            string     `json:"status"`
 	Stage             string     `json:"stage,omitempty"`
 	Progress          float64    `json:"progress"`
+	DownloadedBytes   int64      `json:"downloadedBytes,omitempty"`
+	TotalBytes        int64      `json:"totalBytes,omitempty"`
+	SpeedBytesPerSec  float64    `json:"speedBytesPerSec,omitempty"`
 	StatusMessage     string     `json:"statusMessage"`
 	Error             string     `json:"error,omitempty"`
 	StartedAt         string     `json:"startedAt"`
@@ -1358,8 +1361,13 @@ func (a *App) runDownload(
 
 		stopPoll := make(chan struct{})
 		go func() {
-			ticker := time.NewTicker(200 * time.Millisecond)
+			ticker := time.NewTicker(250 * time.Millisecond)
 			defer ticker.Stop()
+			var (
+				prevBytes   int64
+				prevTime    = time.Now()
+				smoothSpeed float64
+			)
 			for {
 				select {
 				case <-stopPoll:
@@ -1369,10 +1377,43 @@ func (a *App) runDownload(
 				case <-ticker.C:
 					st := bar.State()
 					pct := st.CurrentPercent * 100
-					if pct > 0 && pct <= 100 {
+					cur := int64(st.CurrentBytes)
+					if st.CurrentNum > cur {
+						cur = st.CurrentNum
+					}
+					var total int64
+					if st.Max > 1 {
+						total = st.Max
+					}
+					now := time.Now()
+					dt := now.Sub(prevTime).Seconds()
+					if dt >= 0.18 {
+						if cur > prevBytes {
+							inst := float64(cur-prevBytes) / dt
+							if smoothSpeed <= 0 {
+								smoothSpeed = inst
+							} else {
+								smoothSpeed = 0.35*inst + 0.65*smoothSpeed
+							}
+							prevBytes = cur
+							prevTime = now
+						} else if dt >= 1.5 {
+							// Decay speed gently if stalled momentarily
+							smoothSpeed *= 0.6
+							prevTime = now
+						}
+					}
+					if smoothSpeed <= 0 && st.KBsPerSecond > 0 {
+						smoothSpeed = st.KBsPerSecond * 1024
+					}
+
+					if (pct > 0 && pct <= 100) || cur > 0 {
 						a.updateDownload(taskID, func(t *DownloadTaskDTO) {
 							t.Status = "downloading"
 							t.Progress = pct
+							t.DownloadedBytes = cur
+							t.TotalBytes = total
+							t.SpeedBytesPerSec = smoothSpeed
 							t.StatusMessage = fmt.Sprintf("Downloading… %.0f%%", pct)
 						})
 					}
@@ -1481,6 +1522,7 @@ func (a *App) runDownload(
 			t.Status = "completed"
 			t.Stage = "completed"
 			t.Progress = 100
+			t.SpeedBytesPerSec = 0
 			t.OutputPath = out.DestinationPath
 			t.Purchased = purchased
 			t.StatusMessage = "Completed"

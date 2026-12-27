@@ -55,8 +55,10 @@ import {
   formatBytes,
   formatCountryRegion,
   formatDate,
+  formatEta,
   formatPlatformLabel,
   formatPrice,
+  formatSpeed,
   parseBookmarkTags,
   type AccountInfo,
   type AppInfo,
@@ -295,11 +297,24 @@ function localizedDownloadStatus(task: DownloadTask): string {
       return t('downloads.stageQueued');
     case 'acquiring-license':
       return t('downloads.stageLicense');
-    case 'downloading':
+    case 'downloading': {
+      const parts: string[] = [];
       if (task.progress > 0 && task.progress <= 100) {
-        return t('downloads.downloadingPct', { pct: Math.round(task.progress) });
+        parts.push(t('downloads.downloadingPct', { pct: Math.round(task.progress) }));
+      } else {
+        parts.push(t('downloads.stageDownloading'));
       }
-      return t('downloads.stageDownloading');
+      const speedText = formatSpeed(task.speedBytesPerSec);
+      if (speedText) parts.push(speedText);
+      if (task.totalBytes && task.totalBytes > 0 && task.downloadedBytes && task.downloadedBytes > 0) {
+        parts.push(`${formatBytes(task.downloadedBytes)} / ${formatBytes(task.totalBytes)}`);
+        if (task.speedBytesPerSec && task.speedBytesPerSec > 0 && task.totalBytes > task.downloadedBytes) {
+          const etaText = formatEta(task.totalBytes - task.downloadedBytes, task.speedBytesPerSec, locale.value);
+          if (etaText) parts.push(etaText);
+        }
+      }
+      return parts.join(' · ');
+    }
     case 'completed':
       return t('downloads.completed');
     case 'cancelled':
@@ -2199,7 +2214,7 @@ watch(platform, () => {
                         <span class="status-pill">{{ task.displayVersion || t('downloads.latest') }}</span>
                         <span class="status-pill">{{ formatPlatformLabel(task.platform) }}</span>
                       </div>
-                      <div class="list-row__subtitle">
+                      <div class="list-row__subtitle" style="font-variant-numeric: tabular-nums">
                         {{ localizedDownloadStatus(task) }}
                         <span v-if="task.outputPath && task.status === 'completed'" class="mono">
                           · {{ task.outputPath }}
