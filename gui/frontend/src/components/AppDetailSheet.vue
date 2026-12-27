@@ -22,8 +22,10 @@ import {
   formatCountryRegion,
   formatDate,
   formatPrice,
+  parseBookmarkTags,
   type AppInfo,
   type Platform,
+  type VersionBookmark,
   type VersionMetadata,
   type VersionSourceConfig,
 } from '../types';
@@ -35,13 +37,22 @@ const props = defineProps<{
   autoLoadVersions: boolean;
   accountCountry?: string;
   versionSources?: VersionSourceConfig[];
+  bookmarks?: VersionBookmark[];
 }>();
 
 const emit = defineEmits<{
   close: [];
   download: [payload: { app: AppInfo; externalVersionID?: string; displayVersion?: string }];
   purchase: [app: AppInfo];
-  bookmark: [payload: { app: AppInfo; externalVersionID?: string; displayVersion?: string; artworkUrl?: string }];
+  bookmark: [
+    payload: {
+      app: AppInfo;
+      externalVersionID?: string;
+      displayVersion?: string;
+      artworkUrl?: string;
+      existing?: VersionBookmark;
+    },
+  ];
   switchAccount: [];
   notify: [message: string];
 }>();
@@ -77,6 +88,39 @@ let unsubVersionMeta = () => {};
 
 const visibleVersionIds = computed(() => versionIds.value.slice(0, visibleCount.value));
 const remainingVersionCount = computed(() => Math.max(0, versionIds.value.length - visibleCount.value));
+
+const appBookmarks = computed<VersionBookmark[]>(() => {
+  const list = props.bookmarks || [];
+  const bundleLower = (props.app.bundleID || '').toLowerCase();
+  return list.filter((bm) => {
+    if (props.app.id > 0 && bm.appId > 0 && bm.appId === props.app.id) return true;
+    if (bundleLower && bm.bundleID && bm.bundleID.toLowerCase() === bundleLower) return true;
+    return false;
+  });
+});
+
+function bookmarkForVersion(vid: string): VersionBookmark | undefined {
+  const exact = appBookmarks.value.find((bm) => bm.externalVersionID && bm.externalVersionID === vid);
+  if (exact) return exact;
+  const displayVer = metadataMap[vid]?.displayVersion;
+  if (displayVer) {
+    return appBookmarks.value.find(
+      (bm) => !bm.externalVersionID && bm.displayVersion === displayVer,
+    );
+  }
+  return undefined;
+}
+
+const topBookmark = computed<VersionBookmark | undefined>(() => {
+  if (versionIds.value.length > 0) {
+    const latestBm = bookmarkForVersion(versionIds.value[0]);
+    if (latestBm) return latestBm;
+  }
+  if (props.app.version) {
+    return appBookmarks.value.find((bm) => bm.displayVersion === props.app.version);
+  }
+  return undefined;
+});
 const regionLabel = computed(() => formatCountryRegion(props.accountCountry, locale.value));
 const showRegionUnavailable = computed(
   () => Boolean(props.app.notAvailableInStorefront) && !loadingVersions.value && versionIds.value.length === 0,
@@ -367,11 +411,19 @@ watch(
           <button
             type="button"
             class="btn btn--tinted btn--lg"
-            :aria-label="t('bookmarks.bookmarkBtn')"
-            :title="t('bookmarks.bookmarkBtn')"
-            @click="emit('bookmark', { app, displayVersion: app.version })"
+            :aria-label="topBookmark ? t('bookmarks.edit') : t('bookmarks.bookmarkBtn')"
+            :title="topBookmark ? t('bookmarks.edit') : t('bookmarks.bookmarkBtn')"
+            @click="
+              emit('bookmark', {
+                app,
+                externalVersionID: versionIds[0] || undefined,
+                displayVersion: metadataMap[versionIds[0]]?.displayVersion || app.version,
+                artworkUrl: metadataMap[versionIds[0]]?.artworkUrl || app.artworkUrl,
+                existing: topBookmark,
+              })
+            "
           >
-            <Bookmark :size="16" />
+            <Bookmark :size="16" :fill="topBookmark ? 'currentColor' : 'none'" />
           </button>
         </div>
 
@@ -547,6 +599,13 @@ watch(
                   <span v-if="metadataMap[vid]?.sizeBytes" class="status-pill">
                     {{ formatBytes(metadataMap[vid].sizeBytes) }}
                   </span>
+                  <span
+                    v-for="tagItem in parseBookmarkTags(bookmarkForVersion(vid)?.tag)"
+                    :key="tagItem"
+                    class="tag-pill"
+                  >
+                    {{ tagItem }}
+                  </span>
                 </div>
                 <div class="list-row__subtitle">
                   <template v-if="metadataMap[vid]">
@@ -557,6 +616,7 @@ watch(
                   <template v-else>
                     {{ t('detail.externalVersionId') }} · <span class="mono">{{ vid }}</span>
                   </template>
+                  <span v-if="bookmarkForVersion(vid)?.note"> · {{ bookmarkForVersion(vid)?.note }}</span>
                 </div>
               </div>
               <div class="list-row__trailing">
@@ -573,18 +633,20 @@ watch(
                 <button
                   type="button"
                   class="icon-btn"
-                  :aria-label="t('bookmarks.bookmarkBtn')"
-                  :title="t('bookmarks.bookmarkBtn')"
+                  :style="bookmarkForVersion(vid) ? { color: 'var(--accent-text)' } : undefined"
+                  :aria-label="bookmarkForVersion(vid) ? t('bookmarks.edit') : t('bookmarks.bookmarkBtn')"
+                  :title="bookmarkForVersion(vid) ? t('bookmarks.edit') : t('bookmarks.bookmarkBtn')"
                   @click="
                     emit('bookmark', {
                       app,
                       externalVersionID: vid,
                       displayVersion: metadataMap[vid]?.displayVersion || vid,
                       artworkUrl: metadataMap[vid]?.artworkUrl || app.artworkUrl,
+                      existing: bookmarkForVersion(vid),
                     })
                   "
                 >
-                  <Bookmark :size="14" />
+                  <Bookmark :size="14" :fill="bookmarkForVersion(vid) ? 'currentColor' : 'none'" />
                 </button>
                 <button
                   type="button"

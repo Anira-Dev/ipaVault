@@ -105,7 +105,7 @@ function handleConfirm() {
             <div class="list-row__main">
               <div class="list-row__title">{{ dev.name }}</div>
               <div class="list-row__subtitle">
-                {{ dev.deviceClass }} · iOS {{ dev.osVersion || '—' }} · {{ dev.connectionType || 'USB' }}
+                {{ dev.deviceClass }} · {{ dev.deviceClass === 'iPad' ? 'iPadOS' : 'iOS' }} {{ dev.osVersion || '—' }} · {{ dev.connectionType || 'USB' }}
               </div>
             </div>
             <div class="list-row__trailing">

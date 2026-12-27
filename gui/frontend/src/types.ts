@@ -649,6 +649,31 @@ export function joinBookmarkTags(tags: string[]): string {
   return parseBookmarkTags(tags.join(',')).join(', ');
 }
 
+export function formatPlatformLabel(platform?: string): string {
+  const key = (platform || '').toLowerCase().trim();
+  switch (key) {
+    case '':
+    case 'iphone':
+    case 'ios':
+      return 'iOS';
+    case 'ipad':
+    case 'ipados':
+      return 'iPadOS';
+    case 'macos':
+    case 'mac':
+      return 'macOS';
+    case 'appletv':
+    case 'tvos':
+      return 'tvOS';
+    case 'watchos':
+      return 'watchOS';
+    case 'visionos':
+      return 'visionOS';
+    default:
+      return platform || 'iOS';
+  }
+}
+
 export function extractAppIdFromSearch(input: string): number | null {
   const trimmed = input.trim();
   if (!trimmed) return null;

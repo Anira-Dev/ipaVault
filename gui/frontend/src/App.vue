@@ -55,6 +55,7 @@ import {
   formatBytes,
   formatCountryRegion,
   formatDate,
+  formatPlatformLabel,
   formatPrice,
   parseBookmarkTags,
   type AccountInfo,
@@ -819,7 +820,15 @@ function handleBookmarkFromDetail(payload: {
   externalVersionID?: string;
   displayVersion?: string;
   artworkUrl?: string;
+  existing?: VersionBookmark;
 }) {
+  if (payload.existing) {
+    openAddBookmark({
+      ...payload.existing,
+      artworkUrl: payload.artworkUrl || payload.existing.artworkUrl || payload.app.artworkUrl,
+    });
+    return;
+  }
   openAddBookmark({
     appId: payload.app.id,
     bundleID: payload.app.bundleID,
@@ -1705,7 +1714,7 @@ watch(platform, () => {
               <Loader2 :size="28" class="spin" style="color: var(--accent-text); margin-bottom: 12px" />
               <h3 class="empty-state__title">{{ t('search.searchingTitle') }}</h3>
               <p class="empty-state__desc">
-                {{ t('search.searchingDesc', { platform: platform || 'iOS' }) }}
+                {{ t('search.searchingDesc', { platform: formatPlatformLabel(platform) }) }}
               </p>
             </div>
 
@@ -1772,7 +1781,7 @@ watch(platform, () => {
               </div>
               <h3 class="empty-state__title">{{ t('search.noResultsTitle') }}</h3>
               <p class="empty-state__desc">
-                {{ t('search.noResultsDesc', { term: searchTerm, platform: platform || 'iOS' }) }}
+                {{ t('search.noResultsDesc', { term: searchTerm, platform: formatPlatformLabel(platform) }) }}
               </p>
             </div>
 
@@ -2087,7 +2096,7 @@ watch(platform, () => {
                     >
                       {{ tagItem }}
                     </span>
-                    <span class="status-pill">{{ bm.platform || 'iphone' }}</span>
+                    <span class="status-pill">{{ formatPlatformLabel(bm.platform) }}</span>
                   </div>
                 </div>
                 <div class="list-row__trailing">
@@ -2188,7 +2197,7 @@ watch(platform, () => {
                       <div class="list-row__title" style="display: flex; align-items: center; gap: 8px">
                         <span>{{ task.app.name }}</span>
                         <span class="status-pill">{{ task.displayVersion || t('downloads.latest') }}</span>
-                        <span class="status-pill">{{ task.platform || 'ios' }}</span>
+                        <span class="status-pill">{{ formatPlatformLabel(task.platform) }}</span>
                       </div>
                       <div class="list-row__subtitle">
                         {{ localizedDownloadStatus(task) }}
@@ -2637,7 +2646,7 @@ watch(platform, () => {
                     </span>
                   </div>
                   <div class="list-row__subtitle">
-                    {{ dev.deviceClass }} · iOS {{ dev.osVersion || '—' }}
+                    {{ dev.deviceClass }} · {{ dev.deviceClass === 'iPad' ? 'iPadOS' : 'iOS' }} {{ dev.osVersion || '—' }}
                     <span v-if="dev.model"> · {{ dev.model }}</span>
                     <span v-if="!settings.privacyMode && dev.udid" class="mono"> · {{ dev.udid }}</span>
                   </div>
@@ -2846,6 +2855,7 @@ watch(platform, () => {
       :auto-load-versions="settings.autoLoadVersionMetadata"
       :account-country="account?.country"
       :version-sources="settings.versionSources"
+      :bookmarks="bookmarks"
       @close="selectedApp = null"
       @download="handleStartDownload"
       @purchase="handlePurchase"
