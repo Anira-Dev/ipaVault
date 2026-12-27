@@ -2637,8 +2637,9 @@ watch(platform, () => {
                     </span>
                   </div>
                   <div class="list-row__subtitle">
-                    {{ dev.deviceClass }} · iOS {{ dev.osVersion || '—' }} · {{ dev.model || '' }}
-                    <span class="mono">· {{ dev.udid }}</span>
+                    {{ dev.deviceClass }} · iOS {{ dev.osVersion || '—' }}
+                    <span v-if="dev.model"> · {{ dev.model }}</span>
+                    <span v-if="!settings.privacyMode && dev.udid" class="mono"> · {{ dev.udid }}</span>
                   </div>
                 </div>
                 <div class="list-row__trailing">

@@ -217,7 +217,7 @@ const messages = {
     'settings.langEn': 'English',
     'settings.securitySection': '安全与隐私',
     'settings.privacyMode': '账号隐私模式',
-    'settings.privacyModeDesc': '左下角与已购页仅显示国家/地区（头像显示如 US、CN），隐藏用户名与邮箱',
+    'settings.privacyModeDesc': '左下角与已购页仅显示国家/地区（头像显示如 US、CN），隐藏用户名、邮箱及已连接设备的 UDID',
     'settings.keychainLabel': '文件钥匙串密码（可选，仅本次会话有效）',
     'settings.keychainPlaceholder': '仅在使用文件钥匙串后端时需要填写',
     'settings.runtimeSection': '运行环境',
@@ -635,7 +635,7 @@ const messages = {
     'settings.securitySection': 'Security & Privacy',
     'settings.privacyMode': 'Account Privacy Mode',
     'settings.privacyModeDesc':
-      'Show only country/region (e.g. US, CN) in the sidebar and Purchases view, hiding name and email',
+      'Show only country/region (e.g. US, CN) in the sidebar and Purchases view, hiding name, email, and connected device UDIDs',
     'settings.keychainLabel': 'File Keychain Passphrase (Optional, Session Only)',
     'settings.keychainPlaceholder': 'Only needed if using file-based keyring',
     'settings.runtimeSection': 'Runtime',
