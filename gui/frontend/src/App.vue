@@ -903,6 +903,9 @@ function handleToolbarDblClick(e: MouseEvent) {
 }
 
 function handleKeydown(e: KeyboardEvent) {
+  if (e.key === 'Tab') {
+    document.documentElement.dataset.kbNav = 'true';
+  }
   if (
     e.key === 'BrowserBack' ||
     e.key === 'BrowserForward' ||
@@ -964,6 +967,11 @@ function handleWindowResize() {
   }, 120);
 }
 
+// Clear keyboard-nav focus ring on pointer click or window blur (e.g. screenshot overlay)
+function clearKbNav() {
+  delete document.documentElement.dataset.kbNav;
+}
+
 // Prevent browser mouse side-button (Back/Forward) navigation in native desktop WebView
 function handleMouseNavBlock(e: MouseEvent) {
   if (e.button === 3 || e.button === 4) {
@@ -979,6 +987,8 @@ let unsubMenu = () => {};
 
 onMounted(async () => {
   window.addEventListener('keydown', handleKeydown);
+  window.addEventListener('pointerdown', clearKbNav, true);
+  window.addEventListener('blur', clearKbNav);
   window.addEventListener('resize', handleWindowResize);
   window.addEventListener('mousedown', handleMouseNavBlock, true);
   window.addEventListener('mouseup', handleMouseNavBlock, true);
@@ -1066,6 +1076,8 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleKeydown);
+  window.removeEventListener('pointerdown', clearKbNav, true);
+  window.removeEventListener('blur', clearKbNav);
   window.removeEventListener('resize', handleWindowResize);
   window.removeEventListener('mousedown', handleMouseNavBlock, true);
   window.removeEventListener('mouseup', handleMouseNavBlock, true);
