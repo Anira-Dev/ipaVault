@@ -71,6 +71,8 @@ const availableSources = computed<VersionSourceConfig[]>(() => {
 const metadataMap = reactive<Record<string, VersionMetadata>>({});
 const loadingMeta = reactive<Record<string, boolean>>({});
 let activeRunToken = 0;
+let activeRequestId = '';
+let unsubVersionMeta = () => {};
 
 const visibleVersionIds = computed(() => versionIds.value.slice(0, visibleCount.value));
 const remainingVersionCount = computed(() => Math.max(0, versionIds.value.length - visibleCount.value));
@@ -88,41 +90,53 @@ const showAssetsCarIconHint = computed(() => {
   ) {
     return false;
   }
-  const resolved = visibleVersionIds.value
+  const appleResolved = visibleVersionIds.value
     .map((id) => metadataMap[id])
-    .filter((m): m is VersionMetadata => Boolean(m));
-  if (resolved.length === 0) return false;
-  return !resolved.some((m) => Boolean(m.artworkUrl && m.artworkUrl.startsWith('data:')));
+    .filter((m): m is VersionMetadata => Boolean(m && m.fromApple));
+  if (appleResolved.length === 0) return false;
+  return !appleResolved.some((m) => Boolean(m.artworkUrl && m.artworkUrl.startsWith('data:')));
 });
 
 async function resolveVisibleMetadata(ids: string[], token: number) {
   if (!props.autoLoadVersions || props.demoMode || !wailsBridge.isNative()) return;
-  const pending = ids.filter((id) => !metadataMap[id] && !loadingMeta[id]);
+  // When viewing a third-party source directly (not Apple official), preloaded metadata is already complete.
+  if (versionSourceName.value && versionSourceName.value !== 'Apple App Store') return;
+
+  // Resolve any row that has not yet been enriched by Apple (including rows that only have
+  // fast third-party displayVersion/date/size so their real per-version IPA icon streams in!).
+  // Each batch cancels any previous in-flight Go batch cleanly, so re-include all unresolved IDs.
+  const pending = ids.filter((id) => !metadataMap[id]?.fromApple);
   if (pending.length === 0) return;
 
-  let cursor = 0;
-  const concurrency = 4;
+  for (const key of Object.keys(loadingMeta)) {
+    delete loadingMeta[key];
+  }
 
-  const worker = async () => {
-    while (cursor < pending.length) {
-      if (token !== activeRunToken) return;
-      const vid = pending[cursor++];
-      if (!vid || metadataMap[vid] || loadingMeta[vid]) continue;
+  const reqId = `vm-${token}-${Date.now()}`;
+  activeRequestId = reqId;
+  for (const vid of pending) {
+    if (!metadataMap[vid]) {
       loadingMeta[vid] = true;
-      try {
-        const meta = await wailsBridge.getVersionMetadata(props.app, vid, props.platform);
-        if (token === activeRunToken) {
-          metadataMap[vid] = meta;
-        }
-      } catch {
-        // Silently leave row with manual Info fallback if Apple rate-limits or rejects one ID
-      } finally {
-        loadingMeta[vid] = false;
-      }
     }
-  };
+  }
 
-  await Promise.all(Array.from({ length: Math.min(concurrency, pending.length) }, () => worker()));
+  try {
+    const cached = await wailsBridge.resolveVersionMetadataBatch(
+      reqId,
+      props.app,
+      pending,
+      props.platform,
+    );
+    if (token !== activeRunToken) return;
+    for (const [vid, meta] of Object.entries(cached)) {
+      metadataMap[vid] = meta;
+      loadingMeta[vid] = false;
+    }
+  } catch {
+    for (const vid of pending) {
+      loadingMeta[vid] = false;
+    }
+  }
 }
 
 function loadMoreVersions() {
@@ -138,7 +152,9 @@ function localizedPrice(app: AppInfo): string {
 
 async function loadVersions() {
   activeRunToken++;
+  activeRequestId = '';
   const token = activeRunToken;
+  void wailsBridge.cancelVersionMetadataResolution();
   loadingVersions.value = true;
   versionsError.value = '';
   versionIds.value = [];
@@ -146,6 +162,9 @@ async function loadVersions() {
   visibleCount.value = 20;
   for (const key of Object.keys(metadataMap)) {
     delete metadataMap[key];
+  }
+  for (const key of Object.keys(loadingMeta)) {
+    delete loadingMeta[key];
   }
 
   try {
@@ -221,9 +240,21 @@ async function copyValue(label: string, value: string) {
   }
 }
 
-onMounted(loadVersions);
+onMounted(() => {
+  unsubVersionMeta = wailsBridge.onVersionMetadata((evt) => {
+    if (!evt || evt.requestId !== activeRequestId) return;
+    loadingMeta[evt.externalVersionID] = false;
+    if (evt.metadata && evt.metadata.displayVersion) {
+      metadataMap[evt.externalVersionID] = evt.metadata;
+    }
+  });
+  void loadVersions();
+});
 onBeforeUnmount(() => {
   activeRunToken++;
+  activeRequestId = '';
+  unsubVersionMeta();
+  void wailsBridge.cancelVersionMetadataResolution();
 });
 watch(
   () => [props.app.id, props.app.bundleID, props.platform],

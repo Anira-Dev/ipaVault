@@ -24,6 +24,7 @@ import type {
   VersionBookmark,
   VersionListResult,
   VersionMetadata,
+  VersionMetadataEvent,
   VersionSourceCheckResult,
   VersionSourceConfig,
 } from './types';
@@ -74,6 +75,14 @@ interface WailsAppBindings {
     externalVersionID: string,
     platform: string,
   ) => Promise<VersionMetadata>;
+  ResolveVersionMetadataBatch: (
+    requestID: string,
+    appID: number,
+    bundleID: string,
+    versionIDs: string[],
+    platform: string,
+  ) => Promise<Record<string, VersionMetadata>>;
+  CancelVersionMetadataResolution: () => Promise<void>;
   Purchase: (appID: number, bundleID: string, platform: string) => Promise<void>;
   ListDownloads: () => Promise<DownloadTask[]>;
   StartDownload: (req: DownloadRequest) => Promise<DownloadTask>;
@@ -313,6 +322,28 @@ export const wailsBridge = {
     platform: Platform,
   ): Promise<VersionMetadata> {
     return getApp().GetVersionMetadata(app.id, app.bundleID, externalVersionID, platform);
+  },
+
+  async resolveVersionMetadataBatch(
+    requestID: string,
+    app: Pick<AppInfo, 'id' | 'bundleID'>,
+    versionIDs: string[],
+    platform: Platform,
+  ): Promise<Record<string, VersionMetadata>> {
+    if (!isWailsRuntime()) return {};
+    return getApp().ResolveVersionMetadataBatch(requestID, app.id, app.bundleID, versionIDs, platform);
+  },
+
+  async cancelVersionMetadataResolution(): Promise<void> {
+    if (!isWailsRuntime()) return;
+    return getApp().CancelVersionMetadataResolution();
+  },
+
+  onVersionMetadata(cb: (evt: VersionMetadataEvent) => void): () => void {
+    if (!window.runtime?.EventsOn) return () => {};
+    return window.runtime.EventsOn('version:meta', (data) => {
+      cb(data as VersionMetadataEvent);
+    });
   },
 
   async purchase(app: Pick<AppInfo, 'id' | 'bundleID'>, platform: Platform): Promise<void> {

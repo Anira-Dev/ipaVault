@@ -79,6 +79,7 @@ type VersionMetadataDTO struct {
 	ReleaseDate       string `json:"releaseDate"`
 	SizeBytes         int64  `json:"sizeBytes,omitempty"`
 	ArtworkURL        string `json:"artworkUrl,omitempty"`
+	FromApple         bool   `json:"fromApple,omitempty"`
 }
 
 type LoginRequestDTO struct {
@@ -177,9 +178,15 @@ type App struct {
 	purchasesMu         sync.RWMutex
 	purchasesCacheEmail string
 	purchasesCache      []AppInfoDTO
+
+	verMetaMu       sync.RWMutex
+	verMetaCache    map[string]VersionMetadataDTO
+	verMetaCancelMu sync.Mutex
+	verMetaCancel   context.CancelFunc
 }
 
 func NewApp() *App {
+	tuneDefaultHTTPTransport()
 	ps := loadProfilesFromDisk()
 	cfg := loadSettings()
 	_ = applyProxySetting(cfg.ProxyMode, cfg.ProxyURL)
@@ -194,6 +201,7 @@ func NewApp() *App {
 		pkgMeta:         loadPackageMetaIndex(),
 		activeProfileID: ps.ActiveID,
 		profiles:        ps.Profiles,
+		verMetaCache:    make(map[string]VersionMetadataDTO, 128),
 	}
 }
 
@@ -204,6 +212,7 @@ func (a *App) startup(ctx context.Context) {
 }
 
 func (a *App) shutdown() {
+	a.CancelVersionMetadataResolution()
 	a.downloadsMu.Lock()
 	for _, cancel := range a.cancels {
 		cancel()
@@ -744,7 +753,7 @@ func (a *App) ListVersionsFromSource(appID int64, bundleID string, platformValue
 	}
 
 	target := appstore.App{ID: appID, BundleID: bundleID}
-	if hasAuth && bundleID != "" {
+	if hasAuth && target.ID <= 0 && bundleID != "" {
 		if lookup, lErr := store.Lookup(appstore.LookupInput{Account: acc, BundleID: bundleID, Platform: platform}); lErr == nil {
 			target = lookup.App
 		}
@@ -766,6 +775,18 @@ func (a *App) ListVersionsFromSource(appID int64, bundleID string, platformValue
 				lastErr = errors.New("sign in with your Apple Account to query Apple App Store")
 				continue
 			}
+
+			// Race a fast third-party metadata prefetch in parallel with Apple's ID list
+			// so version numbers, dates, and sizes can appear instantaneously while our
+			// Go goroutine pool streams real per-version IPA icons in the background.
+			var prefetchCh chan map[string]VersionMetadataDTO
+			if platform != appstore.PlatformMacOS && target.ID > 0 && requestedID == "" {
+				prefetchCh = make(chan map[string]VersionMetadataDTO, 1)
+				go func(allSources []VersionSourceConfig, id int64) {
+					prefetchCh <- prefetchFastThirdPartyMetadata(a.ctx, allSources, id)
+				}(sources, target.ID)
+			}
+
 			out, aErr := store.ListVersions(appstore.ListVersionsInput{
 				Context:  a.ctx,
 				Account:  acc,
@@ -773,11 +794,31 @@ func (a *App) ListVersionsFromSource(appID int64, bundleID string, platformValue
 				Platform: platform,
 			})
 			if aErr == nil && len(out.ExternalVersionIdentifiers) > 0 {
+				preloaded := make(map[string]VersionMetadataDTO)
+				if prefetchCh != nil {
+					select {
+					case fastMeta := <-prefetchCh:
+						for _, vid := range out.ExternalVersionIdentifiers {
+							if m, ok := fastMeta[vid]; ok {
+								preloaded[vid] = m
+							}
+						}
+					case <-time.After(220 * time.Millisecond):
+						// Do not hold up Apple's response if third-party is slower than Apple
+					}
+				}
+				// Always overlay immutable cached Apple metadata (includes real IPA icons)
+				for _, vid := range out.ExternalVersionIdentifiers {
+					if cached, ok := a.getCachedVersionMeta(target.ID, target.BundleID, string(platform), vid); ok {
+						preloaded[vid] = cached
+					}
+				}
 				return VersionListDTO{
 					BundleID:                   target.BundleID,
 					ExternalVersionIdentifiers: out.ExternalVersionIdentifiers,
 					SourceID:                   src.ID,
 					SourceName:                 src.Name,
+					PreloadedMetadata:          preloaded,
 				}, nil
 			}
 			if aErr != nil {
@@ -819,6 +860,14 @@ func (a *App) ListVersionsFromSource(appID int64, bundleID string, platformValue
 }
 
 func (a *App) GetVersionMetadata(appID int64, bundleID string, externalVersionID string, platformValue string) (VersionMetadataDTO, error) {
+	platform, err := appstore.ParsePlatform(platformValue)
+	if err != nil {
+		return VersionMetadataDTO{}, err
+	}
+	if cached, ok := a.getCachedVersionMeta(appID, bundleID, string(platform), externalVersionID); ok {
+		return cached, nil
+	}
+
 	store, err := a.ensureStore()
 	if err != nil {
 		return VersionMetadataDTO{}, err
@@ -827,13 +876,9 @@ func (a *App) GetVersionMetadata(appID int64, bundleID string, externalVersionID
 	if err != nil {
 		return VersionMetadataDTO{}, err
 	}
-	platform, err := appstore.ParsePlatform(platformValue)
-	if err != nil {
-		return VersionMetadataDTO{}, err
-	}
 
 	target := appstore.App{ID: appID, BundleID: bundleID}
-	if bundleID != "" {
+	if target.ID <= 0 && bundleID != "" {
 		if lookup, lErr := store.Lookup(appstore.LookupInput{Account: info.Account, BundleID: bundleID, Platform: platform}); lErr == nil {
 			target = lookup.App
 		}
@@ -850,13 +895,16 @@ func (a *App) GetVersionMetadata(appID int64, bundleID string, externalVersionID
 		return VersionMetadataDTO{}, err
 	}
 
-	return VersionMetadataDTO{
+	dto := VersionMetadataDTO{
 		ExternalVersionID: externalVersionID,
 		DisplayVersion:    out.DisplayVersion,
 		ReleaseDate:       out.ReleaseDate.Format(time.RFC3339),
 		SizeBytes:         out.SizeBytes,
 		ArtworkURL:        out.ArtworkURL,
-	}, nil
+		FromApple:         true,
+	}
+	a.putCachedVersionMeta(target.ID, target.BundleID, string(platform), externalVersionID, dto)
+	return dto, nil
 }
 
 func (a *App) Purchase(appID int64, bundleID string, platformValue string) error {

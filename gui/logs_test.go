@@ -588,3 +588,29 @@ func TestCompareSemVerAndSelectReleaseAsset(t *testing.T) {
 		t.Fatalf("expected updater to honor custom proxy when set, got %v err=%v", gotCustom, err)
 	}
 }
+
+func TestVersionMetaCacheAndTransportTuning(t *testing.T) {
+	tuneDefaultHTTPTransport()
+	if tr, ok := http.DefaultTransport.(*http.Transport); ok {
+		if tr.MaxIdleConnsPerHost < 16 || tr.MaxIdleConns < 64 {
+			t.Fatalf("expected tuned Keep-Alive pool, got MaxIdleConns=%d MaxIdleConnsPerHost=%d", tr.MaxIdleConns, tr.MaxIdleConnsPerHost)
+		}
+	}
+
+	app := &App{verMetaCache: make(map[string]VersionMetadataDTO)}
+	sample := VersionMetadataDTO{
+		ExternalVersionID: "896578730",
+		DisplayVersion:    "4.3.54",
+		SizeBytes:         255852544,
+		FromApple:         true,
+	}
+	app.putCachedVersionMeta(576337924, "youdao.trans", "iphone", "896578730", sample)
+
+	got, ok := app.getCachedVersionMeta(576337924, "youdao.trans", "iphone", "896578730")
+	if !ok || got.DisplayVersion != "4.3.54" || !got.FromApple {
+		t.Fatalf("expected cached version metadata hit, got %+v ok=%v", got, ok)
+	}
+	if _, ok := app.getCachedVersionMeta(576337924, "youdao.trans", "macos", "896578730"); ok {
+		t.Fatalf("cache keys should isolate platforms")
+	}
+}

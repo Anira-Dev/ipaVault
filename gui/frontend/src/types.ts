@@ -89,6 +89,14 @@ export interface VersionMetadata {
   releaseDate: string;
   sizeBytes?: number;
   artworkUrl?: string;
+  fromApple?: boolean;
+}
+
+export interface VersionMetadataEvent {
+  requestId: string;
+  externalVersionID: string;
+  metadata?: VersionMetadata;
+  error?: string;
 }
 
 export type DownloadStatus =
