@@ -103,6 +103,7 @@ export interface DownloadTask {
   displayVersion?: string;
   outputPath?: string;
   status: DownloadStatus;
+  stage?: string;
   progress: number;
   statusMessage: string;
   error?: string;
@@ -185,6 +186,8 @@ export interface InstallTask {
   appName: string;
   blockUpdates: boolean;
   status: InstallStatus;
+  stage?: string;
+  stagePercent?: number;
   progress: number;
   statusMessage: string;
   error?: string;
@@ -516,6 +519,16 @@ const COUNTRY_NAMES_EN: Record<string, string> = {
   DE: 'Germany',
   FR: 'France',
 };
+
+export function maskEmail(email?: string): string {
+  const s = (email || '').trim();
+  if (!s) return '';
+  const idx = s.indexOf('@');
+  if (idx < 0) return s.length <= 2 ? '***' : `${s.slice(0, 2)}***`;
+  const local = s.slice(0, idx);
+  const domain = s.slice(idx + 1);
+  return local.length <= 2 ? `***@${domain}` : `${local.slice(0, 2)}***@${domain}`;
+}
 
 export function formatCountryRegion(country: string | undefined, locale: 'zh-CN' | 'en'): string {
   const code = (country || '').toUpperCase().trim();

@@ -271,12 +271,29 @@ func (a *App) ListLocalPackages() ([]LocalPackageDTO, error) {
 	return packages, nil
 }
 
+func isPathWithinDir(baseDir, targetPath string) bool {
+	absBase, err1 := filepath.Abs(filepath.Clean(baseDir))
+	absTarget, err2 := filepath.Abs(filepath.Clean(targetPath))
+	if err1 != nil || err2 != nil {
+		return false
+	}
+	// On Windows paths are case-insensitive; normalize casing before Rel comparison.
+	rel, err := filepath.Rel(strings.ToLower(absBase), strings.ToLower(absTarget))
+	if err != nil {
+		return false
+	}
+	if rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
+		return false
+	}
+	return true
+}
+
 func (a *App) DeleteLocalPackage(filePath string) error {
-	dir := filepath.Clean(a.GetSettings().DownloadDir)
-	target := filepath.Clean(filePath)
-	if !strings.HasPrefix(strings.ToLower(target), strings.ToLower(dir)) {
+	dir := a.GetSettings().DownloadDir
+	if !isPathWithinDir(dir, filePath) {
 		return errors.New("refusing to delete file outside the configured download directory")
 	}
+	target := filepath.Clean(filePath)
 	ext := strings.ToLower(filepath.Ext(target))
 	if ext != ".ipa" && ext != ".pkg" {
 		return errors.New("only .ipa and .pkg files can be deleted")

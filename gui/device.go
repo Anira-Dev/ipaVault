@@ -45,6 +45,8 @@ type InstallTaskDTO struct {
 	AppName       string  `json:"appName"`
 	BlockUpdates  bool    `json:"blockUpdates"`
 	Status        string  `json:"status"` // preparing, uploading, installing, completed, failed
+	Stage         string  `json:"stage,omitempty"`
+	StagePercent  int     `json:"stagePercent,omitempty"`
 	Progress      float64 `json:"progress"`
 	StatusMessage string  `json:"statusMessage"`
 	Error         string  `json:"error,omitempty"`
@@ -179,6 +181,7 @@ func (a *App) StartInstall(req InstallRequestDTO) (InstallTaskDTO, error) {
 		AppName:       appName,
 		BlockUpdates:  req.BlockUpdates,
 		Status:        "preparing",
+		Stage:         "preparing",
 		Progress:      2,
 		StatusMessage: "Preparing package…",
 		StartedAt:     time.Now().Format(time.RFC3339),
@@ -224,6 +227,7 @@ func (a *App) runInstall(req InstallRequestDTO, taskID string) {
 		a.addLog("info", "install", "Stripping iTunesMetadata.plist to block App Store updates", req.IPAPath)
 		a.updateInstall(taskID, func(t *InstallTaskDTO) {
 			t.Status = "preparing"
+			t.Stage = "stripping-metadata"
 			t.Progress = 6
 			t.StatusMessage = "Stripping iTunesMetadata.plist to block App Store updates…"
 		})
@@ -266,6 +270,8 @@ func (a *App) runInstall(req InstallRequestDTO, taskID string) {
 
 	a.updateInstall(taskID, func(t *InstallTaskDTO) {
 		t.Status = "uploading"
+		t.Stage = "uploading"
+		t.StagePercent = 0
 		t.Progress = 10
 		t.StatusMessage = "Transferring IPA to device…"
 	})
@@ -279,11 +285,14 @@ func (a *App) runInstall(req InstallRequestDTO, taskID string) {
 				return
 			}
 			lastEmit = time.Now()
+			uploadPct := int((float64(readBytes) / float64(totalBytes)) * 100)
 			pct := 10 + (float64(readBytes)/float64(totalBytes))*40
 			a.updateInstall(taskID, func(t *InstallTaskDTO) {
 				t.Status = "uploading"
+				t.Stage = "uploading"
+				t.StagePercent = uploadPct
 				t.Progress = pct
-				t.StatusMessage = fmt.Sprintf("Transferring to device… %.0f%%", (float64(readBytes)/float64(totalBytes))*100)
+				t.StatusMessage = fmt.Sprintf("Transferring to device… %d%%", uploadPct)
 			})
 		},
 	}
@@ -301,6 +310,8 @@ func (a *App) runInstall(req InstallRequestDTO, taskID string) {
 
 	a.updateInstall(taskID, func(t *InstallTaskDTO) {
 		t.Status = "installing"
+		t.Stage = "installing"
+		t.StagePercent = 0
 		t.Progress = 52
 		t.StatusMessage = "Installing natively on device…"
 	})
@@ -312,6 +323,8 @@ func (a *App) runInstall(req InstallRequestDTO, taskID string) {
 		}
 		a.updateInstall(taskID, func(t *InstallTaskDTO) {
 			t.Status = "installing"
+			t.Stage = status
+			t.StagePercent = pct
 			t.Progress = overall
 			if status != "" {
 				t.StatusMessage = fmt.Sprintf("%s (%d%%)", humanizeInstallStatus(status), pct)
@@ -324,6 +337,8 @@ func (a *App) runInstall(req InstallRequestDTO, taskID string) {
 
 	a.updateInstall(taskID, func(t *InstallTaskDTO) {
 		t.Status = "completed"
+		t.Stage = "completed"
+		t.StagePercent = 100
 		t.Progress = 100
 		t.StatusMessage = "Installed"
 		t.CompletedAt = time.Now().Format(time.RFC3339)

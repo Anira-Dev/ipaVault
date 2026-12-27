@@ -48,8 +48,17 @@ func buildAppMenu(app *App) *menu.Menu {
 	viewMenu.AddText("Purchases", keys.CmdOrCtrl("2"), func(_ *menu.CallbackData) {
 		app.emitMenuAction("nav-purchases")
 	})
-	viewMenu.AddText("Downloads", keys.CmdOrCtrl("3"), func(_ *menu.CallbackData) {
+	viewMenu.AddText("Bookmarks", keys.CmdOrCtrl("3"), func(_ *menu.CallbackData) {
+		app.emitMenuAction("nav-bookmarks")
+	})
+	viewMenu.AddText("Downloads", keys.CmdOrCtrl("4"), func(_ *menu.CallbackData) {
 		app.emitMenuAction("nav-downloads")
+	})
+	viewMenu.AddText("Devices", keys.CmdOrCtrl("5"), func(_ *menu.CallbackData) {
+		app.emitMenuAction("nav-devices")
+	})
+	viewMenu.AddText("Logs", keys.CmdOrCtrl("6"), func(_ *menu.CallbackData) {
+		app.emitMenuAction("nav-logs")
 	})
 	viewMenu.AddSeparator()
 	viewMenu.AddText("Toggle Sidebar", keys.Combo("s", keys.CmdOrCtrlKey, keys.ShiftKey), func(_ *menu.CallbackData) {

@@ -51,18 +51,19 @@
   - Save and switch between multiple Apple Accounts across regions (`CN` / `US` / `JP` / etc.) with isolated cookies and system keychains, plus full 2FA support.
   - Optional **Privacy Mode** shows only the account's country/region code (e.g. `US`, `CN`) in the sidebar and Purchases header, hiding name and email.
 - **Full-Platform Search, Purchases & Delisted Apps**
-  - Search across **iOS, iPadOS, macOS, tvOS, watchOS, and visionOS** with persistent search history.
+  - Search across **iOS, iPadOS, macOS, tvOS, watchOS, and visionOS** with storefront-accurate pricing/currency and persistent search history.
   - **Instant full-library Purchases search** across all owned apps by name, Bundle ID, or numeric App ID.
-  - **Direct ID Download** to inspect or download delisted purchased apps by numeric App ID.
-  - **Batch List Download** (`AppID`, `BundleID`, or `ID@ExternalVersionID`) with configurable download concurrency (1–5).
+  - **Direct ID Download** to inspect or download delisted purchased apps by numeric App ID, with clear region-availability notices and 1-click account switching when an app is not listed in the active storefront.
+  - **Batch List Download** (`AppID`, `BundleID`, or `ID@ExternalVersionID`) with automatic display-name resolution and configurable download concurrency (1–5).
 - **Historical Versions & Version Bookmarks**
-  - Automatically resolves display version numbers and release dates in App Details (toggleable in Settings, ON by default).
+  - Automatically resolves display version numbers, release dates, and **exact package sizes** in App Details (toggleable in Settings, ON by default).
   - Save favorite historical versions as **Version Bookmarks** with custom tags and notes, 1-click Download All, and JSON import/export.
 - **Native Apple Device Installation & Update Blocking**
   - Connect an iPhone or iPad over USB (`usbmuxd` + AFC + `com.apple.mobile.installation_proxy`) to install App Store-signed `.ipa` packages natively — no jailbreak or developer mode required.
   - Preserves `iTunesMetadata.plist` by default for future **App Store updates**, or enable **Block App Store Updates** to strip it cleanly without breaking the App Store signature.
-- **Local Package Manager & Redacted Diagnostic Logs**
+- **Local Package Inspector & Redacted Diagnostic Logs**
   - Automatically scans your download folder for `.ipa` and `.pkg` files with embedded artwork & metadata, App Store display filenames, and optional Apple Account ID suffix.
+  - Click any local package to open the **Package Details Inspector**: view bundle version, build number, external version ID, supported devices (`UIDeviceFamily`), minimum OS, build SDK, Xcode version, FairPlay DRM & App Store update status, plus a searchable **Archive Contents Browser**.
   - Real-time activity logs for sign-in, downloads, and device installations with automatic PII/credential redaction on write and export.
 
 ---

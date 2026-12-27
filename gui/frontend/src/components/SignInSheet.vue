@@ -3,12 +3,13 @@ import { onMounted, ref } from 'vue';
 import { Check, KeyRound, Loader2, Plus, ShieldCheck, Trash2, X } from 'lucide-vue-next';
 import { wailsBridge } from '../bridge';
 import { useI18n } from '../i18n';
-import type { AccountInfo, AccountProfile } from '../types';
+import { formatCountryRegion, maskEmail, type AccountInfo, type AccountProfile } from '../types';
 
 const props = defineProps<{
   account: AccountInfo | null;
   demoMode: boolean;
   keychainPassphrase: string;
+  privacyMode: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -18,7 +19,7 @@ const emit = defineEmits<{
   signedOut: [];
 }>();
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 
 const profiles = ref<AccountProfile[]>([]);
 const loadingProfiles = ref(false);
@@ -211,15 +212,23 @@ onMounted(loadProfiles);
             <div v-for="profile in profiles" :key="profile.id" class="list-row">
               <div class="list-row__main">
                 <div class="list-row__title" style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap">
-                  <span>{{ profile.name || profile.email }}</span>
+                  <span>
+                    {{
+                      privacyMode
+                        ? formatCountryRegion(profile.country, locale)
+                        : profile.name || profile.email
+                    }}
+                  </span>
                   <span v-if="profile.label" class="tag-pill">{{ profile.label }}</span>
-                  <span v-else-if="profile.country" class="status-pill">{{ profile.country }}</span>
+                  <span v-else-if="!privacyMode && profile.country" class="status-pill">{{ profile.country }}</span>
                   <span v-if="profile.active" class="status-pill">
                     <Check :size="11" style="color: var(--green)" />
                     {{ t('account.activeBadge') }}
                   </span>
                 </div>
-                <div class="list-row__subtitle">{{ profile.email }}</div>
+                <div class="list-row__subtitle">
+                  {{ privacyMode ? maskEmail(profile.email) : profile.email }}
+                </div>
               </div>
               <div class="list-row__trailing">
                 <button

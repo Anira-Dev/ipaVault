@@ -38,6 +38,12 @@ SetCompressor /SOLID lzma
 !insertmacro MUI_LANGUAGE "English"
 
 Section "MainSection" SEC01
+  ; Gracefully close any running instance before upgrading
+  nsExec::ExecToStack 'taskkill /F /IM "${APP_EXE}"'
+  Pop $0
+  Pop $1
+  Sleep 400
+
   SetOutPath "$INSTDIR"
   File "..\bin\${APP_EXE}"
 
@@ -66,6 +72,11 @@ Section "MainSection" SEC01
 SectionEnd
 
 Section "Uninstall"
+  nsExec::ExecToStack 'taskkill /F /IM "${APP_EXE}"'
+  Pop $0
+  Pop $1
+  Sleep 400
+
   Delete "$DESKTOP\${APP_NAME}.lnk"
   Delete "$SMPROGRAMS\${APP_NAME}\${APP_NAME}.lnk"
   Delete "$SMPROGRAMS\${APP_NAME}\Uninstall ${APP_NAME}.lnk"

@@ -225,3 +225,16 @@ func TestPackageMetadataFormattersAndInspectIPA(t *testing.T) {
 		t.Fatalf("unexpected flags/devices: sinf=%v meta=%v devices=%v", detail.HasFairPlaySinf, detail.HasStoreMetadata, detail.SupportedDevices)
 	}
 }
+
+func TestIsPathWithinDir(t *testing.T) {
+	base := filepath.Join(t.TempDir(), "Downloads")
+	if !isPathWithinDir(base, filepath.Join(base, "WeChat.ipa")) {
+		t.Fatalf("expected child file to be inside base dir")
+	}
+	if isPathWithinDir(base, base+"Backup"+string(filepath.Separator)+"WeChat.ipa") {
+		t.Fatalf("expected sibling-prefix directory to be rejected")
+	}
+	if isPathWithinDir(base, filepath.Join(base, "..", "secret.ipa")) {
+		t.Fatalf("expected parent traversal to be rejected")
+	}
+}

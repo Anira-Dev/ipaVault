@@ -108,6 +108,7 @@ type DownloadTaskDTO struct {
 	DisplayVersion    string     `json:"displayVersion,omitempty"`
 	OutputPath        string     `json:"outputPath,omitempty"`
 	Status            string     `json:"status"`
+	Stage             string     `json:"stage,omitempty"`
 	Progress          float64    `json:"progress"`
 	StatusMessage     string     `json:"statusMessage"`
 	Error             string     `json:"error,omitempty"`
@@ -894,6 +895,7 @@ func (a *App) StartDownload(req DownloadRequestDTO) (DownloadTaskDTO, error) {
 		DisplayVersion:    verSuffix,
 		OutputPath:        outputFile,
 		Status:            "queued",
+		Stage:             "queued",
 		Progress:          -1,
 		StatusMessage:     "Queued…",
 		StartedAt:         time.Now().Format(time.RFC3339),
@@ -936,25 +938,51 @@ func (a *App) StartBatchDownloads(items []BatchItemDTO, defaultPlatform string) 
 		}
 
 		name := strings.TrimSpace(item.AppName)
+		bundleID := strings.TrimSpace(item.BundleID)
+		appID := item.AppID
+		version := strings.TrimSpace(item.DisplayVersion)
+		artworkURL := item.ArtworkURL
+
+		// Resolve real App Store display name & artwork for bare numeric ID / Bundle ID batch items
+		if name == "" && (appID > 0 || bundleID != "") {
+			if lookedUp, lErr := a.LookupApp(appID, bundleID, plat); lErr == nil {
+				if lookedUp.Name != "" {
+					name = lookedUp.Name
+				}
+				if bundleID == "" && lookedUp.BundleID != "" {
+					bundleID = lookedUp.BundleID
+				}
+				if appID == 0 && lookedUp.ID > 0 {
+					appID = lookedUp.ID
+				}
+				if version == "" && lookedUp.Version != "" {
+					version = lookedUp.Version
+				}
+				if artworkURL == "" && lookedUp.ArtworkURL != "" {
+					artworkURL = lookedUp.ArtworkURL
+				}
+			}
+		}
+
 		if name == "" {
-			if item.BundleID != "" {
-				name = item.BundleID
-			} else if item.AppID > 0 {
-				name = fmt.Sprintf("App #%d", item.AppID)
+			if bundleID != "" {
+				name = bundleID
+			} else if appID > 0 {
+				name = fmt.Sprintf("App #%d", appID)
 			}
 		}
 
 		task, err := a.StartDownload(DownloadRequestDTO{
 			App: AppInfoDTO{
-				ID:         item.AppID,
-				BundleID:   strings.TrimSpace(item.BundleID),
+				ID:         appID,
+				BundleID:   bundleID,
 				Name:       name,
-				Version:    strings.TrimSpace(item.DisplayVersion),
-				ArtworkURL: item.ArtworkURL,
+				Version:    version,
+				ArtworkURL: artworkURL,
 			},
 			Platform:          plat,
 			ExternalVersionID: strings.TrimSpace(item.ExternalVersionID),
-			DisplayVersion:    strings.TrimSpace(item.DisplayVersion),
+			DisplayVersion:    version,
 			AcquireLicense:    cfg.AutoPurchase,
 			OutputDir:         cfg.DownloadDir,
 		})
@@ -1054,6 +1082,33 @@ func (a *App) runDownload(
 		if req.App.BundleID != "" {
 			if lookup, lErr := store.Lookup(appstore.LookupInput{Account: acc, BundleID: req.App.BundleID, Platform: platform}); lErr == nil {
 				target = lookup.App
+				// If queued with placeholder name (e.g. "App #123" or bundle ID), upgrade filename to real App Store display name
+				if target.Name != "" && (strings.HasPrefix(req.App.Name, "App #") || req.App.Name == req.App.BundleID) {
+					req.App.Name = target.Name
+					ext := filepath.Ext(outputFile)
+					verSuffix := req.DisplayVersion
+					if verSuffix == "" || verSuffix == "latest" {
+						if target.Version != "" {
+							verSuffix = target.Version
+							req.DisplayVersion = target.Version
+						} else if req.ExternalVersionID != "" {
+							verSuffix = req.ExternalVersionID
+						} else {
+							verSuffix = "latest"
+						}
+					}
+					cfg := a.GetSettings()
+					parts := []string{sanitizeDisplayFileName(target.Name), sanitizeDisplayFileName(verSuffix)}
+					if cfg.IncludeAccountInFilename && strings.TrimSpace(acc.Email) != "" {
+						parts = append(parts, sanitizeDisplayFileName(acc.Email))
+					}
+					outputFile = filepath.Join(filepath.Dir(outputFile), strings.Join(parts, "_")+ext)
+					a.updateDownload(taskID, func(t *DownloadTaskDTO) {
+						t.App.Name = target.Name
+						t.DisplayVersion = verSuffix
+						t.OutputPath = outputFile
+					})
+				}
 			}
 		}
 
@@ -1065,6 +1120,7 @@ func (a *App) runDownload(
 			a.addLog("info", "download", "Acquiring App Store license", req.App.BundleID)
 			a.updateDownload(taskID, func(t *DownloadTaskDTO) {
 				t.Status = "acquiring-license"
+				t.Stage = "acquiring-license"
 				t.StatusMessage = "Acquiring App Store license…"
 			})
 			if pErr := store.Purchase(appstore.PurchaseInput{Account: acc, App: target, Platform: platform}); pErr != nil && !errors.Is(pErr, appstore.ErrLicenseAlreadyExists) {
@@ -1110,6 +1166,7 @@ func (a *App) runDownload(
 
 		a.updateDownload(taskID, func(t *DownloadTaskDTO) {
 			t.Status = "downloading"
+			t.Stage = "downloading"
 			t.StatusMessage = "Downloading package from App Store…"
 		})
 
@@ -1140,6 +1197,7 @@ func (a *App) runDownload(
 
 		if !out.SinfsApplied && !(platform == appstore.PlatformMacOS && len(out.Sinfs) == 0) {
 			a.updateDownload(taskID, func(t *DownloadTaskDTO) {
+				t.Stage = "signing"
 				t.StatusMessage = "Signing package metadata…"
 			})
 			if sErr := store.ReplicateSinf(appstore.ReplicateSinfInput{Sinfs: out.Sinfs, PackagePath: out.DestinationPath}); sErr != nil {
@@ -1149,6 +1207,7 @@ func (a *App) runDownload(
 
 		a.updateDownload(taskID, func(t *DownloadTaskDTO) {
 			t.Status = "completed"
+			t.Stage = "completed"
 			t.Progress = 100
 			t.OutputPath = out.DestinationPath
 			t.Purchased = purchased

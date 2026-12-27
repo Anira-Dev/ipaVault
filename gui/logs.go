@@ -35,14 +35,16 @@ var (
 
 // sanitizeLogText redacts personally identifiable information (emails, OS usernames in paths,
 // device UDIDs, account names, and auth tokens/passwords) before writing or exporting logs.
-func sanitizeLogText(input string, knownAccountName string) string {
+func sanitizeLogText(input string, knownAccountNames ...string) string {
 	if input == "" {
 		return ""
 	}
 	out := input
 
-	if trimmed := strings.TrimSpace(knownAccountName); trimmed != "" && len([]rune(trimmed)) >= 2 {
-		out = strings.ReplaceAll(out, trimmed, "[USER]")
+	for _, name := range knownAccountNames {
+		if trimmed := strings.TrimSpace(name); trimmed != "" && len([]rune(trimmed)) >= 2 {
+			out = strings.ReplaceAll(out, trimmed, "[USER]")
+		}
 	}
 
 	out = reSecretKV.ReplaceAllString(out, `${1}[REDACTED]`)
@@ -86,25 +88,38 @@ func logFilePath() string {
 	return filepath.Join(dir, "ipatool-gui.log")
 }
 
-func (a *App) currentAccountName() string {
-	if a.store == nil {
-		return ""
+func (a *App) knownAccountNames() []string {
+	seen := make(map[string]bool)
+	var names []string
+	add := func(n string) {
+		n = strings.TrimSpace(n)
+		if n != "" && !seen[n] {
+			seen[n] = true
+			names = append(names, n)
+		}
 	}
-	if info, err := a.store.AccountInfo(); err == nil {
-		return info.Account.Name
+	if a.store != nil {
+		if info, err := a.store.AccountInfo(); err == nil {
+			add(info.Account.Name)
+		}
 	}
-	return ""
+	a.profilesMu.RLock()
+	for _, p := range a.profiles {
+		add(p.Name)
+	}
+	a.profilesMu.RUnlock()
+	return names
 }
 
 func (a *App) addLog(level, category, message, detail string) {
-	acctName := a.currentAccountName()
+	acctNames := a.knownAccountNames()
 	entry := LogEntryDTO{
 		ID:        uuid.NewString(),
 		Timestamp: time.Now().Format(time.RFC3339),
 		Level:     level,
 		Category:  category,
-		Message:   sanitizeLogText(message, acctName),
-		Detail:    sanitizeLogText(detail, acctName),
+		Message:   sanitizeLogText(message, acctNames...),
+		Detail:    sanitizeLogText(detail, acctNames...),
 	}
 
 	a.logsMu.Lock()
@@ -164,14 +179,14 @@ func (a *App) ExportLogs() (string, error) {
 		return "", err
 	}
 
-	acctName := a.currentAccountName()
+	acctNames := a.knownAccountNames()
 	entries := a.ListLogs()
 	var b strings.Builder
 	b.WriteString("# ipatool-gui diagnostic log (PII & credentials automatically redacted)\n")
 	for i := len(entries) - 1; i >= 0; i-- {
 		e := entries[i]
-		msg := sanitizeLogText(e.Message, acctName)
-		detail := sanitizeLogText(e.Detail, acctName)
+		msg := sanitizeLogText(e.Message, acctNames...)
+		detail := sanitizeLogText(e.Detail, acctNames...)
 		b.WriteString(fmt.Sprintf("[%s] [%s] [%s] %s", e.Timestamp, strings.ToUpper(e.Level), e.Category, msg))
 		if detail != "" {
 			b.WriteString(" | " + detail)

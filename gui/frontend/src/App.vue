@@ -161,6 +161,8 @@ let purchasesSearchTimer: ReturnType<typeof setTimeout> | null = null;
 const downloads = ref<DownloadTask[]>([]);
 const localPackages = ref<LocalPackage[]>([]);
 const loadingLocalPackages = ref(false);
+const pendingDeletePkgPath = ref<string | null>(null);
+let pendingDeleteTimer: ReturnType<typeof setTimeout> | null = null;
 
 // Devices & Native Install state
 const devices = ref<AppleDevice[]>([]);
@@ -202,6 +204,73 @@ function notify(message: string) {
 function localizedPrice(appItem: AppInfo): string {
   const raw = formatPrice(appItem);
   return raw === 'Free' ? t('search.free') : raw;
+}
+
+function localizedDownloadStatus(task: DownloadTask): string {
+  if (task.error) return task.error;
+  if (task.stage === 'signing') return t('downloads.stageSigning');
+  switch (task.status) {
+    case 'queued':
+      return t('downloads.stageQueued');
+    case 'acquiring-license':
+      return t('downloads.stageLicense');
+    case 'downloading':
+      if (task.progress > 0 && task.progress <= 100) {
+        return t('downloads.downloadingPct', { pct: Math.round(task.progress) });
+      }
+      return t('downloads.stageDownloading');
+    case 'completed':
+      return t('downloads.completed');
+    case 'cancelled':
+      return t('downloads.cancelled');
+    case 'failed':
+      return t('downloads.failed');
+    default:
+      return task.statusMessage;
+  }
+}
+
+const INSTALL_STAGE_KEYS = {
+  CreatingStagingDirectory: 'install.stageCreatingStagingDirectory',
+  ExtractingPackage: 'install.stageExtractingPackage',
+  InspectingPackage: 'install.stageInspectingPackage',
+  TakingInstallLock: 'install.stageTakingInstallLock',
+  PreflightingApplication: 'install.stagePreflightingApplication',
+  InstallingEmbeddedProfile: 'install.stageInstallingEmbeddedProfile',
+  VerifyingApplication: 'install.stageVerifyingApplication',
+  CreatingContainer: 'install.stageCreatingContainer',
+  InstallingApplication: 'install.stageInstallingApplication',
+  PostflightingApplication: 'install.stagePostflightingApplication',
+  SandboxingApplication: 'install.stageSandboxingApplication',
+  GeneratingApplicationMap: 'install.stageGeneratingApplicationMap',
+} as const;
+
+function localizedInstallStatus(task: InstallTask): string {
+  if (task.error) return task.error;
+  if (task.status === 'completed') return t('install.stageCompleted');
+  if (task.status === 'failed') return t('install.stageFailed');
+  if (task.stage === 'stripping-metadata') return t('install.stageStripping');
+  if (task.status === 'preparing') return t('install.stagePreparing');
+  if (task.status === 'uploading') {
+    if (task.stagePercent && task.stagePercent > 0) {
+      return t('install.stageUploadingPct', { pct: task.stagePercent });
+    }
+    return t('install.stageUploading');
+  }
+  if (task.stage && task.stage in INSTALL_STAGE_KEYS) {
+    const key = INSTALL_STAGE_KEYS[task.stage as keyof typeof INSTALL_STAGE_KEYS];
+    const label = t(key);
+    return task.stagePercent && task.stagePercent > 0 ? `${label} (${task.stagePercent}%)` : label;
+  }
+  if (task.status === 'installing') return t('install.stageInstalling');
+  return task.statusMessage;
+}
+
+function displayAccountToastName(acc: AccountInfo): string {
+  if (settings.value.privacyMode) {
+    return formatCountryRegion(acc.country, locale.value);
+  }
+  return acc.name || acc.email;
 }
 
 const finishedDownloadCount = computed(
@@ -522,6 +591,23 @@ async function refreshLocalPackages() {
 }
 
 async function handleDeleteLocalPackage(pkg: LocalPackage) {
+  if (pendingDeletePkgPath.value !== pkg.path) {
+    pendingDeletePkgPath.value = pkg.path;
+    if (pendingDeleteTimer) clearTimeout(pendingDeleteTimer);
+    pendingDeleteTimer = setTimeout(() => {
+      if (pendingDeletePkgPath.value === pkg.path) {
+        pendingDeletePkgPath.value = null;
+      }
+    }, 4000);
+    return;
+  }
+
+  pendingDeletePkgPath.value = null;
+  if (pendingDeleteTimer) {
+    clearTimeout(pendingDeleteTimer);
+    pendingDeleteTimer = null;
+  }
+
   try {
     await wailsBridge.deleteLocalPackage(pkg.path);
     localPackages.value = localPackages.value.filter((p) => p.path !== pkg.path);
@@ -758,7 +844,7 @@ function handleAccountSwitched(acc: AccountInfo | null) {
   searchResults.value = [];
   hasSearched.value = false;
   if (acc) {
-    notify(t('account.switchedTo', { name: acc.name || acc.email }));
+    notify(t('account.switchedTo', { name: displayAccountToastName(acc) }));
     if (activeTab.value === 'purchases') {
       void loadPurchases(1);
     }
@@ -818,7 +904,8 @@ function handleToolbarDblClick(e: MouseEvent) {
 function handleKeydown(e: KeyboardEvent) {
   const mod = e.metaKey || e.ctrlKey;
   if (e.key === 'Escape') {
-    if (showBatchDownload.value) showBatchDownload.value = false;
+    if (inspectedPackagePath.value) inspectedPackagePath.value = null;
+    else if (showBatchDownload.value) showBatchDownload.value = false;
     else if (showDirectDownload.value) showDirectDownload.value = false;
     else if (showBookmarkSheet.value) showBookmarkSheet.value = false;
     else if (installTarget.value) installTarget.value = null;
@@ -843,14 +930,29 @@ function handleKeydown(e: KeyboardEvent) {
     activeTab.value = 'purchases';
   } else if (e.key === '3') {
     e.preventDefault();
-    activeTab.value = 'downloads';
+    activeTab.value = 'bookmarks';
   } else if (e.key === '4') {
     e.preventDefault();
+    activeTab.value = 'downloads';
+  } else if (e.key === '5') {
+    e.preventDefault();
     activeTab.value = 'devices';
+  } else if (e.key === '6') {
+    e.preventDefault();
+    activeTab.value = 'logs';
   } else if (e.shiftKey && e.key.toLowerCase() === 's') {
     e.preventDefault();
     sidebarOpen.value = !sidebarOpen.value;
   }
+}
+
+let resizeTimer: ReturnType<typeof setTimeout> | null = null;
+function handleWindowResize() {
+  if (hostPlatform.value !== 'windows' || !isNative) return;
+  if (resizeTimer) clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(async () => {
+    isMaximised.value = await wailsBridge.windowIsMaximised();
+  }, 120);
 }
 
 let unsubDownloads = () => {};
@@ -860,10 +962,14 @@ let unsubMenu = () => {};
 
 onMounted(async () => {
   window.addEventListener('keydown', handleKeydown);
+  window.addEventListener('resize', handleWindowResize);
 
   const sys = await wailsBridge.getSystemInfo();
   if (sys.platform === 'darwin' || sys.platform === 'windows' || sys.platform === 'linux') {
     hostPlatform.value = sys.platform;
+  }
+  if (hostPlatform.value === 'windows' && isNative) {
+    isMaximised.value = await wailsBridge.windowIsMaximised();
   }
 
   settings.value = await wailsBridge.getSettings();
@@ -912,8 +1018,17 @@ onMounted(async () => {
       case 'nav-purchases':
         activeTab.value = 'purchases';
         break;
+      case 'nav-bookmarks':
+        activeTab.value = 'bookmarks';
+        break;
       case 'nav-downloads':
         activeTab.value = 'downloads';
+        break;
+      case 'nav-devices':
+        activeTab.value = 'devices';
+        break;
+      case 'nav-logs':
+        activeTab.value = 'logs';
         break;
       case 'toggle-sidebar':
         sidebarOpen.value = !sidebarOpen.value;
@@ -931,6 +1046,9 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleKeydown);
+  window.removeEventListener('resize', handleWindowResize);
+  if (resizeTimer) clearTimeout(resizeTimer);
+  if (pendingDeleteTimer) clearTimeout(pendingDeleteTimer);
   unsubDownloads();
   unsubInstalls();
   unsubLogs();
@@ -1770,7 +1888,7 @@ watch(platform, () => {
                         <span class="status-pill">{{ task.platform || 'ios' }}</span>
                       </div>
                       <div class="list-row__subtitle">
-                        {{ task.error || task.statusMessage }}
+                        {{ localizedDownloadStatus(task) }}
                         <span v-if="task.outputPath && task.status === 'completed'" class="mono">
                           · {{ task.outputPath }}
                         </span>
@@ -1913,6 +2031,15 @@ watch(platform, () => {
                         {{ t('downloads.showInFolder') }}
                       </button>
                       <button
+                        v-if="pendingDeletePkgPath === pkg.path"
+                        type="button"
+                        class="btn btn--destructive"
+                        @click.stop="handleDeleteLocalPackage(pkg)"
+                      >
+                        {{ t('downloads.confirmDelete') }}
+                      </button>
+                      <button
+                        v-else
                         type="button"
                         class="icon-btn"
                         :aria-label="t('downloads.deletePackage')"
@@ -2035,7 +2162,7 @@ watch(platform, () => {
                     </span>
                   </div>
                   <div class="list-row__subtitle">
-                    {{ task.error || task.statusMessage }}
+                    {{ localizedInstallStatus(task) }}
                   </div>
                   <div class="progress-track" aria-hidden="true">
                     <div
@@ -2226,12 +2353,13 @@ watch(platform, () => {
       :account="account"
       :demo-mode="settings.demoMode"
       :keychain-passphrase="keychainPassphrase"
+      :privacy-mode="settings.privacyMode"
       @close="showSignIn = false"
       @signed-in="
         (acc) => {
           account = acc;
           purchases = [];
-          notify(t('account.signedInAs', { name: acc.name }));
+          notify(t('account.signedInAs', { name: displayAccountToastName(acc) }));
         }
       "
       @switched="handleAccountSwitched"
