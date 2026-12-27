@@ -68,8 +68,8 @@
 
 Download the latest standalone binary from [**GitHub Releases**](https://github.com/Anira-Dev/ipatool-gui/releases) — no Go, Node.js, or external runtime required:
 
-- **Windows**: `ipatool-gui-windows-amd64.zip` (uses Windows 10/11 built-in WebView2; install Apple Devices or iTunes drivers for USB device installation)
-- **macOS**: `ipatool-gui-macos-arm64.zip` / `ipatool-gui-macos-amd64.zip`
+- **Windows**: `ipatool-gui-setup-windows-amd64.exe` (NSIS installer, recommended) or `ipatool-gui-windows-amd64.zip` (portable; uses Windows 10/11 built-in WebView2; install Apple Devices or iTunes drivers for USB device installation)
+- **macOS**: `ipatool-gui-macos-arm64.dmg` / `ipatool-gui-macos-amd64.dmg` (drag-to-Applications DMG) or `.zip`
 - **Linux**: `ipatool-gui-linux-amd64.tar.gz` (requires GTK3 & WebKit2GTK)
 
 ---

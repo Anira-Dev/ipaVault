@@ -68,8 +68,8 @@
 
 前往 [**GitHub Releases**](https://github.com/Anira-Dev/ipatool-gui/releases) 下载对应系统的独立可执行包，**普通用户无需安装 Go、Node.js 或任何运行环境**，解压双击即可使用：
 
-- **Windows**：`ipatool-gui-windows-amd64.zip`（复用 Windows 10/11 自带 WebView2；如需 USB 直装 iPhone/iPad，请先安装 Apple 设备或 iTunes 驱动）
-- **macOS**：`ipatool-gui-macos-arm64.zip`（Apple Silicon）/ `ipatool-gui-macos-amd64.zip`（Intel）
+- **Windows**：`ipatool-gui-setup-windows-amd64.exe`（NSIS 安装版，推荐，免管理员权限、带开始菜单/桌面快捷方式与卸载程序）或 `ipatool-gui-windows-amd64.zip`（绿色便携版；复用系统自带 WebView2；USB 直装需安装 Apple 设备或 iTunes 驱动）
+- **macOS**：`ipatool-gui-macos-arm64.dmg`（Apple Silicon）/ `ipatool-gui-macos-amd64.dmg`（Intel，拖入 Applications 即可），同时提供 `.zip`
 - **Linux**：`ipatool-gui-linux-amd64.tar.gz`（需系统已安装 GTK3 与 WebKit2GTK）
 
 ---
