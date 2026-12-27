@@ -20,7 +20,7 @@
 </p>
 
 > [!NOTE]
-> **维护与平台测试说明：** 作者目前是一名正在备考的学生，本项目后续大概率仅做低频维护，甚至可能不再继续维护。此外，本项目**仅在 Windows 平台进行了实际测试，macOS（及 Linux）版本由 GitHub Actions 自动构建、尚未真机实测**，如遇到问题欢迎提 Issue，但不保证一定会修复。如果你需要持续高频更新、活跃维护的工具，建议优先关注上游原项目 [`majd/ipatool`](https://github.com/majd/ipatool) 或社区其他活跃的同类项目（如 [`pdx15/ipatool-webGUI`](https://github.com/pdx15/ipatool-webGUI)、[`a23bc/ipatool-gui`](https://github.com/a23bc/ipatool-gui)）。
+> **维护与平台测试说明：** 作者目前是一名正在备考的学生，本项目后续大概率仅做低频维护，甚至可能不再继续维护。此外，本项目**仅在 Windows 平台进行了实际测试，macOS（及 Linux）版本由 GitHub Actions 自动构建、尚未真机实测**，如遇到问题欢迎提 Issue，但不保证一定会修复。如果你需要持续高频更新、活跃维护的工具，建议优先关注上游原项目 [`majd/ipatool`](https://github.com/majd/ipatool) 或社区其他活跃的同类项目（如 [**iPadn**](https://github.com/mengangs/ipadn)（强烈推荐）、[`pdx15/ipatool-webGUI`](https://github.com/pdx15/ipatool-webGUI)、[`a23bc/ipatool-gui`](https://github.com/a23bc/ipatool-gui)）。
 
 ---
 
