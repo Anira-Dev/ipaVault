@@ -1,0 +1,477 @@
+export type Platform =
+  | ''
+  | 'iphone'
+  | 'ipad'
+  | 'macos'
+  | 'appletv'
+  | 'watchos'
+  | 'visionos';
+
+export interface AccountInfo {
+  name: string;
+  email: string;
+  country?: string;
+  profileId?: string;
+  storeFront?: string;
+}
+
+export interface AccountProfile {
+  id: string;
+  label: string;
+  email: string;
+  name: string;
+  storeFront?: string;
+  country?: string;
+  active: boolean;
+}
+
+export interface AddProfileLoginPayload {
+  profileId?: string;
+  label?: string;
+  email: string;
+  password: string;
+  authCode?: string;
+  keychainPassphrase?: string;
+}
+
+export interface BatchDownloadItem {
+  appId?: number;
+  bundleID?: string;
+  appName?: string;
+  artworkUrl?: string;
+  externalVersionID?: string;
+  displayVersion?: string;
+  platform?: Platform;
+}
+
+export interface AppInfo {
+  id: number;
+  bundleID: string;
+  name: string;
+  version: string;
+  price: number;
+  purchaseDate?: string;
+  platforms?: string[];
+  artworkUrl?: string;
+  developer?: string;
+  genre?: string;
+  rating?: number;
+  ratingCount?: number;
+  fileSizeBytes?: number;
+  description?: string;
+  formattedPrice?: string;
+}
+
+export interface SearchResult {
+  count: number;
+  apps: AppInfo[];
+}
+
+export interface PurchasesResult {
+  count: number;
+  totalCount: number;
+  page: number;
+  apps: AppInfo[];
+}
+
+export interface VersionListResult {
+  bundleID: string;
+  externalVersionIdentifiers: string[];
+}
+
+export interface VersionMetadata {
+  externalVersionID: string;
+  displayVersion: string;
+  releaseDate: string;
+}
+
+export type DownloadStatus =
+  | 'queued'
+  | 'acquiring-license'
+  | 'downloading'
+  | 'completed'
+  | 'failed'
+  | 'cancelled';
+
+export interface DownloadTask {
+  id: string;
+  app: AppInfo;
+  platform: Platform;
+  externalVersionID?: string;
+  displayVersion?: string;
+  outputPath?: string;
+  status: DownloadStatus;
+  progress: number;
+  statusMessage: string;
+  error?: string;
+  startedAt: string;
+  completedAt?: string;
+  purchased?: boolean;
+}
+
+export type LanguagePreference = 'auto' | 'zh-CN' | 'en';
+
+export interface AppSettings {
+  ipatoolPath: string;
+  downloadDir: string;
+  defaultPlatform: Platform;
+  autoPurchase: boolean;
+  demoMode: boolean;
+  language: LanguagePreference;
+  includeAccountInFilename: boolean;
+  autoLoadVersionMetadata: boolean;
+  maxConcurrentDownloads: number;
+  privacyMode: boolean;
+}
+
+export interface BinaryStatus {
+  found: boolean;
+  path: string;
+  version: string;
+  error?: string;
+}
+
+export interface LoginPayload {
+  email: string;
+  password: string;
+  authCode?: string;
+  keychainPassphrase?: string;
+}
+
+export interface LoginResponse {
+  success: boolean;
+  requires2FA?: boolean;
+  profileId?: string;
+  account?: AccountInfo;
+  error?: string;
+}
+
+export interface DownloadRequest {
+  app: AppInfo;
+  platform: Platform;
+  externalVersionID?: string;
+  displayVersion?: string;
+  acquireLicense?: boolean;
+  outputDir?: string;
+  keychainPassphrase?: string;
+}
+
+export interface AppleDevice {
+  udid: string;
+  name: string;
+  model: string;
+  deviceClass: string;
+  osVersion: string;
+  connectionType: string;
+}
+
+export interface InstallRequest {
+  udid: string;
+  deviceName?: string;
+  ipaPath: string;
+  appName?: string;
+  blockUpdates: boolean;
+}
+
+export type InstallStatus = 'preparing' | 'uploading' | 'installing' | 'completed' | 'failed';
+
+export interface InstallTask {
+  id: string;
+  udid: string;
+  deviceName: string;
+  ipaPath: string;
+  appName: string;
+  blockUpdates: boolean;
+  status: InstallStatus;
+  progress: number;
+  statusMessage: string;
+  error?: string;
+  startedAt: string;
+  completedAt?: string;
+}
+
+export interface VersionBookmark {
+  id: string;
+  appId: number;
+  bundleID: string;
+  appName: string;
+  developer?: string;
+  artworkUrl?: string;
+  platform: Platform;
+  externalVersionID?: string;
+  displayVersion: string;
+  tag?: string;
+  note?: string;
+  createdAt: string;
+}
+
+export type LogLevel = 'info' | 'success' | 'warn' | 'error';
+export type LogCategory = 'auth' | 'download' | 'install' | 'bookmark' | 'system';
+
+export interface LogEntry {
+  id: string;
+  timestamp: string;
+  level: LogLevel;
+  category: LogCategory;
+  message: string;
+  detail?: string;
+}
+
+export interface LocalPackage {
+  fileName: string;
+  path: string;
+  ext: string;
+  sizeBytes: number;
+  modifiedAt: string;
+  appName: string;
+  bundleID?: string;
+  version?: string;
+  appId?: number;
+  artworkUrl?: string;
+  platform?: Platform;
+}
+
+export interface IpatoolBridge {
+  getSystemInfo: () => Promise<{ platform: string; isDark: boolean }>;
+  getSettings: () => Promise<AppSettings>;
+  updateSettings: (patch: Partial<AppSettings>) => Promise<AppSettings>;
+  checkBinary: (customPath?: string) => Promise<BinaryStatus>;
+  pickFolder: () => Promise<string | null>;
+  pickBinary: () => Promise<string | null>;
+  revealFile: (filePath: string) => Promise<void>;
+  openFolder: (dirPath: string) => Promise<void>;
+  getAccountInfo: (keychainPassphrase?: string) => Promise<AccountInfo | null>;
+  login: (payload: LoginPayload) => Promise<LoginResponse>;
+  revoke: (keychainPassphrase?: string) => Promise<{ success: boolean }>;
+  search: (params: {
+    term: string;
+    platform: Platform;
+    limit: number;
+    keychainPassphrase?: string;
+  }) => Promise<SearchResult>;
+  listPurchases: (params: {
+    page: number;
+    maxResults: number;
+    platform: Platform;
+    keychainPassphrase?: string;
+  }) => Promise<PurchasesResult>;
+  listVersions: (params: {
+    id: number;
+    bundleID: string;
+    platform: Platform;
+    keychainPassphrase?: string;
+  }) => Promise<VersionListResult>;
+  getVersionMetadata: (params: {
+    id: number;
+    bundleID: string;
+    externalVersionID: string;
+    platform: Platform;
+    keychainPassphrase?: string;
+  }) => Promise<VersionMetadata>;
+  purchase: (params: {
+    id: number;
+    bundleID: string;
+    platform: Platform;
+    keychainPassphrase?: string;
+  }) => Promise<{ success: boolean }>;
+  listDownloads: () => Promise<DownloadTask[]>;
+  startDownload: (request: DownloadRequest) => Promise<DownloadTask>;
+  cancelDownload: (taskId: string) => Promise<boolean>;
+  clearFinishedDownloads: () => Promise<DownloadTask[]>;
+  showAppContextMenu: (appItem: AppInfo) => Promise<void>;
+  onDownloadUpdated: (cb: (task: DownloadTask) => void) => () => void;
+  onMenuAction: (cb: (action: string) => void) => () => void;
+  onContextAppAction: (
+    cb: (payload: { action: 'download' | 'versions' | 'purchase'; app: AppInfo }) => void,
+  ) => () => void;
+  onThemeUpdated: (cb: (payload: { isDark: boolean }) => void) => () => void;
+}
+
+declare global {
+  interface Window {
+    ipatool?: IpatoolBridge;
+  }
+}
+
+export const PLATFORM_OPTIONS: Array<{ value: Platform; label: string; shortLabel: string }> = [
+  { value: 'iphone', label: 'iOS', shortLabel: 'iOS' },
+  { value: 'ipad', label: 'iPadOS', shortLabel: 'iPadOS' },
+  { value: 'macos', label: 'macOS', shortLabel: 'macOS' },
+  { value: 'appletv', label: 'tvOS', shortLabel: 'tvOS' },
+  { value: 'watchos', label: 'watchOS', shortLabel: 'watchOS' },
+  { value: 'visionos', label: 'visionOS', shortLabel: 'visionOS' },
+];
+
+export const DEMO_ACCOUNT: AccountInfo = {
+  name: 'Alex Morgan',
+  email: 'alex.morgan@icloud.com',
+};
+
+export const DEMO_APPS: AppInfo[] = [
+  {
+    id: 389801252,
+    bundleID: 'com.burbn.instagram',
+    name: 'Instagram',
+    version: '374.0.0',
+    price: 0,
+    developer: 'Instagram, Inc.',
+    genre: 'Photo & Video',
+    rating: 4.7,
+    fileSizeBytes: 286400000,
+    formattedPrice: 'Free',
+    platforms: ['iphone', 'ipad'],
+    purchaseDate: '2025-11-18T09:12:00Z',
+    description: 'Bringing you closer to the people and things you love.',
+  },
+  {
+    id: 414478124,
+    bundleID: 'com.tencent.xin',
+    name: 'WeChat',
+    version: '8.0.57',
+    price: 0,
+    developer: 'WeChat',
+    genre: 'Social Networking',
+    rating: 4.5,
+    fileSizeBytes: 512000000,
+    formattedPrice: 'Free',
+    platforms: ['iphone', 'ipad', 'watchos'],
+    purchaseDate: '2025-09-02T14:30:00Z',
+    description: 'Messaging, voice & video calls, Moments, and Mini Programs.',
+  },
+  {
+    id: 836500024,
+    bundleID: 'com.tencent.xinWeChat',
+    name: 'WeChat for Mac',
+    version: '4.0.3',
+    price: 0,
+    developer: 'WeChat',
+    genre: 'Social Networking',
+    rating: 4.4,
+    fileSizeBytes: 248000000,
+    formattedPrice: 'Free',
+    platforms: ['macos'],
+    purchaseDate: '2026-01-14T10:20:00Z',
+    description: 'Native macOS client for messaging and file transfers.',
+  },
+  {
+    id: 544007664,
+    bundleID: 'com.google.ios.youtube',
+    name: 'YouTube',
+    version: '20.14.2',
+    price: 0,
+    developer: 'Google',
+    genre: 'Photo & Video',
+    rating: 4.7,
+    fileSizeBytes: 312000000,
+    formattedPrice: 'Free',
+    platforms: ['iphone', 'ipad', 'appletv'],
+    purchaseDate: '2025-06-21T16:45:00Z',
+    description: 'Watch, upload, and share videos across all your devices.',
+  },
+  {
+    id: 324684580,
+    bundleID: 'com.spotify.client',
+    name: 'Spotify',
+    version: '9.0.28',
+    price: 0,
+    developer: 'Spotify AB',
+    genre: 'Music',
+    rating: 4.8,
+    fileSizeBytes: 194000000,
+    formattedPrice: 'Free',
+    platforms: ['iphone', 'ipad', 'watchos', 'appletv'],
+    purchaseDate: '2025-03-09T08:00:00Z',
+    description: 'Listen to songs, albums, playlists, and podcasts.',
+  },
+  {
+    id: 904280696,
+    bundleID: 'com.culturedcode.ThingsiPhone',
+    name: 'Things 3',
+    version: '3.21.4',
+    price: 9.99,
+    developer: 'Cultured Code GmbH & Co. KG',
+    genre: 'Productivity',
+    rating: 4.9,
+    fileSizeBytes: 42000000,
+    formattedPrice: '$9.99',
+    platforms: ['iphone', 'watchos'],
+    purchaseDate: '2024-12-11T19:00:00Z',
+    description: 'Award-winning personal task manager built for Apple platforms.',
+  },
+];
+
+export const DEMO_VERSIONS: Record<string, Array<{ id: string; display: string; date: string }>> = {
+  default: [
+    { id: '873420194', display: '3.21.4', date: '2026-11-12T10:00:00Z' },
+    { id: '871194022', display: '3.21.3', date: '2026-09-24T10:00:00Z' },
+    { id: '868901445', display: '3.21.0', date: '2026-07-08T10:00:00Z' },
+    { id: '864209110', display: '3.20.5', date: '2026-04-19T10:00:00Z' },
+    { id: '859881203', display: '3.20.0', date: '2026-01-30T10:00:00Z' },
+  ],
+};
+
+export function formatBytes(bytes?: number): string {
+  if (!bytes || bytes <= 0) return '';
+  const units = ['B', 'KB', 'MB', 'GB'];
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit++;
+  }
+  return `${value.toFixed(value >= 100 || unit === 0 ? 0 : 1)} ${units[unit]}`;
+}
+
+export function formatDate(iso?: string): string {
+  if (!iso) return '';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleDateString(undefined, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  });
+}
+
+export function formatPrice(app: AppInfo): string {
+  if (app.formattedPrice) return app.formattedPrice;
+  if (!app.price || app.price === 0) return 'Free';
+  return `$${app.price.toFixed(2)}`;
+}
+
+const COUNTRY_NAMES_ZH: Record<string, string> = {
+  CN: '中国大陆',
+  US: '美国',
+  JP: '日本',
+  HK: '中国香港',
+  TW: '中国台湾',
+  GB: '英国',
+  CA: '加拿大',
+  AU: '澳大利亚',
+  SG: '新加坡',
+  KR: '韩国',
+  DE: '德国',
+  FR: '法国',
+};
+
+const COUNTRY_NAMES_EN: Record<string, string> = {
+  CN: 'China Mainland',
+  US: 'United States',
+  JP: 'Japan',
+  HK: 'Hong Kong',
+  TW: 'Taiwan',
+  GB: 'United Kingdom',
+  CA: 'Canada',
+  AU: 'Australia',
+  SG: 'Singapore',
+  KR: 'South Korea',
+  DE: 'Germany',
+  FR: 'France',
+};
+
+export function formatCountryRegion(country: string | undefined, locale: 'zh-CN' | 'en'): string {
+  const code = (country || '').toUpperCase().trim();
+  if (!code) return locale === 'zh-CN' ? '未知地区' : 'Unknown Region';
+  const name = locale === 'zh-CN' ? COUNTRY_NAMES_ZH[code] : COUNTRY_NAMES_EN[code];
+  return name ? `${name} (${code})` : code;
+}

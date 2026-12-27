@@ -123,6 +123,80 @@ func (t *appstore) OwnedApps(input OwnedAppsInput) (OwnedAppsOutput, error) {
 	return output, nil
 }
 
+// OwnedAppsAll returns all owned apps for the account in a single fetch without page truncation.
+func (t *appstore) OwnedAppsAll(input OwnedAppsInput) (OwnedAppsOutput, error) {
+	macAddress, err := t.machine.MacAddress()
+	if err != nil {
+		return OwnedAppsOutput{}, fmt.Errorf("failed to get mac address: %w", err)
+	}
+
+	guid, machineID, err := machineIdentity(macAddress)
+	if err != nil {
+		return OwnedAppsOutput{}, err
+	}
+
+	bag, err := t.bag(guid)
+	if err != nil {
+		return OwnedAppsOutput{}, fmt.Errorf("failed to get bag: %w", err)
+	}
+
+	if t.actionSignerFactory == nil {
+		return OwnedAppsOutput{}, errors.New("SAP action signer is not configured")
+	}
+
+	var (
+		signer   ActionSigner
+		apps     []App
+		fetchErr error
+	)
+
+	if t.authBackend != nil {
+		signer, apps, fetchErr = t.fetchOwnedAppsParallel(input.Account, guid, bag.SAPConfig, machineID)
+		if signer == nil && fetchErr != nil {
+			return OwnedAppsOutput{}, fetchErr
+		}
+	} else {
+		signer, err = t.actionSignerFactory(bag.SAPConfig, machineID)
+		if err != nil {
+			return OwnedAppsOutput{}, fmt.Errorf("failed to initialize SAP action signer: %w", err)
+		}
+		if signer == nil {
+			return OwnedAppsOutput{}, errors.New("SAP action signer factory returned nil")
+		}
+		apps, fetchErr = t.fetchOwnedApps(input.Account, guid, signer)
+	}
+
+	if input.Platform != "" {
+		apps = slices.DeleteFunc(apps, func(app App) bool {
+			return !slices.Contains(app.Platforms, input.Platform)
+		})
+	}
+
+	apps = ownedAppsSortedByPurchaseDate(apps)
+	output := OwnedAppsOutput{
+		Count:      len(apps),
+		TotalCount: len(apps),
+		Page:       1,
+		Results:    apps,
+	}
+
+	closeErr := signer.Close()
+	if closeErr != nil {
+		closeErr = fmt.Errorf("failed to close SAP action signer: %w", closeErr)
+	}
+	if fetchErr != nil {
+		if closeErr != nil {
+			return OwnedAppsOutput{}, errors.Join(fetchErr, closeErr)
+		}
+		return OwnedAppsOutput{}, fetchErr
+	}
+	if closeErr != nil {
+		return output, closeErr
+	}
+
+	return output, nil
+}
+
 func normalizeOwnedAppsInput(input OwnedAppsInput) (OwnedAppsInput, error) {
 	switch input.Platform {
 	case "", PlatformIPhone, PlatformIPad, PlatformAppleTV, PlatformVisionOS, PlatformMacOS:

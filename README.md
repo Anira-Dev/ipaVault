@@ -1,103 +1,118 @@
 <p align="center">
-  <a href="https://GitHub.com/majd/ipatool/releases/"><img src="https://img.shields.io/github/release/majd/ipatool.svg?label=Release" alt="Release"></a>
-  <a href="https://github.com/majd/ipatool/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License"></a>
-  <a href="https://github.com/sponsors/majd"><img src="https://img.shields.io/badge/Sponsor-%E2%9D%A4-pink.svg" alt="Sponsor"></a>
+  <img src="./gui/build/appicon.png" width="108" height="108" alt="ipatool-gui icon" />
+</p>
+
+<h1 align="center">ipatool-gui</h1>
+
+<p align="center">
+  A lightweight, native cross-platform desktop GUI for <a href="https://github.com/majd/ipatool"><code>ipatool</code></a>, built with <strong>Wails v2 (Go) + Vue 3</strong> and designed following <strong>Apple Human Interface Guidelines (Liquid Glass)</strong>.
 </p>
 
 <p align="center">
-  <code>ipatool</code> is a command line tool that allows you to search for iOS, iPadOS, tvOS, watchOS, visionOS, and macOS apps on the <a href="https://apps.apple.com">App Store</a>, and download <code>.ipa</code> or macOS <code>.pkg</code> app packages.
+  <a href="https://github.com/Anira-Dev/ipatool-gui/releases"><img src="https://img.shields.io/github/v/release/Anira-Dev/ipatool-gui?label=Release" alt="Release" /></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MITNC--1.0-orange.svg" alt="License: MITNC-1.0" /></a>
+  <img src="https://img.shields.io/badge/Stack-Wails%20v2%20%2B%20Vue%203-007aff" alt="Wails v2 + Vue 3" />
+  <img src="https://img.shields.io/badge/Platforms-macOS%20%7C%20Windows%20%7C%20Linux-34c759" alt="Platforms" />
 </p>
+
+---
+
+## Screenshots / 界面预览
 
 <p align="center">
-  <img src="./resources/demo.gif" alt="Demo">
+  <img src="./docs/screenshots/01-purchases.jpg" alt="Purchased Apps Library & Privacy Mode" width="100%" />
 </p>
 
-## Requirements
+| App Details & Version History | App Store Search & History |
+| :---: | :---: |
+| <img src="./docs/screenshots/02-app-detail.jpg" alt="App Details & Version History" /> | <img src="./docs/screenshots/03-search.jpg" alt="App Store Search & Search History" /> |
+| **Version Bookmarks (`养老版` Tags & Export)** | **Downloads & Local IPA/PKG Manager** |
+| <img src="./docs/screenshots/04-bookmarks.jpg" alt="Version Bookmarks" /> | <img src="./docs/screenshots/05-downloads.jpg" alt="Downloads & Local Packages" /> |
+| **Apple Devices (Native USB Install)** | **Settings (i18n, Concurrency & Privacy Mode)** |
+| <img src="./docs/screenshots/06-devices.jpg" alt="Apple Devices" /> | <img src="./docs/screenshots/07-settings.jpg" alt="Settings" /> |
 
-- A supported operating system (macOS, Linux, Windows or iOS).
-- An Apple Account already configured to use the App Store.
+---
 
-## Installation
+## Features / 核心特性
 
-### Linux and Windows
+- **Apple HIG + Liquid Glass Desktop UI**：
+  - Built on **Wails v2 + Vue 3 + TypeScript** (no Electron bloat — reuses OS native WKWebView / WebView2 / WebKitGTK).
+  - Frameless integrated window chrome on Windows 11 (Mica) and native `TitleBarHiddenInset` vibrancy on macOS; automatic system Light/Dark Mode with WCAG AA (≥ 4.5:1) verified semantic colors.
+  - Pixel-accurate transparent icon border trimming for crisp, uniform macOS & iOS App Store artwork.
+  - Full **i18n** support (Follow System / 简体中文 / English).
+- **Multi-Apple ID Account Switcher & Privacy Mode**：
+  - Save and switch between multiple Apple Accounts across regions (CN / US / JP / etc.) with isolated cookies and system keychains, full 2FA support.
+  - Optional **Privacy Mode** displays only the account's country/region badge (e.g. `US`, `CN`) in the sidebar and Purchases header, hiding name and email.
+- **Full-Platform App Store Search, Purchases & Delisted Apps**：
+  - Search across **iOS, iPadOS, macOS, tvOS, watchOS, and visionOS** with persistent search history.
+  - **Instant full-library Purchases search** across all owned apps by name, Bundle ID, or App ID.
+  - **Direct ID Download** to inspect or download delisted purchased apps by numeric App ID.
+  - **Batch List Download** (`AppID`, `BundleID`, or `ID@ExternalVersionID`) with configurable download concurrency (1–5).
+- **Historical Versions & Version Bookmarks**：
+  - Automatically resolve display version numbers & release dates in App Details (toggleable in Settings, ON by default).
+  - Save favorite historical versions (e.g. `养老版` / `Classic`) as **Version Bookmarks** with custom tags & notes, 1-click download all, and JSON import/export.
+- **Native Apple Device Installation & Update Blocking**：
+  - Connect iPhone / iPad over USB (`usbmuxd` + AFC + `com.apple.mobile.installation_proxy`) to install App Store-signed `.ipa` packages natively — no jailbreak or developer mode required.
+  - Supports future **App Store updates** by default, or toggle **Block App Store Updates** (strips `iTunesMetadata.plist` cleanly without breaking the App Store signature).
+- **Local Package Manager & Redacted Diagnostic Logs**：
+  - Automatically scans your download folder for `.ipa` and `.pkg` packages with metadata & artwork, App Store display filenames, and optional Apple Account ID suffix.
+  - Real-time activity logs for sign-in, downloads, and device installations with automatic PII/credential redaction on write and export.
 
-You can grab the latest version of `ipatool` from [GitHub releases](https://github.com/majd/ipatool/releases).
+---
 
-### macOS
+## Download / 安装使用
 
-You can install `ipatool` using [Homebrew](https://brew.sh).
+Grab the latest standalone binary from [**GitHub Releases**](https://github.com/Anira-Dev/ipatool-gui/releases) — no Go, Node.js, or external runtime required for end users:
 
-```shell
-$ brew install ipatool
+- **Windows**: `ipatool-gui-windows-amd64.zip` (requires Windows 10/11 built-in WebView2; for USB device installation, install Apple Devices or iTunes drivers)
+- **macOS**: `ipatool-gui-macos-arm64.zip` / `ipatool-gui-macos-amd64.zip`
+- **Linux**: `ipatool-gui-linux-amd64.tar.gz` (requires GTK3 & WebKit2GTK)
+
+---
+
+## Building from Source / 本地编译
+
+### Prerequisites
+- **Go 1.26+**
+- **Node.js 20+**
+
+### 1. Build the Vue 3 Frontend
+```bash
+cd gui/frontend
+npm ci
+npm run typecheck
+npm run build
 ```
 
-## Usage
-
-To get started, run the following command.
-
-```text
-$ ipatool --help
-A cli tool for interacting with Apple's ipa files
-
-Usage:
-  ipatool [command]
-
-Available Commands:
-  auth                 Authenticate with the App Store
-  completion           Generate the autocompletion script for the specified shell
-  download             Download iOS, iPadOS, tvOS, watchOS, visionOS, and macOS app packages from the App Store
-  get-version-metadata Retrieves the metadata for a specific version of an app
-  help                 Help about any command
-  list-purchases       List apps owned by the authenticated App Store account
-  list-versions        List the available versions of an App Store app
-  mcp                  Serve App Store tools over MCP using stdio
-  purchase             Obtain a license for the app from the App Store
-  search               Search for iOS, iPadOS, tvOS, watchOS, visionOS, and macOS apps available on the App Store
-
-Flags:
-      --format format                sets output format for command; can be 'text', 'json' (default text)
-  -h, --help                         help for ipatool
-      --keychain-passphrase string   passphrase for unlocking keychain
-      --non-interactive              run in non-interactive session
-      --verbose                      enables verbose logs
-  -v, --version                      version for ipatool
-
-Use "ipatool [command] --help" for more information about a command.
+### 2. Build the Standalone Desktop Binary
+**Windows (PowerShell):**
+```powershell
+cd gui
+go build -tags "desktop,production" -ldflags "-w -s -H windowsgui" -o build/bin/ipatool-gui.exe .
 ```
 
-**Note:** the tool runs in interactive mode by default. Use the `--non-interactive` flag
-if running in an automated environment.
-
-### MCP tools
-
-Run `ipatool auth login` in a terminal, then configure your MCP client to launch the stdio server:
-
-```json
-{
-  "mcpServers": {
-    "ipatool": {
-      "command": "ipatool",
-      "args": ["mcp"]
-    }
-  }
-}
+**macOS / Linux:**
+```bash
+cd gui
+go build -tags "desktop,production" -ldflags "-w -s" -o build/bin/ipatool-gui .
 ```
 
-## Compiling
+### Automated Releases (GitHub Actions)
+Push a tag matching `gui-v*` (e.g. `git tag gui-v1.0.0 && git push origin gui-v1.0.0`) or run **Build & Release GUI (Wails v2 + Vue 3)** manually via `workflow_dispatch` to automatically build and publish macOS (`arm64` / `amd64`), Windows (`amd64`), and Linux (`amd64`) binaries.
 
-The tool can be compiled using the Go toolchain.
+---
 
-```shell
-$ go build -o ipatool
-```
+## CLI Usage (`ipatool`)
 
-Unit tests can be executed with the following commands.
+This repository preserves the full upstream [`majd/ipatool`](https://github.com/majd/ipatool) Go core & CLI in the repository root.
 
-```shell
-$ go generate ./...
-$ go test -v ./...
+```bash
+go build -o ipatool .
+./ipatool --help
 ```
 
 ## License
 
-ipatool is released under the [MIT license](https://github.com/majd/ipatool/blob/main/LICENSE).
+This project and its desktop GUI (`gui/`) are licensed under the [**MIT + NO CLAUDE License (MITNC-1.0)**](./LICENSE) (`SPDX-License-Identifier: LicenseRef-MITNC-1.0`).
+
+Upstream [`majd/ipatool`](https://github.com/majd/ipatool) core files retain their original MIT License copyright and permission notice in [LICENSE-MIT-UPSTREAM](./LICENSE-MIT-UPSTREAM).

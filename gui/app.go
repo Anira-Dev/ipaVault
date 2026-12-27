@@ -1,0 +1,1220 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/avast/retry-go"
+	"github.com/google/uuid"
+	"github.com/majd/ipatool/v2/pkg/appstore"
+	"github.com/schollz/progressbar/v3"
+	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
+)
+
+const (
+	keychainServiceName = "ipatool-service"
+	cookieJarFileName   = "cookies"
+)
+
+type AccountDTO struct {
+	Name       string `json:"name"`
+	Email      string `json:"email"`
+	Country    string `json:"country,omitempty"`
+	ProfileID  string `json:"profileId,omitempty"`
+	StoreFront string `json:"storeFront,omitempty"`
+}
+
+type AppInfoDTO struct {
+	ID             int64    `json:"id"`
+	BundleID       string   `json:"bundleID"`
+	Name           string   `json:"name"`
+	Version        string   `json:"version"`
+	Price          float64  `json:"price"`
+	PurchaseDate   string   `json:"purchaseDate,omitempty"`
+	Platforms      []string `json:"platforms,omitempty"`
+	ArtworkURL     string   `json:"artworkUrl,omitempty"`
+	Developer      string   `json:"developer,omitempty"`
+	Genre          string   `json:"genre,omitempty"`
+	Rating         float64  `json:"rating,omitempty"`
+	RatingCount    int64    `json:"ratingCount,omitempty"`
+	FileSizeBytes  int64    `json:"fileSizeBytes,omitempty"`
+	Description    string   `json:"description,omitempty"`
+	FormattedPrice string   `json:"formattedPrice,omitempty"`
+}
+
+type SearchResultDTO struct {
+	Count int          `json:"count"`
+	Apps  []AppInfoDTO `json:"apps"`
+}
+
+type PurchasesResultDTO struct {
+	Count      int          `json:"count"`
+	TotalCount int          `json:"totalCount"`
+	Page       int          `json:"page"`
+	Apps       []AppInfoDTO `json:"apps"`
+}
+
+type VersionListDTO struct {
+	BundleID                   string   `json:"bundleID"`
+	ExternalVersionIdentifiers []string `json:"externalVersionIdentifiers"`
+}
+
+type VersionMetadataDTO struct {
+	ExternalVersionID string `json:"externalVersionID"`
+	DisplayVersion    string `json:"displayVersion"`
+	ReleaseDate       string `json:"releaseDate"`
+}
+
+type LoginRequestDTO struct {
+	Email              string `json:"email"`
+	Password           string `json:"password"`
+	AuthCode           string `json:"authCode,omitempty"`
+	KeychainPassphrase string `json:"keychainPassphrase,omitempty"`
+}
+
+type LoginResponseDTO struct {
+	Success     bool        `json:"success"`
+	Requires2FA bool        `json:"requires2FA,omitempty"`
+	ProfileID   string      `json:"profileId,omitempty"`
+	Account     *AccountDTO `json:"account,omitempty"`
+	Error       string      `json:"error,omitempty"`
+}
+
+type DownloadRequestDTO struct {
+	App               AppInfoDTO `json:"app"`
+	Platform          string     `json:"platform"`
+	ExternalVersionID string     `json:"externalVersionID,omitempty"`
+	DisplayVersion    string     `json:"displayVersion,omitempty"`
+	AcquireLicense    bool       `json:"acquireLicense"`
+	OutputDir         string     `json:"outputDir,omitempty"`
+}
+
+type DownloadTaskDTO struct {
+	ID                string     `json:"id"`
+	App               AppInfoDTO `json:"app"`
+	Platform          string     `json:"platform"`
+	ExternalVersionID string     `json:"externalVersionID,omitempty"`
+	DisplayVersion    string     `json:"displayVersion,omitempty"`
+	OutputPath        string     `json:"outputPath,omitempty"`
+	Status            string     `json:"status"`
+	Progress          float64    `json:"progress"`
+	StatusMessage     string     `json:"statusMessage"`
+	Error             string     `json:"error,omitempty"`
+	StartedAt         string     `json:"startedAt"`
+	CompletedAt       string     `json:"completedAt,omitempty"`
+	Purchased         bool       `json:"purchased,omitempty"`
+}
+
+type SystemInfoDTO struct {
+	Platform string `json:"platform"`
+	Arch     string `json:"arch"`
+}
+
+type BatchItemDTO struct {
+	AppID             int64  `json:"appId,omitempty"`
+	BundleID          string `json:"bundleID,omitempty"`
+	AppName           string `json:"appName,omitempty"`
+	ArtworkURL        string `json:"artworkUrl,omitempty"`
+	ExternalVersionID string `json:"externalVersionID,omitempty"`
+	DisplayVersion    string `json:"displayVersion,omitempty"`
+	Platform          string `json:"platform,omitempty"`
+}
+
+type queuedDownloadJob struct {
+	taskID     string
+	req        DownloadRequestDTO
+	outputFile string
+	platform   appstore.Platform
+}
+
+type App struct {
+	ctx                context.Context
+	mu                 sync.Mutex
+	store              appstore.AppStore
+	keychainPassphrase string
+	settings           AppSettings
+	itunes             *itunesCache
+
+	downloadsMu     sync.RWMutex
+	downloads       map[string]*DownloadTaskDTO
+	cancels         map[string]context.CancelFunc
+	downloadQueue   []queuedDownloadJob
+	activeDownloads int
+
+	installsMu sync.RWMutex
+	installs   map[string]*InstallTaskDTO
+
+	bookmarksMu sync.RWMutex
+	bookmarks   []VersionBookmarkDTO
+
+	logsMu sync.RWMutex
+	logs   []LogEntryDTO
+
+	pkgMetaMu sync.RWMutex
+	pkgMeta   map[string]savedPackageMeta
+
+	profilesMu      sync.RWMutex
+	activeProfileID string
+	profiles        []AccountProfileDTO
+
+	purchasesMu         sync.RWMutex
+	purchasesCacheEmail string
+	purchasesCache      []AppInfoDTO
+}
+
+func NewApp() *App {
+	ps := loadProfilesFromDisk()
+	return &App{
+		settings:        loadSettings(),
+		itunes:          newItunesCache(),
+		downloads:       make(map[string]*DownloadTaskDTO),
+		cancels:         make(map[string]context.CancelFunc),
+		installs:        make(map[string]*InstallTaskDTO),
+		bookmarks:       loadBookmarksFromDisk(),
+		logs:            make([]LogEntryDTO, 0, 64),
+		pkgMeta:         loadPackageMetaIndex(),
+		activeProfileID: ps.ActiveID,
+		profiles:        ps.Profiles,
+	}
+}
+
+func (a *App) startup(ctx context.Context) {
+	a.ctx = ctx
+	a.addLog("info", "system", "Application started", fmt.Sprintf("%s/%s", runtime.GOOS, runtime.GOARCH))
+	_, _ = a.ensureStore()
+}
+
+func (a *App) shutdown() {
+	a.downloadsMu.Lock()
+	for _, cancel := range a.cancels {
+		cancel()
+	}
+	a.downloadsMu.Unlock()
+}
+
+func (a *App) emitMenuAction(action string) {
+	if a.ctx != nil {
+		wailsRuntime.EventsEmit(a.ctx, "menu:action", action)
+	}
+}
+
+func (a *App) ensureStore() (appstore.AppStore, error) {
+	a.mu.Lock()
+	if a.store != nil {
+		s := a.store
+		a.mu.Unlock()
+		return s, nil
+	}
+	a.mu.Unlock()
+
+	a.profilesMu.RLock()
+	profileID := a.activeProfileID
+	a.profilesMu.RUnlock()
+
+	s, err := a.buildStoreForProfile(profileID)
+	if err != nil {
+		return nil, err
+	}
+
+	a.mu.Lock()
+	if a.store == nil {
+		a.store = s
+	} else {
+		s = a.store
+	}
+	a.mu.Unlock()
+	return s, nil
+}
+
+func (a *App) GetSystemInfo() SystemInfoDTO {
+	return SystemInfoDTO{
+		Platform: runtime.GOOS,
+		Arch:     runtime.GOARCH,
+	}
+}
+
+func (a *App) WindowMinimise() {
+	if a.ctx != nil {
+		wailsRuntime.WindowMinimise(a.ctx)
+	}
+}
+
+func (a *App) WindowToggleMaximise() {
+	if a.ctx != nil {
+		wailsRuntime.WindowToggleMaximise(a.ctx)
+	}
+}
+
+func (a *App) WindowIsMaximised() bool {
+	if a.ctx != nil {
+		return wailsRuntime.WindowIsMaximised(a.ctx)
+	}
+	return false
+}
+
+func (a *App) WindowClose() {
+	if a.ctx != nil {
+		wailsRuntime.Quit(a.ctx)
+	}
+}
+
+func (a *App) GetSettings() AppSettings {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.settings
+}
+
+func (a *App) UpdateSettings(next AppSettings) (AppSettings, error) {
+	if next.MaxConcurrentDownloads < 1 {
+		next.MaxConcurrentDownloads = 1
+	} else if next.MaxConcurrentDownloads > 5 {
+		next.MaxConcurrentDownloads = 5
+	}
+
+	a.mu.Lock()
+	a.settings = next
+	a.mu.Unlock()
+
+	if err := saveSettings(next); err != nil {
+		return next, err
+	}
+	a.dispatchDownloadQueue()
+	return next, nil
+}
+
+func (a *App) SetKeychainPassphrase(passphrase string) {
+	a.mu.Lock()
+	a.keychainPassphrase = passphrase
+	a.mu.Unlock()
+}
+
+func (a *App) PickDownloadFolder() (string, error) {
+	if a.ctx == nil {
+		return "", errors.New("application not initialized")
+	}
+	return wailsRuntime.OpenDirectoryDialog(a.ctx, wailsRuntime.OpenDialogOptions{
+		Title:                "Choose Download Folder",
+		DefaultDirectory:     a.settings.DownloadDir,
+		CanCreateDirectories: true,
+	})
+}
+
+func (a *App) OpenDownloadsFolder() error {
+	dir := a.GetSettings().DownloadDir
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	return openPathInOS(dir, false)
+}
+
+func (a *App) RevealFile(filePath string) error {
+	return openPathInOS(filePath, true)
+}
+
+func openPathInOS(target string, reveal bool) error {
+	switch runtime.GOOS {
+	case "darwin":
+		if reveal {
+			return exec.Command("open", "-R", target).Start()
+		}
+		return exec.Command("open", target).Start()
+	case "windows":
+		if reveal {
+			return exec.Command("explorer", "/select,", target).Start()
+		}
+		return exec.Command("explorer", target).Start()
+	default:
+		dir := target
+		if reveal {
+			dir = filepath.Dir(target)
+		}
+		return exec.Command("xdg-open", dir).Start()
+	}
+}
+
+func toAppDTO(src appstore.App) AppInfoDTO {
+	platforms := make([]string, len(src.Platforms))
+	for i, p := range src.Platforms {
+		platforms[i] = string(p)
+	}
+	dto := AppInfoDTO{
+		ID:        src.ID,
+		BundleID:  src.BundleID,
+		Name:      src.Name,
+		Version:   src.Version,
+		Price:     src.Price,
+		Platforms: platforms,
+	}
+	if !src.PurchaseDate.IsZero() {
+		dto.PurchaseDate = src.PurchaseDate.Format(time.RFC3339)
+	}
+	return dto
+}
+
+func (a *App) GetAccountInfo() (*AccountDTO, error) {
+	store, err := a.ensureStore()
+	if err != nil {
+		return nil, err
+	}
+	out, err := store.AccountInfo()
+	if err != nil {
+		return nil, nil
+	}
+	a.profilesMu.RLock()
+	activeID := a.activeProfileID
+	a.profilesMu.RUnlock()
+	a.upsertActiveProfileMetadata(activeID, "", out.Account)
+
+	return &AccountDTO{
+		Name:       out.Account.Name,
+		Email:      out.Account.Email,
+		Country:    countryFromStorefront(out.Account.StoreFront),
+		ProfileID:  activeID,
+		StoreFront: out.Account.StoreFront,
+	}, nil
+}
+
+func (a *App) Login(req LoginRequestDTO) LoginResponseDTO {
+	a.profilesMu.RLock()
+	activeID := a.activeProfileID
+	a.profilesMu.RUnlock()
+	return a.AddAccountProfile(AddProfileLoginDTO{
+		ProfileID:          activeID,
+		Email:              req.Email,
+		Password:           req.Password,
+		AuthCode:           req.AuthCode,
+		KeychainPassphrase: req.KeychainPassphrase,
+	})
+}
+
+func (a *App) Revoke() error {
+	a.profilesMu.RLock()
+	activeID := a.activeProfileID
+	a.profilesMu.RUnlock()
+	_, err := a.DeleteAccountProfile(activeID)
+	return err
+}
+
+// LookupApp resolves an app by numeric App ID or Bundle ID. For delisted apps that are no longer
+// returned by App Store Lookup, it returns a synthetic AppInfoDTO from the numeric ID so users can
+// still inspect versions or download their purchased delisted package.
+func (a *App) LookupApp(appID int64, bundleID string, platformValue string) (AppInfoDTO, error) {
+	bundleID = strings.TrimSpace(bundleID)
+	if appID <= 0 && bundleID == "" {
+		return AppInfoDTO{}, errors.New("enter an App ID or Bundle ID")
+	}
+
+	store, err := a.ensureStore()
+	if err != nil {
+		return AppInfoDTO{}, err
+	}
+	info, err := store.AccountInfo()
+	if err != nil {
+		return AppInfoDTO{}, fmt.Errorf("sign in with your Apple Account first: %w", err)
+	}
+	platform, err := appstore.ParsePlatform(platformValue)
+	if err != nil {
+		return AppInfoDTO{}, err
+	}
+
+	if bundleID != "" {
+		res, lErr := store.Lookup(appstore.LookupInput{
+			Account:  info.Account,
+			BundleID: bundleID,
+			Platform: platform,
+		})
+		if lErr == nil {
+			dto := toAppDTO(res.App)
+			enriched := a.itunes.enrich(a.ctx, []AppInfoDTO{dto})
+			if len(enriched) > 0 {
+				return enriched[0], nil
+			}
+			return dto, nil
+		}
+		if appID <= 0 {
+			return AppInfoDTO{}, lErr
+		}
+	}
+
+	// Numeric App ID path (also works for delisted apps not found in public search/lookup)
+	dto := AppInfoDTO{
+		ID:       appID,
+		BundleID: bundleID,
+		Name:     fmt.Sprintf("App #%d", appID),
+	}
+	if bundleID != "" {
+		dto.Name = bundleID
+	}
+	if enriched := a.itunes.enrich(a.ctx, []AppInfoDTO{dto}); len(enriched) > 0 {
+		dto = enriched[0]
+		if meta, ok := a.itunes.items[appID]; ok && meta.ArtistName != "" && dto.Name == fmt.Sprintf("App #%d", appID) {
+			dto.Developer = meta.ArtistName
+		}
+	}
+	return dto, nil
+}
+
+func (a *App) Search(term string, platformValue string, limit int64) (SearchResultDTO, error) {
+	store, err := a.ensureStore()
+	if err != nil {
+		return SearchResultDTO{}, err
+	}
+	info, err := store.AccountInfo()
+	if err != nil {
+		return SearchResultDTO{}, fmt.Errorf("sign in with your Apple Account first: %w", err)
+	}
+	platform, err := appstore.ParsePlatform(platformValue)
+	if err != nil {
+		return SearchResultDTO{}, err
+	}
+	if limit <= 0 {
+		limit = 20
+	}
+
+	out, err := store.Search(appstore.SearchInput{
+		Account:  info.Account,
+		Term:     term,
+		Limit:    limit,
+		Platform: platform,
+	})
+	if err != nil {
+		return SearchResultDTO{}, err
+	}
+
+	dtos := make([]AppInfoDTO, len(out.Results))
+	for i, item := range out.Results {
+		dtos[i] = toAppDTO(item)
+	}
+	enriched := a.itunes.enrich(a.ctx, dtos)
+	return SearchResultDTO{Count: out.Count, Apps: enriched}, nil
+}
+
+func (a *App) invalidatePurchasesCache() {
+	a.purchasesMu.Lock()
+	a.purchasesCacheEmail = ""
+	a.purchasesCache = nil
+	a.purchasesMu.Unlock()
+}
+
+type allOwnedAppsFetcher interface {
+	OwnedAppsAll(input appstore.OwnedAppsInput) (appstore.OwnedAppsOutput, error)
+}
+
+func (a *App) ListPurchases(page int, maxResults int, platformValue string) (PurchasesResultDTO, error) {
+	return a.SearchPurchases("", page, maxResults, platformValue, false)
+}
+
+func (a *App) SearchPurchases(query string, page int, maxResults int, platformValue string, forceRefresh bool) (PurchasesResultDTO, error) {
+	store, err := a.ensureStore()
+	if err != nil {
+		return PurchasesResultDTO{}, err
+	}
+	info, err := store.AccountInfo()
+	if err != nil {
+		return PurchasesResultDTO{}, fmt.Errorf("sign in with your Apple Account first: %w", err)
+	}
+	platform, err := appstore.ParsePlatform(platformValue)
+	if err != nil {
+		return PurchasesResultDTO{}, err
+	}
+	if page < 1 {
+		page = 1
+	}
+	if maxResults < 1 {
+		maxResults = 25
+	}
+
+	acc := info.Account
+
+	a.purchasesMu.RLock()
+	cached := a.purchasesCache
+	cacheHit := !forceRefresh && len(cached) > 0 && strings.EqualFold(a.purchasesCacheEmail, acc.Email)
+	a.purchasesMu.RUnlock()
+
+	var allApps []AppInfoDTO
+	if cacheHit {
+		allApps = cached
+	} else {
+		var lastErr error
+		var out appstore.OwnedAppsOutput
+
+		err = retry.Do(func() error {
+			if errors.Is(lastErr, appstore.ErrPasswordTokenExpired) {
+				loginRes, lErr := store.Login(appstore.LoginInput{Email: acc.Email, Password: acc.Password})
+				if lErr != nil {
+					return lErr
+				}
+				acc = loginRes.Account
+			}
+			var oErr error
+			if fetcher, ok := store.(allOwnedAppsFetcher); ok {
+				out, oErr = fetcher.OwnedAppsAll(appstore.OwnedAppsInput{
+					Account: acc,
+				})
+			} else {
+				out, oErr = store.OwnedApps(appstore.OwnedAppsInput{
+					Account: acc,
+					Page:    1,
+					Limit:   appstore.MaxOwnedAppsLimit,
+				})
+			}
+			return oErr
+		}, retry.Attempts(2), retry.Delay(time.Millisecond), retry.LastErrorOnly(true), retry.RetryIf(func(err error) bool {
+			lastErr = err
+			return errors.Is(err, appstore.ErrPasswordTokenExpired)
+		}))
+		if err != nil {
+			return PurchasesResultDTO{}, err
+		}
+
+		allApps = make([]AppInfoDTO, len(out.Results))
+		for i, item := range out.Results {
+			allApps[i] = toAppDTO(item)
+		}
+
+		a.purchasesMu.Lock()
+		a.purchasesCacheEmail = acc.Email
+		a.purchasesCache = allApps
+		a.purchasesMu.Unlock()
+	}
+
+	needle := strings.ToLower(strings.TrimSpace(query))
+	platStr := string(platform)
+
+	filtered := make([]AppInfoDTO, 0, len(allApps))
+	for _, item := range allApps {
+		if platStr != "" {
+			matchedPlatform := false
+			for _, p := range item.Platforms {
+				if p == platStr {
+					matchedPlatform = true
+					break
+				}
+			}
+			if !matchedPlatform {
+				continue
+			}
+		}
+		if needle != "" {
+			idStr := fmt.Sprintf("%d", item.ID)
+			if !strings.Contains(strings.ToLower(item.Name), needle) &&
+				!strings.Contains(strings.ToLower(item.BundleID), needle) &&
+				!strings.Contains(idStr, needle) {
+				continue
+			}
+		}
+		filtered = append(filtered, item)
+	}
+
+	total := len(filtered)
+	start := (page - 1) * maxResults
+	if start >= total {
+		return PurchasesResultDTO{
+			Count:      0,
+			TotalCount: total,
+			Page:       page,
+			Apps:       []AppInfoDTO{},
+		}, nil
+	}
+	end := start + maxResults
+	if end > total {
+		end = total
+	}
+
+	pageSlice := filtered[start:end]
+	enriched := a.itunes.enrich(a.ctx, pageSlice)
+	return PurchasesResultDTO{
+		Count:      len(enriched),
+		TotalCount: total,
+		Page:       page,
+		Apps:       enriched,
+	}, nil
+}
+
+func (a *App) ListVersions(appID int64, bundleID string, platformValue string) (VersionListDTO, error) {
+	store, err := a.ensureStore()
+	if err != nil {
+		return VersionListDTO{}, err
+	}
+	info, err := store.AccountInfo()
+	if err != nil {
+		return VersionListDTO{}, err
+	}
+	platform, err := appstore.ParsePlatform(platformValue)
+	if err != nil {
+		return VersionListDTO{}, err
+	}
+
+	acc := info.Account
+	target := appstore.App{ID: appID, BundleID: bundleID}
+	if bundleID != "" {
+		if lookup, lErr := store.Lookup(appstore.LookupInput{Account: acc, BundleID: bundleID, Platform: platform}); lErr == nil {
+			target = lookup.App
+		}
+	}
+
+	out, err := store.ListVersions(appstore.ListVersionsInput{
+		Context:  a.ctx,
+		Account:  acc,
+		App:      target,
+		Platform: platform,
+	})
+	if err != nil {
+		return VersionListDTO{}, err
+	}
+
+	return VersionListDTO{
+		BundleID:                   target.BundleID,
+		ExternalVersionIdentifiers: out.ExternalVersionIdentifiers,
+	}, nil
+}
+
+func (a *App) GetVersionMetadata(appID int64, bundleID string, externalVersionID string, platformValue string) (VersionMetadataDTO, error) {
+	store, err := a.ensureStore()
+	if err != nil {
+		return VersionMetadataDTO{}, err
+	}
+	info, err := store.AccountInfo()
+	if err != nil {
+		return VersionMetadataDTO{}, err
+	}
+	platform, err := appstore.ParsePlatform(platformValue)
+	if err != nil {
+		return VersionMetadataDTO{}, err
+	}
+
+	target := appstore.App{ID: appID, BundleID: bundleID}
+	if bundleID != "" {
+		if lookup, lErr := store.Lookup(appstore.LookupInput{Account: info.Account, BundleID: bundleID, Platform: platform}); lErr == nil {
+			target = lookup.App
+		}
+	}
+
+	out, err := store.GetVersionMetadata(appstore.GetVersionMetadataInput{
+		Context:   a.ctx,
+		Account:   info.Account,
+		App:       target,
+		VersionID: externalVersionID,
+		Platform:  platform,
+	})
+	if err != nil {
+		return VersionMetadataDTO{}, err
+	}
+
+	return VersionMetadataDTO{
+		ExternalVersionID: externalVersionID,
+		DisplayVersion:    out.DisplayVersion,
+		ReleaseDate:       out.ReleaseDate.Format(time.RFC3339),
+	}, nil
+}
+
+func (a *App) Purchase(appID int64, bundleID string, platformValue string) error {
+	store, err := a.ensureStore()
+	if err != nil {
+		return err
+	}
+	info, err := store.AccountInfo()
+	if err != nil {
+		return err
+	}
+	platform, err := appstore.ParsePlatform(platformValue)
+	if err != nil {
+		return err
+	}
+
+	target := appstore.App{ID: appID, BundleID: bundleID}
+	if bundleID != "" {
+		if lookup, lErr := store.Lookup(appstore.LookupInput{Account: info.Account, BundleID: bundleID, Platform: platform}); lErr == nil {
+			target = lookup.App
+		}
+	}
+
+	err = store.Purchase(appstore.PurchaseInput{
+		Account:  info.Account,
+		App:      target,
+		Platform: platform,
+	})
+	if errors.Is(err, appstore.ErrLicenseAlreadyExists) {
+		return nil
+	}
+	return err
+}
+
+func (a *App) ListDownloads() []DownloadTaskDTO {
+	a.downloadsMu.RLock()
+	defer a.downloadsMu.RUnlock()
+
+	list := make([]DownloadTaskDTO, 0, len(a.downloads))
+	for _, task := range a.downloads {
+		list = append(list, *task)
+	}
+	return list
+}
+
+func (a *App) CancelDownload(taskID string) bool {
+	a.downloadsMu.Lock()
+	// Check if task is still waiting in the queue
+	for i, job := range a.downloadQueue {
+		if job.taskID == taskID {
+			a.downloadQueue = append(a.downloadQueue[:i], a.downloadQueue[i+1:]...)
+			if task, ok := a.downloads[taskID]; ok {
+				task.Status = "cancelled"
+				task.Progress = 0
+				task.StatusMessage = "Cancelled"
+				snapshot := *task
+				a.downloadsMu.Unlock()
+				if a.ctx != nil {
+					wailsRuntime.EventsEmit(a.ctx, "download:updated", snapshot)
+				}
+				a.addLog("warn", "download", "Cancelled queued download", snapshot.App.Name)
+				return true
+			}
+			a.downloadsMu.Unlock()
+			return true
+		}
+	}
+
+	cancel, ok := a.cancels[taskID]
+	delete(a.cancels, taskID)
+	a.downloadsMu.Unlock()
+	if ok {
+		cancel()
+	}
+	return ok
+}
+
+func (a *App) ClearFinishedDownloads() []DownloadTaskDTO {
+	a.downloadsMu.Lock()
+	for id, t := range a.downloads {
+		if t.Status == "completed" || t.Status == "failed" || t.Status == "cancelled" {
+			delete(a.downloads, id)
+		}
+	}
+	list := make([]DownloadTaskDTO, 0, len(a.downloads))
+	for _, t := range a.downloads {
+		list = append(list, *t)
+	}
+	a.downloadsMu.Unlock()
+	return list
+}
+
+func (a *App) updateDownload(taskID string, mutate func(t *DownloadTaskDTO)) {
+	a.downloadsMu.Lock()
+	task, ok := a.downloads[taskID]
+	if ok {
+		mutate(task)
+		snapshot := *task
+		a.downloadsMu.Unlock()
+		if a.ctx != nil {
+			wailsRuntime.EventsEmit(a.ctx, "download:updated", snapshot)
+		}
+		return
+	}
+	a.downloadsMu.Unlock()
+}
+
+func (a *App) StartDownload(req DownloadRequestDTO) (DownloadTaskDTO, error) {
+	store, err := a.ensureStore()
+	if err != nil {
+		return DownloadTaskDTO{}, err
+	}
+	info, err := store.AccountInfo()
+	if err != nil {
+		return DownloadTaskDTO{}, fmt.Errorf("sign in with your Apple Account first: %w", err)
+	}
+	platform, err := appstore.ParsePlatform(req.Platform)
+	if err != nil {
+		return DownloadTaskDTO{}, err
+	}
+
+	outputDir := req.OutputDir
+	if outputDir == "" {
+		outputDir = a.GetSettings().DownloadDir
+	}
+	if err := os.MkdirAll(outputDir, 0o755); err != nil {
+		return DownloadTaskDTO{}, err
+	}
+
+	ext := ".ipa"
+	if platform == appstore.PlatformMacOS {
+		ext = ".pkg"
+	}
+	baseName := strings.TrimSpace(req.App.Name)
+	if baseName == "" {
+		baseName = req.App.BundleID
+	}
+	if baseName == "" {
+		baseName = fmt.Sprintf("%d", req.App.ID)
+	}
+	verSuffix := req.DisplayVersion
+	if verSuffix == "" {
+		verSuffix = req.ExternalVersionID
+	}
+	if verSuffix == "" {
+		verSuffix = req.App.Version
+	}
+	if verSuffix == "" {
+		verSuffix = "latest"
+	}
+
+	cfg := a.GetSettings()
+	nameParts := []string{sanitizeDisplayFileName(baseName), sanitizeDisplayFileName(verSuffix)}
+	if cfg.IncludeAccountInFilename && strings.TrimSpace(info.Account.Email) != "" {
+		nameParts = append(nameParts, sanitizeDisplayFileName(info.Account.Email))
+	}
+	outputFile := filepath.Join(outputDir, strings.Join(nameParts, "_")+ext)
+
+	taskID := uuid.NewString()
+	task := &DownloadTaskDTO{
+		ID:                taskID,
+		App:               req.App,
+		Platform:          req.Platform,
+		ExternalVersionID: req.ExternalVersionID,
+		DisplayVersion:    verSuffix,
+		OutputPath:        outputFile,
+		Status:            "queued",
+		Progress:          -1,
+		StatusMessage:     "Queued…",
+		StartedAt:         time.Now().Format(time.RFC3339),
+	}
+
+	a.downloadsMu.Lock()
+	a.downloads[taskID] = task
+	a.downloadQueue = append(a.downloadQueue, queuedDownloadJob{
+		taskID:     taskID,
+		req:        req,
+		outputFile: outputFile,
+		platform:   platform,
+	})
+	a.downloadsMu.Unlock()
+
+	if a.ctx != nil {
+		wailsRuntime.EventsEmit(a.ctx, "download:updated", *task)
+	}
+
+	a.addLog("info", "download", "Download queued", fmt.Sprintf("%s (%s) [%s] -> %s", req.App.Name, verSuffix, req.Platform, outputFile))
+	a.dispatchDownloadQueue()
+
+	return *task, nil
+}
+
+func (a *App) StartBatchDownloads(items []BatchItemDTO, defaultPlatform string) ([]DownloadTaskDTO, error) {
+	if len(items) == 0 {
+		return nil, errors.New("no apps specified for batch download")
+	}
+	cfg := a.GetSettings()
+	tasks := make([]DownloadTaskDTO, 0, len(items))
+
+	for _, item := range items {
+		plat := item.Platform
+		if plat == "" {
+			plat = defaultPlatform
+		}
+		if plat == "" {
+			plat = cfg.DefaultPlatform
+		}
+
+		name := strings.TrimSpace(item.AppName)
+		if name == "" {
+			if item.BundleID != "" {
+				name = item.BundleID
+			} else if item.AppID > 0 {
+				name = fmt.Sprintf("App #%d", item.AppID)
+			}
+		}
+
+		task, err := a.StartDownload(DownloadRequestDTO{
+			App: AppInfoDTO{
+				ID:         item.AppID,
+				BundleID:   strings.TrimSpace(item.BundleID),
+				Name:       name,
+				Version:    strings.TrimSpace(item.DisplayVersion),
+				ArtworkURL: item.ArtworkURL,
+			},
+			Platform:          plat,
+			ExternalVersionID: strings.TrimSpace(item.ExternalVersionID),
+			DisplayVersion:    strings.TrimSpace(item.DisplayVersion),
+			AcquireLicense:    cfg.AutoPurchase,
+			OutputDir:         cfg.DownloadDir,
+		})
+		if err != nil {
+			a.addLog("error", "download", "Batch item skipped", fmt.Sprintf("%s — %v", name, err))
+			continue
+		}
+		tasks = append(tasks, task)
+	}
+
+	return tasks, nil
+}
+
+func (a *App) dispatchDownloadQueue() {
+	maxConc := a.GetSettings().MaxConcurrentDownloads
+	if maxConc < 1 {
+		maxConc = 2
+	}
+
+	for {
+		a.downloadsMu.Lock()
+		if a.activeDownloads >= maxConc || len(a.downloadQueue) == 0 {
+			a.downloadsMu.Unlock()
+			return
+		}
+		job := a.downloadQueue[0]
+		a.downloadQueue = a.downloadQueue[1:]
+		a.activeDownloads++
+		dlCtx, cancel := context.WithCancel(a.ctx)
+		a.cancels[job.taskID] = cancel
+		a.downloadsMu.Unlock()
+
+		go func(j queuedDownloadJob, ctx context.Context) {
+			defer func() {
+				a.downloadsMu.Lock()
+				delete(a.cancels, j.taskID)
+				a.activeDownloads--
+				a.downloadsMu.Unlock()
+				a.dispatchDownloadQueue()
+			}()
+
+			store, err := a.ensureStore()
+			if err != nil {
+				a.updateDownload(j.taskID, func(t *DownloadTaskDTO) {
+					t.Status = "failed"
+					t.Progress = 0
+					t.Error = err.Error()
+					t.StatusMessage = "Download failed"
+				})
+				return
+			}
+			info, err := store.AccountInfo()
+			if err != nil {
+				a.updateDownload(j.taskID, func(t *DownloadTaskDTO) {
+					t.Status = "failed"
+					t.Progress = 0
+					t.Error = "sign in with your Apple Account first"
+					t.StatusMessage = "Download failed"
+				})
+				return
+			}
+
+			a.runDownload(ctx, store, info.Account, j.platform, j.req, j.taskID, j.outputFile)
+		}(job, dlCtx)
+	}
+}
+
+func (a *App) runDownload(
+	ctx context.Context,
+	store appstore.AppStore,
+	acc appstore.Account,
+	platform appstore.Platform,
+	req DownloadRequestDTO,
+	taskID string,
+	outputFile string,
+) {
+	defer func() {
+		a.downloadsMu.Lock()
+		delete(a.cancels, taskID)
+		a.downloadsMu.Unlock()
+	}()
+
+	var lastErr error
+	purchaseRequired := false
+	purchased := false
+
+	err := retry.Do(func() error {
+		if errors.Is(lastErr, appstore.ErrPasswordTokenExpired) {
+			loginRes, lErr := store.Login(appstore.LoginInput{Email: acc.Email, Password: acc.Password})
+			if lErr != nil {
+				return lErr
+			}
+			acc = loginRes.Account
+		}
+
+		target := appstore.App{ID: req.App.ID, BundleID: req.App.BundleID}
+		if req.App.BundleID != "" {
+			if lookup, lErr := store.Lookup(appstore.LookupInput{Account: acc, BundleID: req.App.BundleID, Platform: platform}); lErr == nil {
+				target = lookup.App
+			}
+		}
+
+		if errors.Is(lastErr, appstore.ErrLicenseRequired) {
+			purchaseRequired = true
+		}
+
+		if purchaseRequired {
+			a.addLog("info", "download", "Acquiring App Store license", req.App.BundleID)
+			a.updateDownload(taskID, func(t *DownloadTaskDTO) {
+				t.Status = "acquiring-license"
+				t.StatusMessage = "Acquiring App Store license…"
+			})
+			if pErr := store.Purchase(appstore.PurchaseInput{Account: acc, App: target, Platform: platform}); pErr != nil && !errors.Is(pErr, appstore.ErrLicenseAlreadyExists) {
+				return pErr
+			}
+			if refreshed, iErr := store.AccountInfo(); iErr == nil {
+				acc = refreshed.Account
+			}
+			purchaseRequired = false
+			purchased = true
+			a.addLog("success", "download", "License acquired", req.App.BundleID)
+		}
+
+		bar := progressbar.NewOptions64(
+			1,
+			progressbar.OptionSetWriter(io.Discard),
+			progressbar.OptionThrottle(120*time.Millisecond),
+		)
+
+		stopPoll := make(chan struct{})
+		go func() {
+			ticker := time.NewTicker(200 * time.Millisecond)
+			defer ticker.Stop()
+			for {
+				select {
+				case <-stopPoll:
+					return
+				case <-ctx.Done():
+					return
+				case <-ticker.C:
+					st := bar.State()
+					pct := st.CurrentPercent * 100
+					if pct > 0 && pct <= 100 {
+						a.updateDownload(taskID, func(t *DownloadTaskDTO) {
+							t.Status = "downloading"
+							t.Progress = pct
+							t.StatusMessage = fmt.Sprintf("Downloading… %.0f%%", pct)
+						})
+					}
+				}
+			}
+		}()
+
+		a.updateDownload(taskID, func(t *DownloadTaskDTO) {
+			t.Status = "downloading"
+			t.StatusMessage = "Downloading package from App Store…"
+		})
+
+		resolvedExtVerID := req.ExternalVersionID
+		if resolvedExtVerID == "" && platform == appstore.PlatformMacOS {
+			if extID, vErr := resolveLatestMacOSExternalVersionID(ctx, acc.StoreFront, target.ID, target.BundleID); vErr == nil && extID != "" {
+				resolvedExtVerID = extID
+				a.addLog("info", "download", "Resolved latest macOS version ID", fmt.Sprintf("%s -> %s", req.App.Name, resolvedExtVerID))
+			} else if vErr != nil {
+				a.addLog("warn", "download", "Direct macOS version lookup failed, falling back to ipatool", vErr.Error())
+			}
+		}
+
+		out, dErr := store.Download(appstore.DownloadInput{
+			Context:           ctx,
+			Account:           acc,
+			App:               target,
+			OutputPath:        outputFile,
+			Progress:          bar,
+			ExternalVersionID: resolvedExtVerID,
+			Platform:          platform,
+			ApplySinfs:        true,
+		})
+		close(stopPoll)
+		if dErr != nil {
+			return dErr
+		}
+
+		if !out.SinfsApplied && !(platform == appstore.PlatformMacOS && len(out.Sinfs) == 0) {
+			a.updateDownload(taskID, func(t *DownloadTaskDTO) {
+				t.StatusMessage = "Signing package metadata…"
+			})
+			if sErr := store.ReplicateSinf(appstore.ReplicateSinfInput{Sinfs: out.Sinfs, PackagePath: out.DestinationPath}); sErr != nil {
+				return sErr
+			}
+		}
+
+		a.updateDownload(taskID, func(t *DownloadTaskDTO) {
+			t.Status = "completed"
+			t.Progress = 100
+			t.OutputPath = out.DestinationPath
+			t.Purchased = purchased
+			t.StatusMessage = "Completed"
+			t.CompletedAt = time.Now().Format(time.RFC3339)
+		})
+		a.recordDownloadedPackageMeta(out.DestinationPath, req.App, req.DisplayVersion, req.Platform)
+		a.addLog("success", "download", "Download completed", fmt.Sprintf("%s -> %s", req.App.Name, out.DestinationPath))
+		return nil
+	},
+		retry.LastErrorOnly(true),
+		retry.DelayType(retry.FixedDelay),
+		retry.Delay(time.Millisecond),
+		retry.Attempts(3),
+		retry.RetryIf(func(err error) bool {
+			lastErr = err
+			if errors.Is(err, context.Canceled) {
+				return false
+			}
+			if errors.Is(err, appstore.ErrPasswordTokenExpired) {
+				return true
+			}
+			if errors.Is(err, appstore.ErrLicenseRequired) && req.AcquireLicense {
+				return true
+			}
+			return false
+		}),
+	)
+
+	if err != nil {
+		if errors.Is(err, context.Canceled) {
+			a.addLog("warn", "download", "Download cancelled", req.App.Name)
+			a.updateDownload(taskID, func(t *DownloadTaskDTO) {
+				t.Status = "cancelled"
+				t.Progress = 0
+				t.StatusMessage = "Cancelled"
+			})
+			return
+		}
+		a.addLog("error", "download", "Download failed", fmt.Sprintf("%s — %v", req.App.Name, err))
+		a.updateDownload(taskID, func(t *DownloadTaskDTO) {
+			t.Status = "failed"
+			t.Progress = 0
+			t.Error = err.Error()
+			t.StatusMessage = "Download failed"
+		})
+	}
+}
+
+func sanitizeFileName(input string) string {
+	var b strings.Builder
+	for _, r := range input {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '.' || r == '_' || r == '-' {
+			b.WriteRune(r)
+		} else {
+			b.WriteByte('_')
+		}
+	}
+	return b.String()
+}
+
+// sanitizeDisplayFileName preserves Unicode/App Store display names (including Chinese)
+// while removing characters illegal in Windows/macOS/Linux filenames.
+func sanitizeDisplayFileName(input string) string {
+	var b strings.Builder
+	for _, r := range strings.TrimSpace(input) {
+		switch r {
+		case '<', '>', ':', '"', '/', '\\', '|', '?', '*':
+			b.WriteByte('-')
+		default:
+			if r >= 32 {
+				b.WriteRune(r)
+			}
+		}
+	}
+	out := strings.TrimRight(strings.TrimSpace(b.String()), ". ")
+	if out == "" {
+		return "app"
+	}
+	return out
+}

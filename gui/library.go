@@ -1,0 +1,453 @@
+package main
+
+import (
+	"archive/zip"
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"encoding/xml"
+	"errors"
+	"io"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/blacktop/go-macho/pkg/xar"
+	"howett.net/plist"
+)
+
+type LocalPackageDTO struct {
+	FileName   string `json:"fileName"`
+	Path       string `json:"path"`
+	Ext        string `json:"ext"` // .ipa or .pkg
+	SizeBytes  int64  `json:"sizeBytes"`
+	ModifiedAt string `json:"modifiedAt"`
+	AppName    string `json:"appName"`
+	BundleID   string `json:"bundleID,omitempty"`
+	Version    string `json:"version,omitempty"`
+	AppID      int64  `json:"appId,omitempty"`
+	ArtworkURL string `json:"artworkUrl,omitempty"`
+	Platform   string `json:"platform,omitempty"`
+}
+
+type savedPackageMeta struct {
+	AppName    string `json:"appName,omitempty"`
+	BundleID   string `json:"bundleID,omitempty"`
+	Version    string `json:"version,omitempty"`
+	AppID      int64  `json:"appId,omitempty"`
+	ArtworkURL string `json:"artworkUrl,omitempty"`
+	Platform   string `json:"platform,omitempty"`
+}
+
+type ipaMetadataPlist struct {
+	ItemName                 string `plist:"itemName"`
+	PlaylistName             string `plist:"playlistName"`
+	SoftwareVersionBundleID  string `plist:"softwareVersionBundleId"`
+	BundleShortVersionString string `plist:"bundleShortVersionString"`
+	ItemID                   int64  `plist:"itemId"`
+}
+
+func packageMetaIndexPath() string {
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		home, _ := os.UserHomeDir()
+		dir = filepath.Join(home, ".ipatool")
+	} else {
+		dir = filepath.Join(dir, "ipatool-gui")
+	}
+	return filepath.Join(dir, "package-meta.json")
+}
+
+func loadPackageMetaIndex() map[string]savedPackageMeta {
+	data, err := os.ReadFile(packageMetaIndexPath())
+	if err != nil {
+		return make(map[string]savedPackageMeta)
+	}
+	var idx map[string]savedPackageMeta
+	if err := json.Unmarshal(data, &idx); err != nil || idx == nil {
+		return make(map[string]savedPackageMeta)
+	}
+	return idx
+}
+
+func (a *App) recordDownloadedPackageMeta(destPath string, app AppInfoDTO, version string, platform string) {
+	if destPath == "" {
+		return
+	}
+	key := strings.ToLower(filepath.Base(destPath))
+	a.pkgMetaMu.Lock()
+	if a.pkgMeta == nil {
+		a.pkgMeta = loadPackageMetaIndex()
+	}
+	a.pkgMeta[key] = savedPackageMeta{
+		AppName:    app.Name,
+		BundleID:   app.BundleID,
+		Version:    version,
+		AppID:      app.ID,
+		ArtworkURL: app.ArtworkURL,
+		Platform:   platform,
+	}
+	data, err := json.MarshalIndent(a.pkgMeta, "", "  ")
+	a.pkgMetaMu.Unlock()
+	if err == nil {
+		path := packageMetaIndexPath()
+		_ = os.MkdirAll(filepath.Dir(path), 0o755)
+		_ = os.WriteFile(path, data, 0o600)
+	}
+}
+
+func (a *App) getSavedPackageMeta(fileName string) (savedPackageMeta, bool) {
+	key := strings.ToLower(fileName)
+	a.pkgMetaMu.RLock()
+	defer a.pkgMetaMu.RUnlock()
+	if a.pkgMeta == nil {
+		return savedPackageMeta{}, false
+	}
+	m, ok := a.pkgMeta[key]
+	return m, ok
+}
+
+func (a *App) ListLocalPackages() ([]LocalPackageDTO, error) {
+	dir := a.GetSettings().DownloadDir
+	if strings.TrimSpace(dir) == "" {
+		return []LocalPackageDTO{}, nil
+	}
+
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return []LocalPackageDTO{}, nil
+		}
+		return nil, err
+	}
+
+	packages := make([]LocalPackageDTO, 0)
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		name := entry.Name()
+		ext := strings.ToLower(filepath.Ext(name))
+		if ext != ".ipa" && ext != ".pkg" {
+			continue
+		}
+
+		info, err := entry.Info()
+		if err != nil {
+			continue
+		}
+
+		fullPath := filepath.Join(dir, name)
+		dto := LocalPackageDTO{
+			FileName:   name,
+			Path:       fullPath,
+			Ext:        ext,
+			SizeBytes:  info.Size(),
+			ModifiedAt: info.ModTime().Format(time.RFC3339),
+			AppName:    strings.TrimSuffix(name, filepath.Ext(name)),
+		}
+		if ext == ".pkg" {
+			dto.Platform = "macos"
+		}
+
+		// 1. Apply cached download metadata if available (covers .pkg and .ipa)
+		if saved, ok := a.getSavedPackageMeta(name); ok {
+			if saved.AppName != "" {
+				dto.AppName = saved.AppName
+			}
+			if saved.BundleID != "" {
+				dto.BundleID = saved.BundleID
+			}
+			if saved.Version != "" {
+				dto.Version = saved.Version
+			}
+			if saved.AppID > 0 {
+				dto.AppID = saved.AppID
+			}
+			if saved.ArtworkURL != "" {
+				dto.ArtworkURL = saved.ArtworkURL
+			}
+			if saved.Platform != "" {
+				dto.Platform = saved.Platform
+			}
+		}
+
+		// 2. Inspect archive directly for metadata / embedded artwork
+		if ext == ".ipa" {
+			meta, artworkDataURI, hasMeta := readIPAMetadataAndArtwork(fullPath)
+			if hasMeta {
+				if meta.ItemName != "" {
+					dto.AppName = meta.ItemName
+				} else if meta.PlaylistName != "" {
+					dto.AppName = meta.PlaylistName
+				}
+				if meta.SoftwareVersionBundleID != "" {
+					dto.BundleID = meta.SoftwareVersionBundleID
+				}
+				if meta.BundleShortVersionString != "" {
+					dto.Version = meta.BundleShortVersionString
+				}
+				if meta.ItemID > 0 {
+					dto.AppID = meta.ItemID
+				}
+			}
+			if artworkDataURI != "" {
+				dto.ArtworkURL = artworkDataURI
+			}
+		} else if ext == ".pkg" {
+			if pkgBundle, pkgVer, pkgTitle := readMacPkgMetadata(fullPath); pkgBundle != "" || pkgVer != "" || pkgTitle != "" {
+				if dto.BundleID == "" && pkgBundle != "" {
+					dto.BundleID = pkgBundle
+				}
+				if dto.Version == "" && pkgVer != "" {
+					dto.Version = pkgVer
+				}
+				if pkgTitle != "" && dto.AppName == strings.TrimSuffix(name, filepath.Ext(name)) {
+					dto.AppName = pkgTitle
+				}
+			}
+		}
+
+		packages = append(packages, dto)
+	}
+
+	// 3. Fallback: enrich missing artwork via iTunes Lookup (by AppID, then by BundleID for .pkg/.ipa)
+	if a.ctx != nil {
+		var needIDLookup []AppInfoDTO
+		for _, p := range packages {
+			if p.ArtworkURL == "" && p.AppID > 0 {
+				needIDLookup = append(needIDLookup, AppInfoDTO{ID: p.AppID})
+			}
+		}
+		if len(needIDLookup) > 0 {
+			enriched := a.itunes.enrich(a.ctx, needIDLookup)
+			byID := make(map[int64]string, len(enriched))
+			for _, item := range enriched {
+				if item.ArtworkURL != "" {
+					byID[item.ID] = item.ArtworkURL
+				}
+			}
+			for i := range packages {
+				if packages[i].ArtworkURL == "" && packages[i].AppID > 0 {
+					if u, ok := byID[packages[i].AppID]; ok {
+						packages[i].ArtworkURL = u
+					}
+				}
+			}
+		}
+
+		for i := range packages {
+			if packages[i].ArtworkURL == "" && packages[i].BundleID != "" {
+				if item, ok := a.itunes.lookupByBundleID(a.ctx, packages[i].BundleID); ok {
+					art := item.ArtworkUrl512
+					if art == "" {
+						art = item.ArtworkUrl100
+					}
+					if art != "" {
+						packages[i].ArtworkURL = art
+					}
+					if packages[i].AppID == 0 && item.TrackID > 0 {
+						packages[i].AppID = item.TrackID
+					}
+				}
+			}
+		}
+	}
+
+	sort.Slice(packages, func(i, j int) bool {
+		return packages[i].ModifiedAt > packages[j].ModifiedAt
+	})
+
+	return packages, nil
+}
+
+func (a *App) DeleteLocalPackage(filePath string) error {
+	dir := filepath.Clean(a.GetSettings().DownloadDir)
+	target := filepath.Clean(filePath)
+	if !strings.HasPrefix(strings.ToLower(target), strings.ToLower(dir)) {
+		return errors.New("refusing to delete file outside the configured download directory")
+	}
+	ext := strings.ToLower(filepath.Ext(target))
+	if ext != ".ipa" && ext != ".pkg" {
+		return errors.New("only .ipa and .pkg files can be deleted")
+	}
+	if err := os.Remove(target); err != nil {
+		return err
+	}
+	a.addLog("info", "download", "Deleted local package", filepath.Base(target))
+	return nil
+}
+
+func readIPAMetadataAndArtwork(ipaPath string) (ipaMetadataPlist, string, bool) {
+	r, err := zip.OpenReader(ipaPath)
+	if err != nil {
+		return ipaMetadataPlist{}, "", false
+	}
+	defer r.Close()
+
+	var meta ipaMetadataPlist
+	var hasMeta bool
+	var artworkDataURI string
+
+	for _, f := range r.File {
+		normalized := strings.TrimPrefix(strings.ReplaceAll(f.Name, "\\", "/"), "/")
+		if !hasMeta && strings.EqualFold(normalized, "iTunesMetadata.plist") {
+			rc, err := f.Open()
+			if err == nil {
+				data, rErr := io.ReadAll(io.LimitReader(rc, 512*1024))
+				rc.Close()
+				if rErr == nil {
+					if _, uErr := plist.Unmarshal(data, &meta); uErr == nil {
+						hasMeta = true
+					}
+				}
+			}
+		} else if artworkDataURI == "" && (strings.EqualFold(normalized, "iTunesArtwork") || strings.EqualFold(normalized, "iTunesArtwork@2x")) {
+			rc, err := f.Open()
+			if err == nil {
+				data, rErr := io.ReadAll(io.LimitReader(rc, 2*1024*1024))
+				rc.Close()
+				if rErr == nil && len(data) > 0 {
+					mime := http.DetectContentType(data)
+					if strings.HasPrefix(mime, "image/") {
+						artworkDataURI = "data:" + mime + ";base64," + base64.StdEncoding.EncodeToString(data)
+					}
+				}
+			}
+		}
+		if hasMeta && artworkDataURI != "" {
+			break
+		}
+	}
+	return meta, artworkDataURI, hasMeta
+}
+
+// readMacPkgMetadata extracts bundle identifier, version, and title from a macOS .pkg XAR archive.
+func readMacPkgMetadata(pkgPath string) (bundleID, version, title string) {
+	r, err := xar.Open(pkgPath)
+	if err != nil {
+		return "", "", ""
+	}
+	defer r.Close()
+
+	type pkgBundle struct {
+		ID      string `xml:"id,attr"`
+		Version string `xml:"CFBundleShortVersionString,attr"`
+	}
+	type pkgInfoXML struct {
+		Identifier string      `xml:"identifier,attr"`
+		Version    string      `xml:"version,attr"`
+		Bundles    []pkgBundle `xml:"bundle"`
+	}
+	type distPkgRef struct {
+		ID      string `xml:"id,attr"`
+		Version string `xml:"version,attr"`
+	}
+	type distXML struct {
+		Title   string       `xml:"title"`
+		PkgRefs []distPkgRef `xml:"pkg-ref"`
+	}
+
+	for _, f := range r.Files {
+		base := filepath.Base(f.Name)
+		if base != "PackageInfo" && base != "Distribution" {
+			continue
+		}
+		rc, err := f.Open()
+		if err != nil {
+			continue
+		}
+		data, _ := io.ReadAll(io.LimitReader(rc, 256*1024))
+		rc.Close()
+
+		if base == "PackageInfo" {
+			var info pkgInfoXML
+			if xml.Unmarshal(data, &info) == nil {
+				if len(info.Bundles) > 0 {
+					if bundleID == "" {
+						bundleID = info.Bundles[0].ID
+					}
+					if version == "" {
+						version = info.Bundles[0].Version
+					}
+				}
+				if bundleID == "" {
+					bundleID = info.Identifier
+				}
+				if version == "" {
+					version = info.Version
+				}
+			}
+		} else if base == "Distribution" {
+			var dist distXML
+			if xml.Unmarshal(data, &dist) == nil {
+				if title == "" {
+					title = strings.TrimSpace(dist.Title)
+				}
+				for _, ref := range dist.PkgRefs {
+					if bundleID == "" && ref.ID != "" {
+						bundleID = ref.ID
+					}
+					if version == "" && ref.Version != "" {
+						version = ref.Version
+					}
+				}
+			}
+		}
+	}
+	return bundleID, version, title
+}
+
+// lookupByBundleID queries Apple's iTunes Lookup API by bundle identifier (default + CN fallback).
+func (c *itunesCache) lookupByBundleID(ctx context.Context, bundleID string) (itunesItem, bool) {
+	if bundleID == "" {
+		return itunesItem{}, false
+	}
+	c.mu.RLock()
+	if item, ok := c.byBundle[bundleID]; ok {
+		c.mu.RUnlock()
+		return item, true
+	}
+	c.mu.RUnlock()
+
+	for _, country := range []string{"", "cn"} {
+		endpoint := "https://itunes.apple.com/lookup?bundleId=" + url.QueryEscape(bundleID)
+		if country != "" {
+			endpoint += "&country=" + country
+		}
+		reqCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
+		req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, endpoint, nil)
+		if err != nil {
+			cancel()
+			continue
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			cancel()
+			continue
+		}
+		var parsed itunesResponse
+		ok := resp.StatusCode == http.StatusOK && json.NewDecoder(resp.Body).Decode(&parsed) == nil
+		resp.Body.Close()
+		cancel()
+
+		if ok && len(parsed.Results) > 0 {
+			item := parsed.Results[0]
+			c.mu.Lock()
+			if c.byBundle == nil {
+				c.byBundle = make(map[string]itunesItem)
+			}
+			c.byBundle[bundleID] = item
+			if item.TrackID > 0 {
+				c.items[item.TrackID] = item
+			}
+			c.mu.Unlock()
+			return item, true
+		}
+	}
+	return itunesItem{}, false
+}
