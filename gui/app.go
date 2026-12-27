@@ -175,14 +175,14 @@ type App struct {
 	activeProfileID string
 	profiles        []AccountProfileDTO
 
-	purchasesMu            sync.RWMutex
-	purchasesCacheEmail    string
-	purchasesCache         []AppInfoDTO
-	purchasesCacheTime     time.Time
-	purchasesInFlight      bool
-	purchasesInFlightEmail string
-	purchasesInFlightCh    chan struct{}
-	purchasesInFlightErr   error
+	purchasesMu         sync.RWMutex
+	purchasesCacheEmail string
+	purchasesCache      []AppInfoDTO
+	purchasesCacheTime  time.Time
+	purchasesFlight     *purchasesFlight
+
+	localPkgMu    sync.RWMutex
+	localPkgCache map[string]cachedLocalPackage
 
 	verMetaMu       sync.RWMutex
 	verMetaCache    map[string]VersionMetadataDTO
@@ -206,6 +206,7 @@ func NewApp() *App {
 		pkgMeta:         loadPackageMetaIndex(),
 		activeProfileID: ps.ActiveID,
 		profiles:        ps.Profiles,
+		localPkgCache:   make(map[string]cachedLocalPackage, 32),
 		verMetaCache:    make(map[string]VersionMetadataDTO, 128),
 	}
 }
@@ -908,6 +909,9 @@ func (a *App) Purchase(appID int64, bundleID string, platformValue string) error
 	if errors.Is(err, appstore.ErrLicenseAlreadyExists) {
 		return nil
 	}
+	if err == nil {
+		a.invalidatePurchasesCache()
+	}
 	return err
 }
 
@@ -1075,9 +1079,20 @@ func (a *App) StartBatchDownloads(items []BatchItemDTO, defaultPlatform string) 
 		return nil, errors.New("no apps specified for batch download")
 	}
 	cfg := a.GetSettings()
-	tasks := make([]DownloadTaskDTO, 0, len(items))
 
-	for _, item := range items {
+	type resolvedBatchItem struct {
+		plat       string
+		name       string
+		bundleID   string
+		appID      int64
+		version    string
+		artworkURL string
+		extVerID   string
+	}
+
+	resolved := make([]resolvedBatchItem, len(items))
+	var numericSeed []AppInfoDTO
+	for i, item := range items {
 		plat := item.Platform
 		if plat == "" {
 			plat = defaultPlatform
@@ -1085,53 +1100,102 @@ func (a *App) StartBatchDownloads(items []BatchItemDTO, defaultPlatform string) 
 		if plat == "" {
 			plat = cfg.DefaultPlatform
 		}
+		resolved[i] = resolvedBatchItem{
+			plat:       plat,
+			name:       strings.TrimSpace(item.AppName),
+			bundleID:   strings.TrimSpace(item.BundleID),
+			appID:      item.AppID,
+			version:    strings.TrimSpace(item.DisplayVersion),
+			artworkURL: item.ArtworkURL,
+			extVerID:   strings.TrimSpace(item.ExternalVersionID),
+		}
+		if resolved[i].name == "" && resolved[i].appID > 0 {
+			numericSeed = append(numericSeed, AppInfoDTO{ID: resolved[i].appID})
+		}
+	}
 
-		name := strings.TrimSpace(item.AppName)
-		bundleID := strings.TrimSpace(item.BundleID)
-		appID := item.AppID
-		version := strings.TrimSpace(item.DisplayVersion)
-		artworkURL := item.ArtworkURL
-
-		// Resolve real App Store display name & artwork for bare numeric ID / Bundle ID batch items
-		if name == "" && (appID > 0 || bundleID != "") {
-			if lookedUp, lErr := a.LookupApp(appID, bundleID, plat); lErr == nil {
-				if lookedUp.Name != "" {
-					name = lookedUp.Name
-				}
-				if bundleID == "" && lookedUp.BundleID != "" {
-					bundleID = lookedUp.BundleID
-				}
-				if appID == 0 && lookedUp.ID > 0 {
-					appID = lookedUp.ID
-				}
-				if version == "" && lookedUp.Version != "" {
-					version = lookedUp.Version
-				}
-				if artworkURL == "" && lookedUp.ArtworkURL != "" {
-					artworkURL = lookedUp.ArtworkURL
-				}
+	// Pre-warm iTunes metadata in a single batch HTTP request for all bare numeric App IDs.
+	if len(numericSeed) > 0 && a.ctx != nil && a.itunes != nil {
+		activeCountry := ""
+		if store, sErr := a.ensureStore(); sErr == nil {
+			if info, aErr := store.AccountInfo(); aErr == nil {
+				activeCountry = countryFromStorefront(info.Account.StoreFront)
 			}
 		}
+		_ = a.itunes.enrich(a.ctx, numericSeed, activeCountry)
+	}
 
+	// Concurrently resolve display names & artwork for any remaining bare ID / BundleID items
+	// while preserving the original input order.
+	var needLookup []int
+	for i := range resolved {
+		if resolved[i].name == "" && (resolved[i].appID > 0 || resolved[i].bundleID != "") {
+			needLookup = append(needLookup, i)
+		}
+	}
+	if len(needLookup) > 0 {
+		workers := 6
+		if len(needLookup) < workers {
+			workers = len(needLookup)
+		}
+		ch := make(chan int, len(needLookup))
+		for _, idx := range needLookup {
+			ch <- idx
+		}
+		close(ch)
+
+		var wg sync.WaitGroup
+		wg.Add(workers)
+		for w := 0; w < workers; w++ {
+			go func() {
+				defer wg.Done()
+				for idx := range ch {
+					r := &resolved[idx]
+					if lookedUp, lErr := a.LookupApp(r.appID, r.bundleID, r.plat); lErr == nil {
+						if lookedUp.Name != "" {
+							r.name = lookedUp.Name
+						}
+						if r.bundleID == "" && lookedUp.BundleID != "" {
+							r.bundleID = lookedUp.BundleID
+						}
+						if r.appID == 0 && lookedUp.ID > 0 {
+							r.appID = lookedUp.ID
+						}
+						if r.version == "" && lookedUp.Version != "" {
+							r.version = lookedUp.Version
+						}
+						if r.artworkURL == "" && lookedUp.ArtworkURL != "" {
+							r.artworkURL = lookedUp.ArtworkURL
+						}
+					}
+				}
+			}()
+		}
+		wg.Wait()
+	}
+
+	tasks := make([]DownloadTaskDTO, 0, len(resolved))
+	for _, r := range resolved {
+		name := r.name
 		if name == "" {
-			if bundleID != "" {
-				name = bundleID
-			} else if appID > 0 {
-				name = fmt.Sprintf("App #%d", appID)
+			if r.bundleID != "" {
+				name = r.bundleID
+			} else if r.appID > 0 {
+				name = fmt.Sprintf("App #%d", r.appID)
 			}
 		}
 
 		task, err := a.StartDownload(DownloadRequestDTO{
 			App: AppInfoDTO{
-				ID:         appID,
-				BundleID:   bundleID,
+				ID:         r.appID,
+				BundleID:   r.bundleID,
 				Name:       name,
-				Version:    version,
-				ArtworkURL: artworkURL,
+				Version:    r.version,
+				ArtworkURL: r.artworkURL,
 			},
-			Platform:          plat,
-			ExternalVersionID: strings.TrimSpace(item.ExternalVersionID),
-			DisplayVersion:    version,
+			Platform:          r.plat,
+			ExternalVersionID: r.extVerID,
+			DisplayVersion:    r.version,
 			AcquireLicense:    cfg.AutoPurchase,
 			OutputDir:         cfg.DownloadDir,
 		})
@@ -1282,6 +1346,7 @@ func (a *App) runDownload(
 			purchaseRequired = false
 			purchased = true
 			justPurchased = true
+			a.invalidatePurchasesCache()
 			a.addLog("success", "download", "License acquired", req.App.BundleID)
 		}
 

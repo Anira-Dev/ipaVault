@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/blacktop/go-macho/pkg/xar"
@@ -39,10 +40,15 @@ type savedPackageMeta struct {
 	AppName    string `json:"appName,omitempty"`
 	BundleID   string `json:"bundleID,omitempty"`
 	Version    string `json:"version,omitempty"`
-	AppID            int64  `json:"appId,omitempty"`
-	ArtworkURL       string `json:"artworkUrl,omitempty"`
-	Platform         string `json:"platform,omitempty"`
-	HasStoreMetadata bool   `json:"hasStoreMetadata"`
+	AppID      int64  `json:"appId,omitempty"`
+	ArtworkURL string `json:"artworkUrl,omitempty"`
+	Platform   string `json:"platform,omitempty"`
+}
+
+type cachedLocalPackage struct {
+	sizeBytes   int64
+	modTimeNano int64
+	dto         LocalPackageDTO
 }
 
 type ipaMetadataPlist struct {
@@ -93,6 +99,11 @@ func (a *App) recordDownloadedPackageMeta(destPath string, app AppInfoDTO, versi
 		_ = os.MkdirAll(filepath.Dir(path), 0o755)
 		_ = os.WriteFile(path, data, 0o600)
 	}
+
+	// Invalidate cached scan entry so next ListLocalPackages reflects freshly recorded metadata.
+	a.localPkgMu.Lock()
+	delete(a.localPkgCache, strings.ToLower(filepath.Clean(destPath)))
+	a.localPkgMu.Unlock()
 }
 
 func (a *App) getSavedPackageMeta(fileName string) (savedPackageMeta, bool) {
@@ -120,7 +131,19 @@ func (a *App) ListLocalPackages() ([]LocalPackageDTO, error) {
 		return nil, err
 	}
 
-	packages := make([]LocalPackageDTO, 0)
+	type scanJob struct {
+		idx         int
+		name        string
+		ext         string
+		fullPath    string
+		cacheKey    string
+		sizeBytes   int64
+		modTime     time.Time
+		modTimeNano int64
+	}
+
+	var jobs []scanJob
+	presentKeys := make(map[string]bool)
 	for _, entry := range entries {
 		if entry.IsDir() {
 			continue
@@ -130,89 +153,145 @@ func (a *App) ListLocalPackages() ([]LocalPackageDTO, error) {
 		if ext != ".ipa" && ext != ".pkg" {
 			continue
 		}
-
 		info, err := entry.Info()
 		if err != nil {
 			continue
 		}
-
 		fullPath := filepath.Join(dir, name)
-		dto := LocalPackageDTO{
-			FileName:   name,
-			Path:       fullPath,
-			Ext:        ext,
-			SizeBytes:  info.Size(),
-			ModifiedAt: info.ModTime().Format(time.RFC3339),
-			AppName:    strings.TrimSuffix(name, filepath.Ext(name)),
-		}
-		if ext == ".pkg" {
-			dto.Platform = "macos"
-		}
-
-		// 1. Apply cached download metadata if available (covers .pkg and .ipa)
-		if saved, ok := a.getSavedPackageMeta(name); ok {
-			if saved.AppName != "" {
-				dto.AppName = saved.AppName
-			}
-			if saved.BundleID != "" {
-				dto.BundleID = saved.BundleID
-			}
-			if saved.Version != "" {
-				dto.Version = saved.Version
-			}
-			if saved.AppID > 0 {
-				dto.AppID = saved.AppID
-			}
-			if saved.ArtworkURL != "" {
-				dto.ArtworkURL = saved.ArtworkURL
-			}
-			if saved.Platform != "" {
-				dto.Platform = saved.Platform
-			}
-		}
-
-		// 2. Inspect archive directly for metadata / embedded artwork
-		if ext == ".ipa" {
-			meta, artworkDataURI, hasMeta := readIPAMetadataAndArtwork(fullPath)
-			dto.HasStoreMetadata = hasMeta
-			if hasMeta {
-				if meta.ItemName != "" {
-					dto.AppName = meta.ItemName
-				} else if meta.PlaylistName != "" {
-					dto.AppName = meta.PlaylistName
-				}
-				if meta.SoftwareVersionBundleID != "" {
-					dto.BundleID = meta.SoftwareVersionBundleID
-				}
-				if meta.BundleShortVersionString != "" {
-					dto.Version = meta.BundleShortVersionString
-				}
-				if meta.ItemID > 0 {
-					dto.AppID = meta.ItemID
-				}
-			}
-			if artworkDataURI != "" {
-				dto.ArtworkURL = artworkDataURI
-			}
-		} else if ext == ".pkg" {
-			if pkgBundle, pkgVer, pkgTitle := readMacPkgMetadata(fullPath); pkgBundle != "" || pkgVer != "" || pkgTitle != "" {
-				if dto.BundleID == "" && pkgBundle != "" {
-					dto.BundleID = pkgBundle
-				}
-				if dto.Version == "" && pkgVer != "" {
-					dto.Version = pkgVer
-				}
-				if pkgTitle != "" && dto.AppName == strings.TrimSuffix(name, filepath.Ext(name)) {
-					dto.AppName = pkgTitle
-				}
-			}
-		}
-
-		packages = append(packages, dto)
+		cacheKey := strings.ToLower(filepath.Clean(fullPath))
+		presentKeys[cacheKey] = true
+		jobs = append(jobs, scanJob{
+			idx:         len(jobs),
+			name:        name,
+			ext:         ext,
+			fullPath:    fullPath,
+			cacheKey:    cacheKey,
+			sizeBytes:   info.Size(),
+			modTime:     info.ModTime(),
+			modTimeNano: info.ModTime().UnixNano(),
+		})
 	}
 
-	// 3. Fallback: enrich missing artwork via iTunes Lookup (by AppID, then by BundleID for .pkg/.ipa)
-	if a.ctx != nil {
+	if len(jobs) == 0 {
+		a.localPkgMu.Lock()
+		a.localPkgCache = make(map[string]cachedLocalPackage)
+		a.localPkgMu.Unlock()
+		return []LocalPackageDTO{}, nil
+	}
+
+	packages := make([]LocalPackageDTO, len(jobs))
+	var uncached []scanJob
+
+	a.localPkgMu.RLock()
+	for _, job := range jobs {
+		if cached, ok := a.localPkgCache[job.cacheKey]; ok &&
+			cached.sizeBytes == job.sizeBytes &&
+			cached.modTimeNano == job.modTimeNano {
+			packages[job.idx] = cached.dto
+			continue
+		}
+		uncached = append(uncached, job)
+	}
+	a.localPkgMu.RUnlock()
+
+	// Parse uncached .ipa / .pkg archives in parallel using a bounded Go worker pool
+	if len(uncached) > 0 {
+		workers := 6
+		if len(uncached) < workers {
+			workers = len(uncached)
+		}
+		jobCh := make(chan scanJob, len(uncached))
+		for _, j := range uncached {
+			jobCh <- j
+		}
+		close(jobCh)
+
+		var wg sync.WaitGroup
+		wg.Add(workers)
+		for w := 0; w < workers; w++ {
+			go func() {
+				defer wg.Done()
+				for job := range jobCh {
+					dto := LocalPackageDTO{
+						FileName:   job.name,
+						Path:       job.fullPath,
+						Ext:        job.ext,
+						SizeBytes:  job.sizeBytes,
+						ModifiedAt: job.modTime.Format(time.RFC3339),
+						AppName:    strings.TrimSuffix(job.name, filepath.Ext(job.name)),
+					}
+					if job.ext == ".pkg" {
+						dto.Platform = "macos"
+					}
+
+					// 1. Apply cached download metadata if available (covers .pkg and .ipa)
+					if saved, ok := a.getSavedPackageMeta(job.name); ok {
+						if saved.AppName != "" {
+							dto.AppName = saved.AppName
+						}
+						if saved.BundleID != "" {
+							dto.BundleID = saved.BundleID
+						}
+						if saved.Version != "" {
+							dto.Version = saved.Version
+						}
+						if saved.AppID > 0 {
+							dto.AppID = saved.AppID
+						}
+						if saved.ArtworkURL != "" {
+							dto.ArtworkURL = saved.ArtworkURL
+						}
+						if saved.Platform != "" {
+							dto.Platform = saved.Platform
+						}
+					}
+
+					// 2. Inspect archive directly for metadata / embedded artwork
+					if job.ext == ".ipa" {
+						meta, artworkDataURI, hasMeta := readIPAMetadataAndArtwork(job.fullPath)
+						dto.HasStoreMetadata = hasMeta
+						if hasMeta {
+							if meta.ItemName != "" {
+								dto.AppName = meta.ItemName
+							} else if meta.PlaylistName != "" {
+								dto.AppName = meta.PlaylistName
+							}
+							if meta.SoftwareVersionBundleID != "" {
+								dto.BundleID = meta.SoftwareVersionBundleID
+							}
+							if meta.BundleShortVersionString != "" {
+								dto.Version = meta.BundleShortVersionString
+							}
+							if meta.ItemID > 0 {
+								dto.AppID = meta.ItemID
+							}
+						}
+						if artworkDataURI != "" {
+							dto.ArtworkURL = artworkDataURI
+						}
+					} else if job.ext == ".pkg" {
+						if pkgBundle, pkgVer, pkgTitle := readMacPkgMetadata(job.fullPath); pkgBundle != "" || pkgVer != "" || pkgTitle != "" {
+							if dto.BundleID == "" && pkgBundle != "" {
+								dto.BundleID = pkgBundle
+							}
+							if dto.Version == "" && pkgVer != "" {
+								dto.Version = pkgVer
+							}
+							if pkgTitle != "" && dto.AppName == strings.TrimSuffix(job.name, filepath.Ext(job.name)) {
+								dto.AppName = pkgTitle
+							}
+						}
+					}
+
+					packages[job.idx] = dto
+				}
+			}()
+		}
+		wg.Wait()
+	}
+
+	// 3. Fallback: enrich missing artwork via iTunes Lookup (by AppID batch, then parallel BundleID lookup)
+	if a.ctx != nil && a.itunes != nil {
 		var needIDLookup []AppInfoDTO
 		for _, p := range packages {
 			if p.ArtworkURL == "" && p.AppID > 0 {
@@ -242,23 +321,57 @@ func (a *App) ListLocalPackages() ([]LocalPackageDTO, error) {
 			}
 		}
 
+		var bundleMissing []int
 		for i := range packages {
 			if packages[i].ArtworkURL == "" && packages[i].BundleID != "" {
-				if item, ok := a.itunes.lookupByBundleID(a.ctx, packages[i].BundleID); ok {
-					art := item.ArtworkUrl512
-					if art == "" {
-						art = item.ArtworkUrl100
-					}
-					if art != "" {
-						packages[i].ArtworkURL = art
-					}
-					if packages[i].AppID == 0 && item.TrackID > 0 {
-						packages[i].AppID = item.TrackID
-					}
-				}
+				bundleMissing = append(bundleMissing, i)
 			}
 		}
+		if len(bundleMissing) > 0 {
+			var wg sync.WaitGroup
+			sem := make(chan struct{}, 6)
+			for _, idx := range bundleMissing {
+				wg.Add(1)
+				go func(i int) {
+					defer wg.Done()
+					sem <- struct{}{}
+					defer func() { <-sem }()
+					if item, ok := a.itunes.lookupByBundleID(a.ctx, packages[i].BundleID); ok {
+						art := item.ArtworkUrl512
+						if art == "" {
+							art = item.ArtworkUrl100
+						}
+						if art != "" {
+							packages[i].ArtworkURL = art
+						}
+						if packages[i].AppID == 0 && item.TrackID > 0 {
+							packages[i].AppID = item.TrackID
+						}
+					}
+				}(idx)
+			}
+			wg.Wait()
+		}
 	}
+
+	// Update cache with freshly parsed & enriched entries and prune deleted files
+	a.localPkgMu.Lock()
+	if a.localPkgCache == nil {
+		a.localPkgCache = make(map[string]cachedLocalPackage, len(jobs))
+	}
+	for _, job := range jobs {
+		a.localPkgCache[job.cacheKey] = cachedLocalPackage{
+			sizeBytes:   job.sizeBytes,
+			modTimeNano: job.modTimeNano,
+			dto:         packages[job.idx],
+		}
+	}
+	for k := range a.localPkgCache {
+		if !presentKeys[k] {
+			delete(a.localPkgCache, k)
+		}
+	}
+	a.localPkgMu.Unlock()
 
 	sort.Slice(packages, func(i, j int) bool {
 		return packages[i].ModifiedAt > packages[j].ModifiedAt
@@ -297,6 +410,9 @@ func (a *App) DeleteLocalPackage(filePath string) error {
 	if err := os.Remove(target); err != nil {
 		return err
 	}
+	a.localPkgMu.Lock()
+	delete(a.localPkgCache, strings.ToLower(target))
+	a.localPkgMu.Unlock()
 	a.addLog("info", "download", "Deleted local package", filepath.Base(target))
 	return nil
 }

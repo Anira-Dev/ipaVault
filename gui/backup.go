@@ -83,7 +83,7 @@ func buildBackupPayload(cfg AppSettings, bookmarks []VersionBookmarkDTO) BackupF
 	}
 
 	return BackupFile{
-		SchemaVersion:       1,
+		SchemaVersion:       2,
 		App:                 "ipaVault",
 		ExportedAt:          time.Now().Format(time.RFC3339),
 		ContainsAccountData: false,
@@ -108,10 +108,26 @@ func buildBackupPayload(cfg AppSettings, bookmarks []VersionBookmarkDTO) BackupF
 }
 
 func parseBackupPayload(raw []byte, current AppSettings) (AppSettings, []VersionBookmarkDTO, error) {
+	type parsedBackupSettings struct {
+		DownloadDir              string                `json:"downloadDir,omitempty"`
+		DefaultPlatform          string                `json:"defaultPlatform"`
+		AutoPurchase             *bool                 `json:"autoPurchase,omitempty"`
+		DemoMode                 *bool                 `json:"demoMode,omitempty"`
+		Language                 string                `json:"language"`
+		IncludeAccountInFilename *bool                 `json:"includeAccountInFilename,omitempty"`
+		AutoLoadVersionMetadata  *bool                 `json:"autoLoadVersionMetadata,omitempty"`
+		MaxConcurrentDownloads   int                   `json:"maxConcurrentDownloads"`
+		PrivacyMode              *bool                 `json:"privacyMode,omitempty"`
+		StripMetadataOnDownload  *bool                 `json:"stripMetadataOnDownload,omitempty"`
+		AutoCheckUpdates         *bool                 `json:"autoCheckUpdates,omitempty"`
+		ProxyMode                string                `json:"proxyMode,omitempty"`
+		ProxyURL                 string                `json:"proxyUrl,omitempty"`
+		VersionSources           []VersionSourceConfig `json:"versionSources,omitempty"`
+	}
 	var parsed struct {
-		SchemaVersion int                  `json:"schemaVersion"`
-		Settings      *BackupSettingsDTO   `json:"settings"`
-		Bookmarks     []VersionBookmarkDTO `json:"bookmarks"`
+		SchemaVersion int                   `json:"schemaVersion"`
+		Settings      *parsedBackupSettings `json:"settings"`
+		Bookmarks     []VersionBookmarkDTO  `json:"bookmarks"`
 	}
 	if err := json.Unmarshal(raw, &parsed); err != nil {
 		return current, nil, errors.New("invalid backup JSON format")
@@ -134,13 +150,27 @@ func parseBackupPayload(raw []byte, current AppSettings) (AppSettings, []Version
 		if s.Language == "auto" || s.Language == "zh-CN" || s.Language == "en" {
 			next.Language = s.Language
 		}
-		next.AutoPurchase = s.AutoPurchase
-		next.DemoMode = s.DemoMode
-		next.IncludeAccountInFilename = s.IncludeAccountInFilename
-		next.AutoLoadVersionMetadata = s.AutoLoadVersionMetadata
-		next.PrivacyMode = s.PrivacyMode
-		next.StripMetadataOnDownload = s.StripMetadataOnDownload
-		next.AutoCheckUpdates = s.AutoCheckUpdates
+		if s.AutoPurchase != nil {
+			next.AutoPurchase = *s.AutoPurchase
+		}
+		if s.DemoMode != nil {
+			next.DemoMode = *s.DemoMode
+		}
+		if s.IncludeAccountInFilename != nil {
+			next.IncludeAccountInFilename = *s.IncludeAccountInFilename
+		}
+		if s.AutoLoadVersionMetadata != nil {
+			next.AutoLoadVersionMetadata = *s.AutoLoadVersionMetadata
+		}
+		if s.PrivacyMode != nil {
+			next.PrivacyMode = *s.PrivacyMode
+		}
+		if s.StripMetadataOnDownload != nil {
+			next.StripMetadataOnDownload = *s.StripMetadataOnDownload
+		}
+		if s.AutoCheckUpdates != nil {
+			next.AutoCheckUpdates = *s.AutoCheckUpdates
+		}
 		if strings.TrimSpace(s.ProxyURL) == "" {
 			next.ProxyURL = ""
 		} else if _, pErr := validateProxyURL(s.ProxyURL); pErr == nil {
@@ -159,6 +189,9 @@ func parseBackupPayload(raw []byte, current AppSettings) (AppSettings, []Version
 		}
 	}
 	next.VersionSources = normalizeVersionSources(next.VersionSources)
+	if parsed.SchemaVersion < 2 {
+		next.VersionSources = seedMissingBuiltInSources(next.VersionSources, "agzy")
+	}
 
 	return next, parsed.Bookmarks, nil
 }

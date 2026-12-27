@@ -43,23 +43,35 @@ func versionMetaCacheKey(appID int64, bundleID, platform, versionID string) stri
 }
 
 func (a *App) getCachedVersionMeta(appID int64, bundleID, platform, versionID string) (VersionMetadataDTO, bool) {
-	key := versionMetaCacheKey(appID, bundleID, platform, versionID)
 	a.verMetaMu.RLock()
 	defer a.verMetaMu.RUnlock()
 	if a.verMetaCache == nil {
 		return VersionMetadataDTO{}, false
 	}
-	v, ok := a.verMetaCache[key]
-	return v, ok
+	if appID > 0 {
+		if v, ok := a.verMetaCache[versionMetaCacheKey(appID, "", platform, versionID)]; ok {
+			return v, true
+		}
+	}
+	if strings.TrimSpace(bundleID) != "" {
+		if v, ok := a.verMetaCache[versionMetaCacheKey(0, bundleID, platform, versionID)]; ok {
+			return v, true
+		}
+	}
+	return VersionMetadataDTO{}, false
 }
 
 func (a *App) putCachedVersionMeta(appID int64, bundleID, platform, versionID string, meta VersionMetadataDTO) {
-	key := versionMetaCacheKey(appID, bundleID, platform, versionID)
 	a.verMetaMu.Lock()
 	if a.verMetaCache == nil {
 		a.verMetaCache = make(map[string]VersionMetadataDTO, 128)
 	}
-	a.verMetaCache[key] = meta
+	if appID > 0 {
+		a.verMetaCache[versionMetaCacheKey(appID, "", platform, versionID)] = meta
+	}
+	if strings.TrimSpace(bundleID) != "" {
+		a.verMetaCache[versionMetaCacheKey(0, bundleID, platform, versionID)] = meta
+	}
 	a.verMetaMu.Unlock()
 }
 

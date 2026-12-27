@@ -70,6 +70,7 @@ const availableSources = computed<VersionSourceConfig[]>(() => {
 
 const metadataMap = reactive<Record<string, VersionMetadata>>({});
 const loadingMeta = reactive<Record<string, boolean>>({});
+const failedAppleMeta = reactive<Record<string, boolean>>({});
 let activeRunToken = 0;
 let activeRequestId = '';
 let unsubVersionMeta = () => {};
@@ -105,11 +106,14 @@ async function resolveVisibleMetadata(ids: string[], token: number) {
   // Resolve any row that has not yet been enriched by Apple (including rows that only have
   // fast third-party displayVersion/date/size so their real per-version IPA icon streams in!).
   // Each batch cancels any previous in-flight Go batch cleanly, so re-include all unresolved IDs.
-  const pending = ids.filter((id) => !metadataMap[id]?.fromApple);
+  const pending = ids.filter((id) => !metadataMap[id]?.fromApple && !failedAppleMeta[id]);
   if (pending.length === 0) return;
 
   for (const key of Object.keys(loadingMeta)) {
     delete loadingMeta[key];
+  }
+  for (const key of Object.keys(failedAppleMeta)) {
+    delete failedAppleMeta[key];
   }
 
   const reqId = `vm-${token}-${Date.now()}`;
@@ -165,6 +169,9 @@ async function loadVersions() {
   }
   for (const key of Object.keys(loadingMeta)) {
     delete loadingMeta[key];
+  }
+  for (const key of Object.keys(failedAppleMeta)) {
+    delete failedAppleMeta[key];
   }
 
   try {
@@ -244,6 +251,10 @@ onMounted(() => {
   unsubVersionMeta = wailsBridge.onVersionMetadata((evt) => {
     if (!evt || evt.requestId !== activeRequestId) return;
     loadingMeta[evt.externalVersionID] = false;
+    if (evt.error) {
+      failedAppleMeta[evt.externalVersionID] = true;
+      return;
+    }
     if (evt.metadata && evt.metadata.displayVersion) {
       metadataMap[evt.externalVersionID] = evt.metadata;
     }

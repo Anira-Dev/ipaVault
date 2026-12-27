@@ -185,7 +185,7 @@ func (a *App) emitUpdateProgress(stage string, progress float64, message string)
 // Because Apple App Store defaults to Direct mode (for account safety) while GitHub is often
 // throttled or unreachable directly in mainland China, update requests automatically prefer:
 // 1. Custom proxy (if configured), 2. Active OS System Proxy (Windows registry / env), 3. Direct.
-func (a *App) newUpdaterHTTPClient(timeout time.Duration) (*http.Client, func()) {
+func (a *App) newUpdaterHTTPClient(timeout time.Duration, forceDirect bool) (*http.Client, func(), bool) {
 	captureOriginalProxyEnv()
 	cfg := a.GetSettings()
 
@@ -196,12 +196,73 @@ func (a *App) newUpdaterHTTPClient(timeout time.Duration) (*http.Client, func())
 		tr = &http.Transport{}
 	}
 
-	tr.Proxy = resolveUpdaterProxyFunc(cfg.ProxyMode, cfg.ProxyURL, readSystemProxyURL)
+	usedAutoSysProxy := false
+	if forceDirect {
+		tr.Proxy = nil
+	} else {
+		tr.Proxy = resolveUpdaterProxyFunc(cfg.ProxyMode, cfg.ProxyURL, readSystemProxyURL)
+		if normalizeProxyMode(cfg.ProxyMode, cfg.ProxyURL) != ProxyModeCustom && readSystemProxyURL() != nil {
+			usedAutoSysProxy = true
+		}
+	}
+
 	client := &http.Client{
 		Transport: tr,
 		Timeout:   timeout,
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if len(via) >= 10 {
+				return errors.New("too many redirects")
+			}
+			if !strings.EqualFold(req.URL.Scheme, "https") {
+				return errors.New("refusing insecure non-HTTPS redirect during update")
+			}
+			return nil
+		},
 	}
-	return client, tr.CloseIdleConnections
+	return client, tr.CloseIdleConnections, usedAutoSysProxy
+}
+
+func (a *App) doUpdaterGET(ctx context.Context, rawURL string, accept string, timeout time.Duration) (*http.Response, func(), error) {
+	makeReq := func() (*http.Request, error) {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+		if err != nil {
+			return nil, err
+		}
+		if accept != "" {
+			req.Header.Set("Accept", accept)
+		}
+		req.Header.Set("User-Agent", "ipaVault/"+normalizeSemVer(appVersion))
+		return req, nil
+	}
+
+	client, cleanup, usedAutoSysProxy := a.newUpdaterHTTPClient(timeout, false)
+	req, err := makeReq()
+	if err != nil {
+		cleanup()
+		return nil, func() {}, err
+	}
+	resp, err := client.Do(req)
+	if err == nil {
+		return resp, cleanup, nil
+	}
+	cleanup()
+
+	// If an auto-detected Windows System Proxy is stale/unreachable (e.g. proxy client exited
+	// without clearing ProxyEnable), gracefully fall back to direct once.
+	if usedAutoSysProxy && ctx.Err() == nil {
+		directClient, directCleanup, _ := a.newUpdaterHTTPClient(timeout, true)
+		req2, err2 := makeReq()
+		if err2 != nil {
+			directCleanup()
+			return nil, func() {}, err
+		}
+		resp2, err2 := directClient.Do(req2)
+		if err2 == nil {
+			return resp2, directCleanup, nil
+		}
+		directCleanup()
+	}
+	return nil, func() {}, err
 }
 
 func resolveUpdaterProxyFunc(
@@ -232,17 +293,8 @@ func (a *App) CheckForUpdates() (UpdateCheckDTO, error) {
 	defer cancel()
 
 	endpoint := fmt.Sprintf("https://api.github.com/repos/%s/%s/releases/latest", githubRepoOwner, githubRepoName)
-	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, endpoint, nil)
-	if err != nil {
-		return UpdateCheckDTO{CurrentVersion: current}, err
-	}
-	req.Header.Set("Accept", "application/vnd.github+json")
-	req.Header.Set("User-Agent", "ipaVault/"+current)
-
-	client, cleanup := a.newUpdaterHTTPClient(12 * time.Second)
+	resp, cleanup, err := a.doUpdaterGET(reqCtx, endpoint, "application/vnd.github+json", 12*time.Second)
 	defer cleanup()
-
-	resp, err := client.Do(req)
 	if err != nil {
 		return UpdateCheckDTO{CurrentVersion: current}, err
 	}
@@ -306,17 +358,8 @@ func (a *App) ApplyUpdate(assetURL string, assetName string) error {
 	reqCtx, cancel := context.WithTimeout(parent, 10*time.Minute)
 	defer cancel()
 
-	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, assetURL, nil)
-	if err != nil {
-		a.emitUpdateProgress("error", 0, err.Error())
-		return err
-	}
-	req.Header.Set("User-Agent", "ipaVault/"+normalizeSemVer(appVersion))
-
-	client, cleanup := a.newUpdaterHTTPClient(10 * time.Minute)
+	resp, cleanup, err := a.doUpdaterGET(reqCtx, assetURL, "", 10*time.Minute)
 	defer cleanup()
-
-	resp, err := client.Do(req)
 	if err != nil {
 		a.emitUpdateProgress("error", 0, err.Error())
 		return err
@@ -414,21 +457,13 @@ func (a *App) ApplyUpdate(assetURL string, assetName string) error {
 			return err
 		}
 
-		// Launch a short self-deleting batch helper to swap the running exe after exit and relaunch.
+		// Launch a short UTF-8 self-deleting batch helper to swap the running exe after exit and relaunch.
+		// chcp 65001 ensures non-ASCII paths (e.g. Chinese folder names) work cleanly on Windows.
 		pid := os.Getpid()
 		batPath := filepath.Join(tmpDir, "apply-update.bat")
-		bat := fmt.Sprintf(`@echo off
-setlocal
-:waitloop
-tasklist /FI "PID eq %d" 2>NUL | find /I "%d" >NUL
-if "%%ERRORLEVEL%%"=="0" (
-  ping -n 2 127.0.0.1 >NUL
-  goto waitloop
-)
-move /Y "%s" "%s" >NUL
-if exist "%s" start "" "%s"
-rmdir /S /Q "%s" >NUL 2>&1
-`, pid, pid, stagedExe, exePath, exePath, exePath, tmpDir)
+		esc := func(p string) string { return strings.ReplaceAll(p, "%", "%%") }
+		bat := fmt.Sprintf("@echo off\r\nchcp 65001 >NUL\r\nsetlocal\r\n:waitloop\r\ntasklist /FI \"PID eq %d\" 2>NUL | find /I \"%d\" >NUL\r\nif \"%%ERRORLEVEL%%\"==\"0\" (\r\n  ping -n 2 127.0.0.1 >NUL\r\n  goto waitloop\r\n)\r\nmove /Y \"%s\" \"%s\" >NUL\r\nif exist \"%s\" start \"\" \"%s\"\r\nrmdir /S /Q \"%s\" >NUL 2>&1\r\n",
+			pid, pid, esc(stagedExe), esc(exePath), esc(exePath), esc(exePath), esc(tmpDir))
 
 		if err := os.WriteFile(batPath, []byte(bat), 0o600); err != nil {
 			_ = os.Remove(stagedExe)

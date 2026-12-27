@@ -19,10 +19,12 @@ const (
 )
 
 var (
-	proxyMu       sync.Mutex
-	proxyInitOnce sync.Once
-	origEnvProxy  map[string]string
-	origEnvSet    map[string]bool
+	proxyMu        sync.RWMutex
+	proxyInitOnce  sync.Once
+	proxyHookOnce  sync.Once
+	origEnvProxy   map[string]string
+	origEnvSet     map[string]bool
+	activeProxyFn  func(*http.Request) (*url.URL, error)
 )
 
 var proxyEnvKeys = []string{"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"}
@@ -36,6 +38,26 @@ func captureOriginalProxyEnv() {
 				origEnvProxy[key] = val
 				origEnvSet[key] = true
 			}
+		}
+	})
+}
+
+// dynamicDefaultProxy is installed once on http.DefaultTransport.Proxy so switching
+// proxy modes at runtime never mutates Transport.Proxy concurrently with in-flight requests.
+func dynamicDefaultProxy(req *http.Request) (*url.URL, error) {
+	proxyMu.RLock()
+	fn := activeProxyFn
+	proxyMu.RUnlock()
+	if fn == nil {
+		return nil, nil
+	}
+	return fn(req)
+}
+
+func installDynamicProxyHook() {
+	proxyHookOnce.Do(func() {
+		if tr, ok := http.DefaultTransport.(*http.Transport); ok {
+			tr.Proxy = dynamicDefaultProxy
 		}
 	})
 }
@@ -79,9 +101,10 @@ func validateProxyURL(raw string) (*url.URL, error) {
 }
 
 // applyProxySetting configures process-wide networking for Direct, System Proxy, or Custom Proxy mode.
-// Both http.DefaultTransport and process env vars are updated so upstream pkg/appstore honors it too.
+// Thread-safe: swaps activeProxyFn under proxyMu without mutating http.DefaultTransport.Proxy concurrently.
 func applyProxySetting(mode string, raw string) error {
 	captureOriginalProxyEnv()
+	installDynamicProxyHook()
 	m := normalizeProxyMode(mode, raw)
 
 	var customURL *url.URL
@@ -94,18 +117,12 @@ func applyProxySetting(mode string, raw string) error {
 	}
 
 	proxyMu.Lock()
-	defer proxyMu.Unlock()
-
 	switch m {
 	case ProxyModeDirect:
 		for _, key := range proxyEnvKeys {
 			_ = os.Unsetenv(key)
 		}
-		if tr, ok := http.DefaultTransport.(*http.Transport); ok {
-			tr.Proxy = nil
-			tr.CloseIdleConnections()
-		}
-		return nil
+		activeProxyFn = nil
 
 	case ProxyModeSystem:
 		if sysURL := readSystemProxyURL(); sysURL != nil {
@@ -113,49 +130,37 @@ func applyProxySetting(mode string, raw string) error {
 			for _, key := range proxyEnvKeys {
 				_ = os.Setenv(key, proxyStr)
 			}
-			if tr, ok := http.DefaultTransport.(*http.Transport); ok {
-				tr.Proxy = http.ProxyURL(sysURL)
-				tr.CloseIdleConnections()
+			activeProxyFn = http.ProxyURL(sysURL)
+		} else {
+			for _, key := range proxyEnvKeys {
+				if origEnvSet[key] {
+					_ = os.Setenv(key, origEnvProxy[key])
+				} else {
+					_ = os.Unsetenv(key)
+				}
 			}
-			return nil
+			activeProxyFn = http.ProxyFromEnvironment
 		}
-		// Fallback to original process environment variables
-		for _, key := range proxyEnvKeys {
-			if origEnvSet[key] {
-				_ = os.Setenv(key, origEnvProxy[key])
-			} else {
-				_ = os.Unsetenv(key)
-			}
-		}
-		if tr, ok := http.DefaultTransport.(*http.Transport); ok {
-			tr.Proxy = http.ProxyFromEnvironment
-			tr.CloseIdleConnections()
-		}
-		return nil
 
 	case ProxyModeCustom:
 		if customURL == nil {
-			// Custom mode with empty URL behaves as direct until user enters an address
 			for _, key := range proxyEnvKeys {
 				_ = os.Unsetenv(key)
 			}
-			if tr, ok := http.DefaultTransport.(*http.Transport); ok {
-				tr.Proxy = nil
-				tr.CloseIdleConnections()
+			activeProxyFn = nil
+		} else {
+			proxyStr := customURL.String()
+			for _, key := range proxyEnvKeys {
+				_ = os.Setenv(key, proxyStr)
 			}
-			return nil
+			activeProxyFn = http.ProxyURL(customURL)
 		}
-		proxyStr := customURL.String()
-		for _, key := range proxyEnvKeys {
-			_ = os.Setenv(key, proxyStr)
-		}
-		if tr, ok := http.DefaultTransport.(*http.Transport); ok {
-			tr.Proxy = http.ProxyURL(customURL)
-			tr.CloseIdleConnections()
-		}
-		return nil
 	}
+	proxyMu.Unlock()
 
+	if tr, ok := http.DefaultTransport.(*http.Transport); ok {
+		tr.CloseIdleConnections()
+	}
 	return nil
 }
 

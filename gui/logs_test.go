@@ -636,3 +636,58 @@ func TestItunesSearchCacheAndPurchasesHash(t *testing.T) {
 		t.Fatalf("account hash should be case-insensitive")
 	}
 }
+
+func TestLegacyBackupCompatibilityAndLocalPkgCache(t *testing.T) {
+	// 1. Legacy schemaVersion=1 backup (missing autoCheckUpdates and Agzy) should keep autoCheckUpdates=true and seed Agzy.
+	legacyJSON := `{"schemaVersion":1,"app":"ipatool-gui","containsAccountData":false,"settings":{"defaultPlatform":"iphone","language":"zh-CN","privacyMode":true,"maxConcurrentDownloads":3,"versionSources":[{"id":"apple","name":"Apple App Store","type":"apple","enabled":true},{"id":"bilin","name":"Bilin","type":"custom","urlTemplate":"https://apis.bilin.eu.org/history/{id}","enabled":true}]},"bookmarks":[]}`
+	restored, _, err := parseBackupPayload([]byte(legacyJSON), defaultSettings())
+	if err != nil {
+		t.Fatalf("parseBackupPayload legacy failed: %v", err)
+	}
+	if !restored.AutoCheckUpdates {
+		t.Fatalf("expected legacy backup without autoCheckUpdates field to preserve true")
+	}
+	hasAgzy := false
+	for _, s := range restored.VersionSources {
+		if s.ID == "agzy" {
+			hasAgzy = true
+			break
+		}
+	}
+	if !hasAgzy {
+		t.Fatalf("expected legacy schemaVersion=1 backup to auto-seed Agzy source, got %+v", restored.VersionSources)
+	}
+
+	// 2. Local package scan cache hit & parallel scan
+	dir := t.TempDir()
+	ipaPath := filepath.Join(dir, "Demo_1.0.ipa")
+	f, err := os.Create(ipaPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	zw := zip.NewWriter(f)
+	metaBytes, _ := plist.Marshal(map[string]any{
+		"itemName":                 "DemoApp",
+		"softwareVersionBundleId":  "com.example.demo",
+		"bundleShortVersionString": "1.0.0",
+		"itemId":                   int64(123456),
+	}, plist.XMLFormat)
+	w, _ := zw.Create("iTunesMetadata.plist")
+	_, _ = w.Write(metaBytes)
+	_ = zw.Close()
+	_ = f.Close()
+
+	app := &App{
+		settings:      AppSettings{DownloadDir: dir},
+		localPkgCache: make(map[string]cachedLocalPackage),
+	}
+	list1, err := app.ListLocalPackages()
+	if err != nil || len(list1) != 1 || list1[0].AppName != "DemoApp" || !list1[0].HasStoreMetadata {
+		t.Fatalf("unexpected initial ListLocalPackages: %+v err=%v", list1, err)
+	}
+	// Second scan should hit cache and return identical result
+	list2, err := app.ListLocalPackages()
+	if err != nil || len(list2) != 1 || list2[0].AppName != "DemoApp" {
+		t.Fatalf("unexpected cached ListLocalPackages: %+v err=%v", list2, err)
+	}
+}
