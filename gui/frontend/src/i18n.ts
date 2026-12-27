@@ -38,6 +38,8 @@ const messages = {
     'account.removeBtn': '移除',
     'account.labelPlaceholder': '备注标签（如：国区、美区、日区）',
     'account.labelField': '账号标签（可选）',
+    'account.editLabel': '编辑备注',
+    'account.saveLabel': '保存备注',
     'account.backToList': '返回账号列表',
     'account.privacyHidden': '隐私模式已开启',
 
@@ -441,6 +443,8 @@ const messages = {
     'account.removeBtn': 'Remove',
     'account.labelPlaceholder': 'Label (e.g. US, CN, JP)',
     'account.labelField': 'Account Label (Optional)',
+    'account.editLabel': 'Edit Label',
+    'account.saveLabel': 'Save Label',
     'account.backToList': 'Back to Accounts',
     'account.privacyHidden': 'Privacy Mode Active',
 

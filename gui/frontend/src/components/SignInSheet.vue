@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
-import { Check, KeyRound, Loader2, Plus, ShieldCheck, Trash2, X } from 'lucide-vue-next';
+import { Check, KeyRound, Loader2, Pencil, Plus, ShieldCheck, Trash2, X } from 'lucide-vue-next';
 import { wailsBridge } from '../bridge';
 import { useI18n } from '../i18n';
 import { formatCountryRegion, maskEmail, type AccountInfo, type AccountProfile } from '../types';
@@ -25,6 +25,43 @@ const backdropDown = ref(false);
 const profiles = ref<AccountProfile[]>([]);
 const loadingProfiles = ref(false);
 const mode = ref<'list' | 'add'>('list');
+
+// Inline profile label editing
+const editingProfileId = ref<string | null>(null);
+const editingLabel = ref('');
+
+function startEditLabel(profile: AccountProfile) {
+  editingProfileId.value = profile.id;
+  editingLabel.value = profile.label || '';
+  error.value = '';
+}
+
+function cancelEditLabel() {
+  editingProfileId.value = null;
+  editingLabel.value = '';
+}
+
+async function saveEditLabel(profile: AccountProfile) {
+  if (busy.value) return;
+  const nextLabel = editingLabel.value.trim();
+  if (props.demoMode || !wailsBridge.isNative()) {
+    profiles.value = profiles.value.map((p) =>
+      p.id === profile.id ? { ...p, label: nextLabel } : p,
+    );
+    cancelEditLabel();
+    return;
+  }
+  busy.value = true;
+  error.value = '';
+  try {
+    profiles.value = await wailsBridge.updateAccountProfileLabel(profile.id, nextLabel);
+    cancelEditLabel();
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : t('signin.authFailed');
+  } finally {
+    busy.value = false;
+  }
+}
 
 // Add / Login form state
 const label = ref('');
@@ -200,8 +237,8 @@ onMounted(loadProfiles);
         </div>
 
         <template v-else-if="mode === 'list'">
-          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px">
-            <div class="list-section-header" style="padding: 0 4px">
+          <div class="list-section-bar">
+            <div class="list-section-header">
               {{ t('account.savedAccounts') }}
             </div>
             <button type="button" class="btn btn--tinted" :disabled="busy" @click="startAddAccount">
@@ -221,18 +258,54 @@ onMounted(loadProfiles);
                         : profile.name || profile.email
                     }}
                   </span>
-                  <span v-if="profile.label" class="tag-pill">{{ profile.label }}</span>
-                  <span v-else-if="!privacyMode && profile.country" class="status-pill">{{ profile.country }}</span>
+                  <span v-if="profile.label && editingProfileId !== profile.id" class="tag-pill">
+                    {{ profile.label }}
+                  </span>
+                  <span v-else-if="!privacyMode && profile.country && editingProfileId !== profile.id" class="status-pill">
+                    {{ profile.country }}
+                  </span>
                   <span v-if="profile.active" class="status-pill">
                     <Check :size="11" style="color: var(--green)" />
                     {{ t('account.activeBadge') }}
                   </span>
                 </div>
-                <div class="list-row__subtitle">
+                <div v-if="editingProfileId === profile.id" style="display: flex; align-items: center; gap: 6px; margin-top: 6px">
+                  <input
+                    v-model="editingLabel"
+                    type="text"
+                    class="field"
+                    style="min-height: 30px; padding: 4px 10px; font-size: var(--text-footnote); flex: 1"
+                    :placeholder="t('account.labelPlaceholder')"
+                    :disabled="busy"
+                    autofocus
+                    @keydown.enter.prevent="saveEditLabel(profile)"
+                    @keydown.escape.stop="cancelEditLabel"
+                  />
+                  <button
+                    type="button"
+                    class="btn btn--prominent"
+                    style="min-height: 30px; padding: 0 10px"
+                    :disabled="busy"
+                    :aria-label="t('account.saveLabel')"
+                    @click="saveEditLabel(profile)"
+                  >
+                    <Check :size="13" />
+                  </button>
+                  <button
+                    type="button"
+                    class="icon-btn"
+                    :disabled="busy"
+                    :aria-label="t('signin.cancel')"
+                    @click="cancelEditLabel"
+                  >
+                    <X :size="14" />
+                  </button>
+                </div>
+                <div v-else class="list-row__subtitle">
                   {{ privacyMode ? maskEmail(profile.email) : profile.email }}
                 </div>
               </div>
-              <div class="list-row__trailing">
+              <div v-if="editingProfileId !== profile.id" class="list-row__trailing">
                 <button
                   v-if="!profile.active"
                   type="button"
@@ -241,6 +314,16 @@ onMounted(loadProfiles);
                   @click="handleSwitch(profile)"
                 >
                   {{ t('account.switchBtn') }}
+                </button>
+                <button
+                  type="button"
+                  class="icon-btn"
+                  :aria-label="t('account.editLabel')"
+                  :title="t('account.editLabel')"
+                  :disabled="busy"
+                  @click="startEditLabel(profile)"
+                >
+                  <Pencil :size="14" />
                 </button>
                 <button
                   type="button"
