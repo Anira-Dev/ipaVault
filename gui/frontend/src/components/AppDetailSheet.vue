@@ -62,6 +62,16 @@ const regionLabel = computed(() => formatCountryRegion(props.accountCountry, loc
 const showRegionUnavailable = computed(
   () => Boolean(props.app.notAvailableInStorefront) && !loadingVersions.value && versionIds.value.length === 0,
 );
+const showAssetsCarIconHint = computed(() => {
+  if (!props.autoLoadVersions || props.demoMode || props.platform === 'macos' || showRegionUnavailable.value) {
+    return false;
+  }
+  const resolved = visibleVersionIds.value
+    .map((id) => metadataMap[id])
+    .filter((m): m is VersionMetadata => Boolean(m));
+  if (resolved.length === 0) return false;
+  return !resolved.some((m) => Boolean(m.artworkUrl && m.artworkUrl.startsWith('data:')));
+});
 
 async function resolveVisibleMetadata(ids: string[], token: number) {
   if (!props.autoLoadVersions || props.demoMode || !wailsBridge.isNative()) return;
@@ -387,6 +397,22 @@ watch(
         </div>
 
         <template v-else>
+          <div
+            v-if="showAssetsCarIconHint"
+            style="
+              display: flex;
+              align-items: flex-start;
+              gap: 6px;
+              margin: 2px 4px 10px;
+              color: var(--label-2);
+              font-size: var(--text-caption-1);
+              line-height: 1.45;
+            "
+          >
+            <Info :size="13" style="flex-shrink: 0; margin-top: 2px; color: var(--label-3)" />
+            <span>{{ t('detail.assetsCarIconHint') }}</span>
+          </div>
+
           <div class="list">
             <div v-for="(vid, idx) in visibleVersionIds" :key="vid" class="list-row">
               <AppIcon
