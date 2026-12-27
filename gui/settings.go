@@ -6,7 +6,10 @@ import (
 	"path/filepath"
 )
 
+const currentSettingsSchemaVersion = 2
+
 type AppSettings struct {
+	SchemaVersion            int                   `json:"schemaVersion,omitempty"`
 	DownloadDir              string `json:"downloadDir"`
 	DefaultPlatform          string `json:"defaultPlatform"`
 	AutoPurchase             bool   `json:"autoPurchase"`
@@ -25,6 +28,7 @@ type AppSettings struct {
 
 func defaultSettings() AppSettings {
 	return AppSettings{
+		SchemaVersion:            currentSettingsSchemaVersion,
 		DownloadDir:              defaultDownloadsDir(),
 		DefaultPlatform:          "iphone",
 		AutoPurchase:             true,
@@ -48,8 +52,10 @@ func settingsFilePath() string {
 
 func loadSettings() AppSettings {
 	cfg := defaultSettings()
+	cfg.SchemaVersion = 0 // detect older settings files that lack schemaVersion
 	data, err := os.ReadFile(settingsFilePath())
 	if err != nil {
+		cfg.SchemaVersion = currentSettingsSchemaVersion
 		return cfg
 	}
 	_ = json.Unmarshal(data, &cfg)
@@ -58,10 +64,18 @@ func loadSettings() AppSettings {
 	}
 	cfg.ProxyMode = normalizeProxyMode(cfg.ProxyMode, cfg.ProxyURL)
 	cfg.VersionSources = normalizeVersionSources(cfg.VersionSources)
+	if cfg.SchemaVersion < currentSettingsSchemaVersion {
+		cfg.VersionSources = seedMissingBuiltInSources(cfg.VersionSources, "agzy")
+		cfg.SchemaVersion = currentSettingsSchemaVersion
+		_ = saveSettings(cfg)
+	}
 	return cfg
 }
 
 func saveSettings(cfg AppSettings) error {
+	if cfg.SchemaVersion < currentSettingsSchemaVersion {
+		cfg.SchemaVersion = currentSettingsSchemaVersion
+	}
 	path := settingsFilePath()
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err

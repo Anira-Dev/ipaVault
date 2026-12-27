@@ -516,6 +516,18 @@ func TestValidateProxyURLAndAgzyParsing(t *testing.T) {
 	if normalizeProxyMode("system", "") != ProxyModeSystem {
 		t.Fatalf("expected system mode")
 	}
+
+	// Verify legacy 4-source settings automatically receive newly added built-in Agzy source.
+	legacy4 := []VersionSourceConfig{
+		{ID: "apple", Name: "Apple App Store", Type: "apple", Enabled: true},
+		{ID: "bilin", Name: "Bilin", Type: "custom", URLTemplate: "https://apis.bilin.eu.org/history/{id}", Enabled: true},
+		{ID: "timbrd", Name: "Timbrd", Type: "custom", URLTemplate: "https://api.timbrd.com/apple/app-version/index.php?id={id}", Enabled: true},
+		{ID: "iosdump", Name: "iosdump", Type: "custom", URLTemplate: "https://iosdump.apdoilaan.work/history/{appId}", Enabled: true},
+	}
+	seeded := seedMissingBuiltInSources(legacy4, "agzy")
+	if len(seeded) != 5 || seeded[4].ID != "agzy" {
+		t.Fatalf("expected Agzy to be seeded into legacy 4 sources, got %+v", seeded)
+	}
 }
 
 func TestCompareSemVerAndSelectReleaseAsset(t *testing.T) {

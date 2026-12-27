@@ -110,6 +110,32 @@ func normalizeVersionSources(sources []VersionSourceConfig) []VersionSourceConfi
 	return out
 }
 
+// seedMissingBuiltInSources appends newly introduced built-in sources (such as Agzy in v1.1.0)
+// once during settings schema upgrades without overwriting user ordering or custom sources.
+func seedMissingBuiltInSources(sources []VersionSourceConfig, ids ...string) []VersionSourceConfig {
+	existing := make(map[string]bool, len(sources))
+	for _, s := range sources {
+		existing[strings.ToLower(strings.TrimSpace(s.ID))] = true
+	}
+	defaultsByID := make(map[string]VersionSourceConfig)
+	for _, d := range defaultVersionSources() {
+		defaultsByID[strings.ToLower(d.ID)] = d
+	}
+
+	out := append([]VersionSourceConfig(nil), sources...)
+	for _, id := range ids {
+		key := strings.ToLower(strings.TrimSpace(id))
+		if existing[key] {
+			continue
+		}
+		if def, ok := defaultsByID[key]; ok {
+			out = append(out, def)
+			existing[key] = true
+		}
+	}
+	return out
+}
+
 func buildVersionSourceURL(tpl string, appID int64) (string, error) {
 	tpl = strings.TrimSpace(tpl)
 	if tpl == "" {
