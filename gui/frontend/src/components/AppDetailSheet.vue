@@ -38,7 +38,7 @@ const emit = defineEmits<{
   close: [];
   download: [payload: { app: AppInfo; externalVersionID?: string; displayVersion?: string }];
   purchase: [app: AppInfo];
-  bookmark: [payload: { app: AppInfo; externalVersionID?: string; displayVersion?: string }];
+  bookmark: [payload: { app: AppInfo; externalVersionID?: string; displayVersion?: string; artworkUrl?: string }];
   switchAccount: [];
   notify: [message: string];
 }>();
@@ -390,7 +390,7 @@ watch(
               <AppIcon
                 v-if="autoLoadVersions"
                 :name="app.name"
-                :artwork-url="app.artworkUrl"
+                :artwork-url="metadataMap[vid]?.artworkUrl || app.artworkUrl"
                 :size="36"
                 :mac-icon="platform === 'macos'"
               />
@@ -439,6 +439,7 @@ watch(
                       app,
                       externalVersionID: vid,
                       displayVersion: metadataMap[vid]?.displayVersion || vid,
+                      artworkUrl: metadataMap[vid]?.artworkUrl || app.artworkUrl,
                     })
                   "
                 >

@@ -73,29 +73,49 @@ func (c *itunesCache) get(country string, id int64) (itunesItem, bool) {
 	return itunesItem{}, false
 }
 
-func (c *itunesCache) fetchBatch(ctx context.Context, ids []string, country string) {
-	reqCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
-	defer cancel()
-
+func (c *itunesCache) fetchBatch(ctx context.Context, ids []string, country string) bool {
 	cc := normalizeCountryCode(country)
 	url := fmt.Sprintf("https://itunes.apple.com/lookup?id=%s", strings.Join(ids, ","))
 	if cc != "" {
 		url += "&country=" + cc
 	}
-	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, url, nil)
-	if err != nil {
-		return
-	}
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return
-	}
-	var parsed itunesResponse
-	if json.NewDecoder(resp.Body).Decode(&parsed) == nil {
+
+	for attempt := 0; attempt < 2; attempt++ {
+		if attempt > 0 {
+			select {
+			case <-ctx.Done():
+				return false
+			case <-time.After(350 * time.Millisecond):
+			}
+		}
+
+		reqCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, url, nil)
+		if err != nil {
+			cancel()
+			return false
+		}
+		req.Header.Set("User-Agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15")
+		req.Header.Set("Accept", "application/json")
+
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			cancel()
+			continue
+		}
+		if resp.StatusCode != http.StatusOK {
+			resp.Body.Close()
+			cancel()
+			continue
+		}
+		var parsed itunesResponse
+		decErr := json.NewDecoder(resp.Body).Decode(&parsed)
+		resp.Body.Close()
+		cancel()
+		if decErr != nil {
+			continue
+		}
+
 		c.mu.Lock()
 		for _, item := range parsed.Results {
 			if item.TrackID > 0 {
@@ -103,6 +123,35 @@ func (c *itunesCache) fetchBatch(ctx context.Context, ids []string, country stri
 			}
 		}
 		c.mu.Unlock()
+		return true
+	}
+	return false
+}
+
+// seedFromDTOs warms the storefront-scoped cache using metadata already returned by iTunes Search
+// so follow-up Lookup/Purchases calls avoid redundant API requests.
+func (c *itunesCache) seedFromDTOs(country string, apps []AppInfoDTO) {
+	cc := normalizeCountryCode(country)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, a := range apps {
+		if a.ID <= 0 || a.ArtworkURL == "" {
+			continue
+		}
+		c.items[itunesCacheKey{country: cc, id: a.ID}] = itunesItem{
+			TrackID:           a.ID,
+			TrackName:         a.Name,
+			BundleID:          a.BundleID,
+			ArtworkUrl512:     a.ArtworkURL,
+			ArtistName:        a.Developer,
+			PrimaryGenreName:  a.Genre,
+			AverageUserRating: a.Rating,
+			UserRatingCount:   a.RatingCount,
+			FileSizeBytes:     strconv.FormatInt(a.FileSizeBytes, 10),
+			Description:       a.Description,
+			FormattedPrice:    a.FormattedPrice,
+			Price:             a.Price,
+		}
 	}
 }
 

@@ -25,8 +25,8 @@ const tag = ref(props.initial?.tag ?? (locale.value === 'zh-CN' ? '养老版' : 
 const note = ref(props.initial?.note ?? '');
 
 const presetTags = locale.value === 'zh-CN'
-  ? ['养老版', '无广告', '体积小', '经典版']
-  : ['Classic', 'No Ads', 'Lightweight', 'Stable'];
+  ? ['养老版', '纯净图标', '无广告', '体积小', '经典版']
+  : ['Classic', 'Clean Icon', 'No Ads', 'Lightweight', 'Stable'];
 
 function handleSubmit() {
   if (!appName.value.trim() && !bundleID.value.trim()) return;

@@ -85,6 +85,7 @@ export interface VersionMetadata {
   displayVersion: string;
   releaseDate: string;
   sizeBytes?: number;
+  artworkUrl?: string;
 }
 
 export type DownloadStatus =

@@ -3,6 +3,8 @@ package main
 import (
 	"archive/zip"
 	"bytes"
+	"compress/flate"
+	"encoding/binary"
 	"image"
 	"image/color"
 	"image/png"
@@ -11,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/majd/ipatool/v2/pkg/appstore"
 	"howett.net/plist"
 )
 
@@ -236,5 +239,58 @@ func TestIsPathWithinDir(t *testing.T) {
 	}
 	if isPathWithinDir(base, filepath.Join(base, "..", "secret.ipa")) {
 		t.Fatalf("expected parent traversal to be rejected")
+	}
+}
+
+func TestNormalizeAppleCgBIPNG(t *testing.T) {
+	// Build a minimal 2x1 Apple CgBI RGBA PNG (BGRA premultiplied + raw deflate):
+	// Pixel 0: straight RGBA (255, 100, 20, 255) -> BGRA (20, 100, 255, 255)
+	// Pixel 1: straight RGBA (0, 200, 100, 128)  -> premultiplied BGRA (50, 100, 0, 128)
+	rawScanline := []byte{
+		0, // filter: None
+		20, 100, 255, 255,
+		50, 100, 0, 128,
+	}
+	var flated bytes.Buffer
+	fw, _ := flate.NewWriter(&flated, flate.DefaultCompression)
+	_, _ = fw.Write(rawScanline)
+	_ = fw.Close()
+
+	var cgbi bytes.Buffer
+	cgbi.Write([]byte{0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A})
+	writeChunk := func(kind string, payload []byte) {
+		var lenBuf [4]byte
+		binary.BigEndian.PutUint32(lenBuf[:], uint32(len(payload)))
+		cgbi.Write(lenBuf[:])
+		cgbi.WriteString(kind)
+		cgbi.Write(payload)
+		cgbi.Write([]byte{0, 0, 0, 0})
+	}
+	writeChunk("CgBI", []byte{0x50, 0x00, 0x20, 0x06})
+	ihdr := make([]byte, 13)
+	binary.BigEndian.PutUint32(ihdr[0:4], 2)
+	binary.BigEndian.PutUint32(ihdr[4:8], 1)
+	ihdr[8] = 8 // 8-bit
+	ihdr[9] = 6 // RGBA
+	writeChunk("IHDR", ihdr)
+	writeChunk("IDAT", flated.Bytes())
+	writeChunk("IEND", nil)
+
+	stdBytes, err := appstore.NormalizeApplePNG(cgbi.Bytes())
+	if err != nil {
+		t.Fatalf("NormalizeApplePNG failed: %v", err)
+	}
+	decoded, err := png.Decode(bytes.NewReader(stdBytes))
+	if err != nil {
+		t.Fatalf("standard png.Decode failed: %v", err)
+	}
+
+	c0 := color.NRGBAModel.Convert(decoded.At(0, 0)).(color.NRGBA)
+	if c0.R != 255 || c0.G != 100 || c0.B != 20 || c0.A != 255 {
+		t.Fatalf("unexpected pixel 0: %+v", c0)
+	}
+	c1 := color.NRGBAModel.Convert(decoded.At(1, 0)).(color.NRGBA)
+	if c1.A != 128 || c1.G < 195 || c1.G > 205 || c1.B < 95 || c1.B > 105 {
+		t.Fatalf("unexpected pixel 1 (un-premultiplied): %+v", c1)
 	}
 }

@@ -31,6 +31,7 @@ type versionMetadata struct {
 	DisplayVersion string
 	ReleaseDate    time.Time
 	SizeBytes      int64
+	ArtworkURL     string
 }
 
 // rangeReaderReadAhead is the minimum size of a remote read. archive/zip parses the central
@@ -306,12 +307,13 @@ func (t *appstore) readVersionMetadataFromIPA(url string) (versionMetadata, erro
 		reader.readAhead = min(rangeReaderReadAhead, max(expected, 16<<10))
 		reader.mu.Unlock()
 
-		metadata, err := readVersionMetadataFromInfoPlist(file)
+		metadata, rawInfo, err := readVersionMetadataAndInfoPlist(file)
 		if err != nil {
 			return versionMetadata{}, err
 		}
 
 		metadata.SizeBytes = size
+		metadata.ArtworkURL = readVersionIconDataURI(reader, zipReader, file.Name, rawInfo)
 		return metadata, nil
 	}
 
@@ -325,9 +327,14 @@ func isMainAppInfoPlist(name string) bool {
 }
 
 func readVersionMetadataFromInfoPlist(file *zip.File) (versionMetadata, error) {
+	meta, _, err := readVersionMetadataAndInfoPlist(file)
+	return meta, err
+}
+
+func readVersionMetadataAndInfoPlist(file *zip.File) (versionMetadata, map[string]interface{}, error) {
 	src, err := file.Open()
 	if err != nil {
-		return versionMetadata{}, fmt.Errorf("failed to open Info.plist: %w", err)
+		return versionMetadata{}, nil, fmt.Errorf("failed to open Info.plist: %w", err)
 	}
 	defer src.Close()
 
@@ -335,30 +342,30 @@ func readVersionMetadataFromInfoPlist(file *zip.File) (versionMetadata, error) {
 
 	_, err = io.Copy(data, src)
 	if err != nil {
-		return versionMetadata{}, fmt.Errorf("failed to read Info.plist: %w", err)
+		return versionMetadata{}, nil, fmt.Errorf("failed to read Info.plist: %w", err)
 	}
 
 	metadata := map[string]interface{}{}
 
 	_, err = plist.Unmarshal(data.Bytes(), &metadata)
 	if err != nil {
-		return versionMetadata{}, fmt.Errorf("failed to unmarshal Info.plist: %w", err)
+		return versionMetadata{}, nil, fmt.Errorf("failed to unmarshal Info.plist: %w", err)
 	}
 
 	displayVersion, err := readDisplayVersionFromMetadata(metadata)
 	if err != nil {
-		return versionMetadata{}, err
+		return versionMetadata{}, nil, err
 	}
 
 	releaseDate, err := readReleaseDateFromInfoPlist(metadata, file.Modified)
 	if err != nil {
-		return versionMetadata{}, err
+		return versionMetadata{}, nil, err
 	}
 
 	return versionMetadata{
 		DisplayVersion: displayVersion,
 		ReleaseDate:    releaseDate,
-	}, nil
+	}, metadata, nil
 }
 
 func readDisplayVersionFromMetadata(metadata map[string]interface{}) (string, error) {

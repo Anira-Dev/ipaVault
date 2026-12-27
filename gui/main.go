@@ -125,6 +125,7 @@ func main() {
 		Windows: &windows.Options{
 			WebviewIsTransparent: true,
 			WindowIsTranslucent:  true,
+			DisablePinchZoom:     true,
 			BackdropType:         windows.Mica,
 			Theme:                windows.SystemDefault,
 		},

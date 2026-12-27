@@ -7,13 +7,24 @@ import (
 )
 
 type App struct {
-	ID           int64      `json:"trackId,omitempty"`
-	BundleID     string     `json:"bundleId,omitempty"`
-	Name         string     `json:"trackName,omitempty"`
-	Version      string     `json:"version,omitempty"`
-	Price        float64    `json:"price,omitempty"`
-	PurchaseDate time.Time  `json:"purchaseDate,omitzero"`
-	Platforms    []Platform `json:"platforms,omitzero"`
+	ID                int64      `json:"trackId,omitempty"`
+	BundleID          string     `json:"bundleId,omitempty"`
+	Name              string     `json:"trackName,omitempty"`
+	Version           string     `json:"version,omitempty"`
+	Price             float64    `json:"price,omitempty"`
+	PurchaseDate      time.Time  `json:"purchaseDate,omitzero"`
+	Platforms         []Platform `json:"platforms,omitzero"`
+	ArtworkURL512     string     `json:"artworkUrl512,omitempty"`
+	ArtworkURL100     string     `json:"artworkUrl100,omitempty"`
+	ArtworkURL60      string     `json:"artworkUrl60,omitempty"`
+	ArtistName        string     `json:"artistName,omitempty"`
+	PrimaryGenreName  string     `json:"primaryGenreName,omitempty"`
+	AverageUserRating float64    `json:"averageUserRating,omitempty"`
+	UserRatingCount   int64      `json:"userRatingCount,omitempty"`
+	FileSizeBytes     string     `json:"fileSizeBytes,omitempty"`
+	Description       string     `json:"description,omitempty"`
+	FormattedPrice    string     `json:"formattedPrice,omitempty"`
+	Currency          string     `json:"currency,omitempty"`
 }
 
 type VersionHistoryInfo struct {

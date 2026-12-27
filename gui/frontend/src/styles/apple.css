@@ -157,6 +157,8 @@ html, body, #root {
   height: 100%;
   margin: 0;
   overflow: hidden;
+  overscroll-behavior: none;
+  overscroll-behavior-x: none;
 }
 
 body {
@@ -702,6 +704,7 @@ input[type="search"]::-webkit-search-results-decoration {
 .content {
   flex: 1;
   overflow-y: auto;
+  overscroll-behavior: none;
   padding: var(--space-5) var(--space-6) var(--space-8);
 }
 
@@ -1228,6 +1231,7 @@ input[type="search"]::-webkit-search-results-decoration {
 .sheet__body {
   flex: 1;
   overflow-y: auto;
+  overscroll-behavior: none;
   padding: var(--space-5);
 }
 

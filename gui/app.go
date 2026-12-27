@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -74,6 +75,7 @@ type VersionMetadataDTO struct {
 	DisplayVersion    string `json:"displayVersion"`
 	ReleaseDate       string `json:"releaseDate"`
 	SizeBytes         int64  `json:"sizeBytes,omitempty"`
+	ArtworkURL        string `json:"artworkUrl,omitempty"`
 }
 
 type LoginRequestDTO struct {
@@ -349,13 +351,35 @@ func toAppDTO(src appstore.App) AppInfoDTO {
 	for i, p := range src.Platforms {
 		platforms[i] = string(p)
 	}
+	artwork := src.ArtworkURL512
+	if artwork == "" {
+		artwork = src.ArtworkURL100
+	}
+	if artwork == "" {
+		artwork = src.ArtworkURL60
+	}
 	dto := AppInfoDTO{
-		ID:        src.ID,
-		BundleID:  src.BundleID,
-		Name:      src.Name,
-		Version:   src.Version,
-		Price:     src.Price,
-		Platforms: platforms,
+		ID:             src.ID,
+		BundleID:       src.BundleID,
+		Name:           src.Name,
+		Version:        src.Version,
+		Price:          src.Price,
+		Platforms:      platforms,
+		ArtworkURL:     artwork,
+		Developer:      src.ArtistName,
+		Genre:          src.PrimaryGenreName,
+		Rating:         src.AverageUserRating,
+		RatingCount:    src.UserRatingCount,
+		Description:    src.Description,
+		FormattedPrice: src.FormattedPrice,
+	}
+	if dto.FormattedPrice == "" && src.Price > 0 && src.Currency != "" {
+		dto.FormattedPrice = formatStorefrontPrice(src.Price, src.Currency, "")
+	}
+	if src.FileSizeBytes != "" {
+		if sz, err := strconv.ParseInt(src.FileSizeBytes, 10, 64); err == nil {
+			dto.FileSizeBytes = sz
+		}
 	}
 	if !src.PurchaseDate.IsZero() {
 		dto.PurchaseDate = src.PurchaseDate.Format(time.RFC3339)
@@ -501,12 +525,19 @@ func (a *App) Search(term string, platformValue string, limit int64) (SearchResu
 	}
 
 	dtos := make([]AppInfoDTO, len(out.Results))
+	needEnrich := false
 	for i, item := range out.Results {
 		dtos[i] = toAppDTO(item)
+		if dtos[i].ArtworkURL == "" {
+			needEnrich = true
+		}
 	}
 	country := countryFromStorefront(info.Account.StoreFront)
-	enriched := a.itunes.enrich(a.ctx, dtos, country)
-	return SearchResultDTO{Count: out.Count, Apps: enriched}, nil
+	a.itunes.seedFromDTOs(country, dtos)
+	if needEnrich {
+		dtos = a.itunes.enrich(a.ctx, dtos, country)
+	}
+	return SearchResultDTO{Count: out.Count, Apps: dtos}, nil
 }
 
 func (a *App) invalidatePurchasesCache() {
@@ -727,6 +758,7 @@ func (a *App) GetVersionMetadata(appID int64, bundleID string, externalVersionID
 		DisplayVersion:    out.DisplayVersion,
 		ReleaseDate:       out.ReleaseDate.Format(time.RFC3339),
 		SizeBytes:         out.SizeBytes,
+		ArtworkURL:        out.ArtworkURL,
 	}, nil
 }
 

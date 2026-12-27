@@ -713,13 +713,14 @@ function handleBookmarkFromDetail(payload: {
   app: AppInfo;
   externalVersionID?: string;
   displayVersion?: string;
+  artworkUrl?: string;
 }) {
   openAddBookmark({
     appId: payload.app.id,
     bundleID: payload.app.bundleID,
     appName: payload.app.name,
     developer: payload.app.developer,
-    artworkUrl: payload.app.artworkUrl,
+    artworkUrl: payload.artworkUrl || payload.app.artworkUrl,
     platform: platform.value,
     externalVersionID: payload.externalVersionID,
     displayVersion: payload.displayVersion || payload.app.version || '',
@@ -902,6 +903,14 @@ function handleToolbarDblClick(e: MouseEvent) {
 }
 
 function handleKeydown(e: KeyboardEvent) {
+  if (
+    e.key === 'BrowserBack' ||
+    e.key === 'BrowserForward' ||
+    (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight'))
+  ) {
+    e.preventDefault();
+    return;
+  }
   const mod = e.metaKey || e.ctrlKey;
   if (e.key === 'Escape') {
     if (inspectedPackagePath.value) inspectedPackagePath.value = null;
@@ -955,6 +964,14 @@ function handleWindowResize() {
   }, 120);
 }
 
+// Prevent browser mouse side-button (Back/Forward) navigation in native desktop WebView
+function handleMouseNavBlock(e: MouseEvent) {
+  if (e.button === 3 || e.button === 4) {
+    e.preventDefault();
+    e.stopPropagation();
+  }
+}
+
 let unsubDownloads = () => {};
 let unsubInstalls = () => {};
 let unsubLogs = () => {};
@@ -963,6 +980,9 @@ let unsubMenu = () => {};
 onMounted(async () => {
   window.addEventListener('keydown', handleKeydown);
   window.addEventListener('resize', handleWindowResize);
+  window.addEventListener('mousedown', handleMouseNavBlock, true);
+  window.addEventListener('mouseup', handleMouseNavBlock, true);
+  window.addEventListener('auxclick', handleMouseNavBlock, true);
 
   const sys = await wailsBridge.getSystemInfo();
   if (sys.platform === 'darwin' || sys.platform === 'windows' || sys.platform === 'linux') {
@@ -1047,6 +1067,9 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleKeydown);
   window.removeEventListener('resize', handleWindowResize);
+  window.removeEventListener('mousedown', handleMouseNavBlock, true);
+  window.removeEventListener('mouseup', handleMouseNavBlock, true);
+  window.removeEventListener('auxclick', handleMouseNavBlock, true);
   if (resizeTimer) clearTimeout(resizeTimer);
   if (pendingDeleteTimer) clearTimeout(pendingDeleteTimer);
   unsubDownloads();
