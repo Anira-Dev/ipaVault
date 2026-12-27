@@ -139,6 +139,10 @@ const messages = {
     'detail.latestBadge': '最新',
     'detail.resolvingVersion': '正在解析版本号…',
     'detail.loadMoreVersions': '加载更多历史版本（还有 {count} 个）',
+    'detail.notAvailableTitle': '未在您所在的国家或地区上架',
+    'detail.notAvailableDesc': '此应用未在当前账号所在的商店（{region}）上架。请切换到已上架或购买过该应用的 Apple 账户后再查看历史版本或下载。',
+    'detail.notAvailableVersions': '此应用未在 {region} App Store 上架，无法获取该地区的历史版本。',
+    'detail.switchAccount': '切换账号',
 
     // Sign In Sheet
     'signin.accountTitle': 'Apple 账户',
@@ -459,6 +463,10 @@ const messages = {
     'detail.latestBadge': 'Latest',
     'detail.resolvingVersion': 'Resolving version…',
     'detail.loadMoreVersions': 'Load More Versions ({count} remaining)',
+    'detail.notAvailableTitle': 'Not Available in Your Country or Region',
+    'detail.notAvailableDesc': 'This app is not listed on the {region} App Store. Switch to an Apple Account in a region where this app is available or purchased to view versions and download.',
+    'detail.notAvailableVersions': 'This app is not available on the {region} App Store, so historical versions cannot be fetched with the current account.',
+    'detail.switchAccount': 'Switch Account',
 
     // Sign In Sheet
     'signin.accountTitle': 'Apple Account',

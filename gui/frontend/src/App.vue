@@ -2195,10 +2195,17 @@ watch(platform, () => {
       :platform="platform"
       :demo-mode="settings.demoMode"
       :auto-load-versions="settings.autoLoadVersionMetadata"
+      :account-country="account?.country"
       @close="selectedApp = null"
       @download="handleStartDownload"
       @purchase="handlePurchase"
       @bookmark="handleBookmarkFromDetail"
+      @switch-account="
+        () => {
+          selectedApp = null;
+          showSignIn = true;
+        }
+      "
       @notify="notify"
     />
 

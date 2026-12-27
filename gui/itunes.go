@@ -13,6 +13,8 @@ import (
 
 type itunesItem struct {
 	TrackID           int64   `json:"trackId"`
+	TrackName         string  `json:"trackName"`
+	BundleID          string  `json:"bundleId"`
 	ArtworkUrl512     string  `json:"artworkUrl512"`
 	ArtworkUrl100     string  `json:"artworkUrl100"`
 	ArtworkUrl60      string  `json:"artworkUrl60"`
@@ -240,6 +242,12 @@ func (c *itunesCache) enrich(ctx context.Context, apps []AppInfoDTO, country str
 		}
 
 		if hasMeta {
+			if meta.TrackName != "" && (out[i].Name == "" || out[i].Name == out[i].BundleID || strings.HasPrefix(out[i].Name, "App #")) {
+				out[i].Name = meta.TrackName
+			}
+			if out[i].BundleID == "" && meta.BundleID != "" {
+				out[i].BundleID = meta.BundleID
+			}
 			artwork := meta.ArtworkUrl512
 			if artwork == "" {
 				artwork = meta.ArtworkUrl100
@@ -257,12 +265,17 @@ func (c *itunesCache) enrich(ctx context.Context, apps []AppInfoDTO, country str
 				out[i].FileSizeBytes = sz
 			}
 			if exactMatch {
+				out[i].NotAvailableInStorefront = false
 				if meta.FormattedPrice != "" {
 					out[i].FormattedPrice = meta.FormattedPrice
 				} else if meta.Price > 0 {
 					out[i].FormattedPrice = formatStorefrontPrice(meta.Price, meta.Currency, cc)
 				}
+			} else if cc != "" {
+				out[i].NotAvailableInStorefront = true
 			}
+		} else if cc != "" && a.ID > 0 {
+			out[i].NotAvailableInStorefront = true
 		}
 
 		if out[i].FormattedPrice == "" && out[i].Price > 0 {

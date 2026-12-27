@@ -60,6 +60,7 @@ export interface AppInfo {
   fileSizeBytes?: number;
   description?: string;
   formattedPrice?: string;
+  notAvailableInStorefront?: boolean;
 }
 
 export interface SearchResult {

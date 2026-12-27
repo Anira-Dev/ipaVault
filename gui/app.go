@@ -47,8 +47,9 @@ type AppInfoDTO struct {
 	Rating         float64  `json:"rating,omitempty"`
 	RatingCount    int64    `json:"ratingCount,omitempty"`
 	FileSizeBytes  int64    `json:"fileSizeBytes,omitempty"`
-	Description    string   `json:"description,omitempty"`
-	FormattedPrice string   `json:"formattedPrice,omitempty"`
+	Description              string   `json:"description,omitempty"`
+	FormattedPrice           string   `json:"formattedPrice,omitempty"`
+	NotAvailableInStorefront bool     `json:"notAvailableInStorefront,omitempty"`
 }
 
 type SearchResultDTO struct {
@@ -439,12 +440,17 @@ func (a *App) LookupApp(appID int64, bundleID string, platformValue string) (App
 			dto := toAppDTO(res.App)
 			enriched := a.itunes.enrich(a.ctx, []AppInfoDTO{dto}, country)
 			if len(enriched) > 0 {
+				enriched[0].NotAvailableInStorefront = false
 				return enriched[0], nil
 			}
 			return dto, nil
 		}
 		if appID <= 0 {
-			return AppInfoDTO{}, lErr
+			if item, ok := a.itunes.lookupByBundleID(a.ctx, bundleID); ok && item.TrackID > 0 {
+				appID = item.TrackID
+			} else {
+				return AppInfoDTO{}, lErr
+			}
 		}
 	}
 

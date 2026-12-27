@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import {
+  AlertCircle,
   Bookmark,
   CheckCircle2,
   Clock,
@@ -17,6 +18,7 @@ import AppIcon from './AppIcon.vue';
 import {
   DEMO_VERSIONS,
   formatBytes,
+  formatCountryRegion,
   formatDate,
   formatPrice,
   type AppInfo,
@@ -29,6 +31,7 @@ const props = defineProps<{
   platform: Platform;
   demoMode: boolean;
   autoLoadVersions: boolean;
+  accountCountry?: string;
 }>();
 
 const emit = defineEmits<{
@@ -36,10 +39,11 @@ const emit = defineEmits<{
   download: [payload: { app: AppInfo; externalVersionID?: string; displayVersion?: string }];
   purchase: [app: AppInfo];
   bookmark: [payload: { app: AppInfo; externalVersionID?: string; displayVersion?: string }];
+  switchAccount: [];
   notify: [message: string];
 }>();
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 
 const versionIds = ref<string[]>([]);
 const visibleCount = ref(20);
@@ -53,6 +57,10 @@ let activeRunToken = 0;
 
 const visibleVersionIds = computed(() => versionIds.value.slice(0, visibleCount.value));
 const remainingVersionCount = computed(() => Math.max(0, versionIds.value.length - visibleCount.value));
+const regionLabel = computed(() => formatCountryRegion(props.accountCountry, locale.value));
+const showRegionUnavailable = computed(
+  () => Boolean(props.app.notAvailableInStorefront) && !loadingVersions.value && versionIds.value.length === 0,
+);
 
 async function resolveVisibleMetadata(ids: string[], token: number) {
   if (!props.autoLoadVersions || props.demoMode || !wailsBridge.isNative()) return;
@@ -222,6 +230,29 @@ watch(
           </div>
         </div>
 
+        <div
+          v-if="showRegionUnavailable"
+          class="banner"
+          style="margin-bottom: 16px; border-color: var(--orange); align-items: flex-start"
+          role="alert"
+        >
+          <AlertCircle :size="18" style="color: var(--orange); flex-shrink: 0; margin-top: 2px" />
+          <div class="banner__body">
+            <div class="banner__title">{{ t('detail.notAvailableTitle') }}</div>
+            <div class="banner__desc">
+              {{ t('detail.notAvailableDesc', { region: regionLabel }) }}
+            </div>
+          </div>
+          <button
+            type="button"
+            class="btn btn--tinted"
+            style="flex-shrink: 0"
+            @click="emit('switchAccount')"
+          >
+            {{ t('detail.switchAccount') }}
+          </button>
+        </div>
+
         <div style="display: flex; gap: 10px; margin-bottom: 24px">
           <button
             type="button"
@@ -331,6 +362,14 @@ watch(
           <div style="font-size: var(--text-footnote); color: var(--label-2); margin-top: 8px">
             {{ t('detail.loadingVersions') }}
           </div>
+        </div>
+
+        <div
+          v-else-if="showRegionUnavailable"
+          class="list"
+          style="padding: 16px; color: var(--label-2); font-size: var(--text-footnote)"
+        >
+          {{ t('detail.notAvailableVersions', { region: regionLabel }) }}
         </div>
 
         <div
