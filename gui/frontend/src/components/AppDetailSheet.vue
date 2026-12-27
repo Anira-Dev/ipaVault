@@ -112,6 +112,7 @@ async function loadVersions() {
           externalVersionID: item.id,
           displayVersion: item.display,
           releaseDate: item.date,
+          sizeBytes: item.sizeBytes,
         };
       }
       return;
@@ -355,7 +356,7 @@ watch(
                 :mac-icon="platform === 'macos'"
               />
               <div class="list-row__main">
-                <div class="list-row__title" style="display: flex; align-items: center; gap: 8px">
+                <div class="list-row__title" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
                   <span v-if="metadataMap[vid]">v{{ metadataMap[vid].displayVersion }}</span>
                   <span v-else-if="loadingMeta[vid]" style="display: inline-flex; align-items: center; gap: 6px; color: var(--label-2)">
                     <Loader2 :size="13" class="spin" />
@@ -363,6 +364,9 @@ watch(
                   </span>
                   <span v-else class="mono">{{ vid }}</span>
                   <span v-if="idx === 0" class="status-pill">{{ t('detail.latestBadge') }}</span>
+                  <span v-if="metadataMap[vid]?.sizeBytes" class="status-pill">
+                    {{ formatBytes(metadataMap[vid].sizeBytes) }}
+                  </span>
                 </div>
                 <div class="list-row__subtitle">
                   <template v-if="metadataMap[vid]">

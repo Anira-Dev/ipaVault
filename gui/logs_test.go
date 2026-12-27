@@ -111,3 +111,44 @@ func TestTrimTransparentIcon(t *testing.T) {
 		t.Fatalf("expected full-bleed icon to remain 100x100, got %dx%d", untouchedImg.Bounds().Dx(), untouchedImg.Bounds().Dy())
 	}
 }
+
+func TestFormatStorefrontPrice(t *testing.T) {
+	if got := formatStorefrontPrice(98, "", "CN"); got != "¥98.00" {
+		t.Fatalf("expected ¥98.00, got %q", got)
+	}
+	if got := formatStorefrontPrice(14.99, "USD", "US"); got != "$14.99" {
+		t.Fatalf("expected $14.99, got %q", got)
+	}
+	if got := formatStorefrontPrice(1500, "", "JP"); got != "¥1500" {
+		t.Fatalf("expected ¥1500, got %q", got)
+	}
+	if got := formatStorefrontPrice(0, "CNY", "CN"); got != "" {
+		t.Fatalf("expected empty for free app, got %q", got)
+	}
+}
+
+func TestItunesCacheStorefrontIsolation(t *testing.T) {
+	cache := newItunesCache()
+	cache.items[itunesCacheKey{country: "us", id: 1016278016}] = itunesItem{
+		TrackID:        1016278016,
+		FormattedPrice: "$14.99",
+		Currency:       "USD",
+		Price:          14.99,
+	}
+	cache.items[itunesCacheKey{country: "cn", id: 1016278016}] = itunesItem{
+		TrackID:        1016278016,
+		FormattedPrice: "¥98.00",
+		Currency:       "CNY",
+		Price:          98,
+	}
+
+	usApps := cache.enrich(t.Context(), []AppInfoDTO{{ID: 1016278016, Price: 14.99}}, "US")
+	if usApps[0].FormattedPrice != "$14.99" {
+		t.Fatalf("expected US price $14.99, got %q", usApps[0].FormattedPrice)
+	}
+
+	cnApps := cache.enrich(t.Context(), []AppInfoDTO{{ID: 1016278016, Price: 98}}, "CN")
+	if cnApps[0].FormattedPrice != "¥98.00" {
+		t.Fatalf("expected CN price ¥98.00, got %q", cnApps[0].FormattedPrice)
+	}
+}

@@ -30,6 +30,7 @@ var infoPlistDisplayVersionKeys = []string{
 type versionMetadata struct {
 	DisplayVersion string
 	ReleaseDate    time.Time
+	SizeBytes      int64
 }
 
 // rangeReaderReadAhead is the minimum size of a remote read. archive/zip parses the central
@@ -310,6 +311,7 @@ func (t *appstore) readVersionMetadataFromIPA(url string) (versionMetadata, erro
 			return versionMetadata{}, err
 		}
 
+		metadata.SizeBytes = size
 		return metadata, nil
 	}
 

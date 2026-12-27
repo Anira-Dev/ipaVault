@@ -72,6 +72,7 @@ type VersionMetadataDTO struct {
 	ExternalVersionID string `json:"externalVersionID"`
 	DisplayVersion    string `json:"displayVersion"`
 	ReleaseDate       string `json:"releaseDate"`
+	SizeBytes         int64  `json:"sizeBytes,omitempty"`
 }
 
 type LoginRequestDTO struct {
@@ -426,6 +427,8 @@ func (a *App) LookupApp(appID int64, bundleID string, platformValue string) (App
 		return AppInfoDTO{}, err
 	}
 
+	country := countryFromStorefront(info.Account.StoreFront)
+
 	if bundleID != "" {
 		res, lErr := store.Lookup(appstore.LookupInput{
 			Account:  info.Account,
@@ -434,7 +437,7 @@ func (a *App) LookupApp(appID int64, bundleID string, platformValue string) (App
 		})
 		if lErr == nil {
 			dto := toAppDTO(res.App)
-			enriched := a.itunes.enrich(a.ctx, []AppInfoDTO{dto})
+			enriched := a.itunes.enrich(a.ctx, []AppInfoDTO{dto}, country)
 			if len(enriched) > 0 {
 				return enriched[0], nil
 			}
@@ -454,9 +457,9 @@ func (a *App) LookupApp(appID int64, bundleID string, platformValue string) (App
 	if bundleID != "" {
 		dto.Name = bundleID
 	}
-	if enriched := a.itunes.enrich(a.ctx, []AppInfoDTO{dto}); len(enriched) > 0 {
+	if enriched := a.itunes.enrich(a.ctx, []AppInfoDTO{dto}, country); len(enriched) > 0 {
 		dto = enriched[0]
-		if meta, ok := a.itunes.items[appID]; ok && meta.ArtistName != "" && dto.Name == fmt.Sprintf("App #%d", appID) {
+		if meta, ok := a.itunes.get(country, appID); ok && meta.ArtistName != "" && dto.Name == fmt.Sprintf("App #%d", appID) {
 			dto.Developer = meta.ArtistName
 		}
 	}
@@ -494,7 +497,8 @@ func (a *App) Search(term string, platformValue string, limit int64) (SearchResu
 	for i, item := range out.Results {
 		dtos[i] = toAppDTO(item)
 	}
-	enriched := a.itunes.enrich(a.ctx, dtos)
+	country := countryFromStorefront(info.Account.StoreFront)
+	enriched := a.itunes.enrich(a.ctx, dtos, country)
 	return SearchResultDTO{Count: out.Count, Apps: enriched}, nil
 }
 
@@ -631,7 +635,8 @@ func (a *App) SearchPurchases(query string, page int, maxResults int, platformVa
 	}
 
 	pageSlice := filtered[start:end]
-	enriched := a.itunes.enrich(a.ctx, pageSlice)
+	country := countryFromStorefront(acc.StoreFront)
+	enriched := a.itunes.enrich(a.ctx, pageSlice, country)
 	return PurchasesResultDTO{
 		Count:      len(enriched),
 		TotalCount: total,
@@ -714,6 +719,7 @@ func (a *App) GetVersionMetadata(appID int64, bundleID string, externalVersionID
 		ExternalVersionID: externalVersionID,
 		DisplayVersion:    out.DisplayVersion,
 		ReleaseDate:       out.ReleaseDate.Format(time.RFC3339),
+		SizeBytes:         out.SizeBytes,
 	}, nil
 }
 

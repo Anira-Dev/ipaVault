@@ -83,6 +83,7 @@ export interface VersionMetadata {
   externalVersionID: string;
   displayVersion: string;
   releaseDate: string;
+  sizeBytes?: number;
 }
 
 export type DownloadStatus =
@@ -400,13 +401,16 @@ export const DEMO_APPS: AppInfo[] = [
   },
 ];
 
-export const DEMO_VERSIONS: Record<string, Array<{ id: string; display: string; date: string }>> = {
+export const DEMO_VERSIONS: Record<
+  string,
+  Array<{ id: string; display: string; date: string; sizeBytes: number }>
+> = {
   default: [
-    { id: '873420194', display: '3.21.4', date: '2026-11-12T10:00:00Z' },
-    { id: '871194022', display: '3.21.3', date: '2026-09-24T10:00:00Z' },
-    { id: '868901445', display: '3.21.0', date: '2026-07-08T10:00:00Z' },
-    { id: '864209110', display: '3.20.5', date: '2026-04-19T10:00:00Z' },
-    { id: '859881203', display: '3.20.0', date: '2026-01-30T10:00:00Z' },
+    { id: '873420194', display: '3.21.4', date: '2026-11-12T10:00:00Z', sizeBytes: 44040192 },
+    { id: '871194022', display: '3.21.3', date: '2026-09-24T10:00:00Z', sizeBytes: 43201331 },
+    { id: '868901445', display: '3.21.0', date: '2026-07-08T10:00:00Z', sizeBytes: 41943040 },
+    { id: '864209110', display: '3.20.5', date: '2026-04-19T10:00:00Z', sizeBytes: 39845888 },
+    { id: '859881203', display: '3.20.0', date: '2026-01-30T10:00:00Z', sizeBytes: 38168166 },
   ],
 };
 
@@ -433,10 +437,16 @@ export function formatDate(iso?: string): string {
   });
 }
 
+const FREE_PRICE_RE = /^(free|免费|免費|無料|무료|kostenlos|gratuit|gratis)$/i;
+
 export function formatPrice(app: AppInfo): string {
-  if (app.formattedPrice) return app.formattedPrice;
+  const formatted = app.formattedPrice?.trim();
+  if ((!app.price || app.price === 0) && (!formatted || FREE_PRICE_RE.test(formatted))) {
+    return 'Free';
+  }
+  if (formatted) return formatted;
   if (!app.price || app.price === 0) return 'Free';
-  return `$${app.price.toFixed(2)}`;
+  return app.price.toFixed(2);
 }
 
 const COUNTRY_NAMES_ZH: Record<string, string> = {

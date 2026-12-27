@@ -19,6 +19,7 @@ type GetVersionMetadataInput struct {
 type GetVersionMetadataOutput struct {
 	DisplayVersion string
 	ReleaseDate    time.Time
+	SizeBytes      int64
 }
 
 func (t *appstore) GetVersionMetadata(input GetVersionMetadataInput) (GetVersionMetadataOutput, error) {

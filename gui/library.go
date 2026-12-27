@@ -224,7 +224,13 @@ func (a *App) ListLocalPackages() ([]LocalPackageDTO, error) {
 			}
 		}
 		if len(needIDLookup) > 0 {
-			enriched := a.itunes.enrich(a.ctx, needIDLookup)
+			activeCountry := ""
+			if store, sErr := a.ensureStore(); sErr == nil {
+				if info, aErr := store.AccountInfo(); aErr == nil {
+					activeCountry = countryFromStorefront(info.Account.StoreFront)
+				}
+			}
+			enriched := a.itunes.enrich(a.ctx, needIDLookup, activeCountry)
 			byID := make(map[int64]string, len(enriched))
 			for _, item := range enriched {
 				if item.ArtworkURL != "" {
@@ -443,7 +449,7 @@ func (c *itunesCache) lookupByBundleID(ctx context.Context, bundleID string) (it
 			}
 			c.byBundle[bundleID] = item
 			if item.TrackID > 0 {
-				c.items[item.TrackID] = item
+				c.items[itunesCacheKey{country: normalizeCountryCode(country), id: item.TrackID}] = item
 			}
 			c.mu.Unlock()
 			return item, true

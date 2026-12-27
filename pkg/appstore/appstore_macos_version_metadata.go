@@ -59,7 +59,16 @@ func (t *appstore) readVersionMetadataFromMacPackage(ctx context.Context, item d
 
 	defer archive.Close()
 
-	return macPreflightVersionMetadata(&archive.Reader, bundleID)
+	meta, err := macPreflightVersionMetadata(&archive.Reader, bundleID)
+	if err != nil {
+		return versionMetadata{}, err
+	}
+	if item.URL != "" {
+		if sz, sErr := remoteFileSize(t.httpClient, item.URL); sErr == nil && sz > 0 {
+			meta.SizeBytes = sz
+		}
+	}
+	return meta, nil
 }
 
 // readVersionMetadataFromMacPackageStream streams and FairPlay-decrypts an
@@ -118,14 +127,22 @@ func (t *appstore) readVersionMetadataFromMacPackageStream(ctx context.Context, 
 	_, decryptErr := decrypter.Decrypt(streamCtx, collector, res.Body)
 
 	if collector.done {
-		return collector.metadata, collector.metaErr
+		meta := collector.metadata
+		if res.ContentLength > 0 {
+			meta.SizeBytes = res.ContentLength
+		}
+		return meta, collector.metaErr
 	}
 
 	if decryptErr != nil {
 		return versionMetadata{}, fmt.Errorf("failed to decrypt macOS package: %w", decryptErr)
 	}
 
-	return collector.finish()
+	meta, err := collector.finish()
+	if err == nil && res.ContentLength > 0 {
+		meta.SizeBytes = res.ContentLength
+	}
+	return meta, err
 }
 
 type byteSpan struct {

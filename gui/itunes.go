@@ -23,32 +23,62 @@ type itunesItem struct {
 	FileSizeBytes     string  `json:"fileSizeBytes"`
 	Description       string  `json:"description"`
 	FormattedPrice    string  `json:"formattedPrice"`
+	Price             float64 `json:"price"`
+	Currency          string  `json:"currency"`
 }
 
 type itunesResponse struct {
 	Results []itunesItem `json:"results"`
 }
 
+type itunesCacheKey struct {
+	country string
+	id      int64
+}
+
 type itunesCache struct {
 	mu       sync.RWMutex
-	items    map[int64]itunesItem
+	items    map[itunesCacheKey]itunesItem
 	byBundle map[string]itunesItem
 }
 
 func newItunesCache() *itunesCache {
 	return &itunesCache{
-		items:    make(map[int64]itunesItem),
+		items:    make(map[itunesCacheKey]itunesItem),
 		byBundle: make(map[string]itunesItem),
 	}
+}
+
+func normalizeCountryCode(country string) string {
+	return strings.ToLower(strings.TrimSpace(country))
+}
+
+func (c *itunesCache) get(country string, id int64) (itunesItem, bool) {
+	cc := normalizeCountryCode(country)
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	if item, ok := c.items[itunesCacheKey{country: cc, id: id}]; ok {
+		return item, true
+	}
+	for _, fallback := range []string{"us", "cn", ""} {
+		if fallback == cc {
+			continue
+		}
+		if item, ok := c.items[itunesCacheKey{country: fallback, id: id}]; ok {
+			return item, true
+		}
+	}
+	return itunesItem{}, false
 }
 
 func (c *itunesCache) fetchBatch(ctx context.Context, ids []string, country string) {
 	reqCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
 	defer cancel()
 
+	cc := normalizeCountryCode(country)
 	url := fmt.Sprintf("https://itunes.apple.com/lookup?id=%s", strings.Join(ids, ","))
-	if country != "" {
-		url += "&country=" + country
+	if cc != "" {
+		url += "&country=" + cc
 	}
 	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, url, nil)
 	if err != nil {
@@ -67,21 +97,86 @@ func (c *itunesCache) fetchBatch(ctx context.Context, ids []string, country stri
 		c.mu.Lock()
 		for _, item := range parsed.Results {
 			if item.TrackID > 0 {
-				c.items[item.TrackID] = item
+				c.items[itunesCacheKey{country: cc, id: item.TrackID}] = item
 			}
 		}
 		c.mu.Unlock()
 	}
 }
 
-func (c *itunesCache) enrich(ctx context.Context, apps []AppInfoDTO) []AppInfoDTO {
+func formatStorefrontPrice(price float64, currency string, country string) string {
+	if price <= 0 {
+		return ""
+	}
+	cur := strings.ToUpper(strings.TrimSpace(currency))
+	cc := normalizeCountryCode(country)
+	if cur == "" {
+		switch cc {
+		case "cn":
+			cur = "CNY"
+		case "jp":
+			cur = "JPY"
+		case "hk":
+			cur = "HKD"
+		case "tw":
+			cur = "TWD"
+		case "gb":
+			cur = "GBP"
+		case "de", "fr", "it", "es", "nl":
+			cur = "EUR"
+		case "kr":
+			cur = "KRW"
+		case "ca":
+			cur = "CAD"
+		case "au":
+			cur = "AUD"
+		case "sg":
+			cur = "SGD"
+		case "us":
+			cur = "USD"
+		}
+	}
+	switch cur {
+	case "CNY":
+		return fmt.Sprintf("¥%.2f", price)
+	case "JPY":
+		return fmt.Sprintf("¥%.0f", price)
+	case "KRW":
+		return fmt.Sprintf("₩%.0f", price)
+	case "TWD":
+		return fmt.Sprintf("NT$%.0f", price)
+	case "HKD":
+		return fmt.Sprintf("HK$%.2f", price)
+	case "GBP":
+		return fmt.Sprintf("£%.2f", price)
+	case "EUR":
+		return fmt.Sprintf("€%.2f", price)
+	case "CAD":
+		return fmt.Sprintf("CA$%.2f", price)
+	case "AUD":
+		return fmt.Sprintf("A$%.2f", price)
+	case "SGD":
+		return fmt.Sprintf("S$%.2f", price)
+	case "USD":
+		return fmt.Sprintf("$%.2f", price)
+	default:
+		if cur != "" {
+			return fmt.Sprintf("%s %.2f", cur, price)
+		}
+		return fmt.Sprintf("%.2f", price)
+	}
+}
+
+func (c *itunesCache) enrich(ctx context.Context, apps []AppInfoDTO, country string) []AppInfoDTO {
+	cc := normalizeCountryCode(country)
+
 	var missing []string
 	seen := make(map[int64]bool)
 
 	c.mu.RLock()
 	for _, a := range apps {
 		if a.ID > 0 && !seen[a.ID] {
-			if _, ok := c.items[a.ID]; !ok {
+			if _, ok := c.items[itunesCacheKey{country: cc, id: a.ID}]; !ok {
 				missing = append(missing, strconv.FormatInt(a.ID, 10))
 				seen[a.ID] = true
 			}
@@ -93,21 +188,32 @@ func (c *itunesCache) enrich(ctx context.Context, apps []AppInfoDTO) []AppInfoDT
 		if len(missing) > 50 {
 			missing = missing[:50]
 		}
-		c.fetchBatch(ctx, missing, "")
+		// Always query the active account's storefront first so prices, currencies,
+		// and localized metadata match the signed-in region.
+		c.fetchBatch(ctx, missing, cc)
 
-		// Fallback to CN storefront for region-exclusive apps not returned by default lookup.
-		var stillMissing []string
-		c.mu.RLock()
-		for _, idStr := range missing {
-			if id, err := strconv.ParseInt(idStr, 10, 64); err == nil {
-				if _, ok := c.items[id]; !ok {
-					stillMissing = append(stillMissing, idStr)
+		// Fallback to alternate storefronts ONLY for artwork/metadata of apps not
+		// listed in the active region (e.g. delisted or cross-region purchases).
+		fallbacks := []string{"us", "cn"}
+		for _, fb := range fallbacks {
+			if fb == cc || (fb == "us" && cc == "") {
+				continue
+			}
+			var stillMissing []string
+			c.mu.RLock()
+			for _, idStr := range missing {
+				if id, err := strconv.ParseInt(idStr, 10, 64); err == nil {
+					_, inPrimary := c.items[itunesCacheKey{country: cc, id: id}]
+					_, inFallback := c.items[itunesCacheKey{country: fb, id: id}]
+					if !inPrimary && !inFallback {
+						stillMissing = append(stillMissing, idStr)
+					}
 				}
 			}
-		}
-		c.mu.RUnlock()
-		if len(stillMissing) > 0 {
-			c.fetchBatch(ctx, stillMissing, "cn")
+			c.mu.RUnlock()
+			if len(stillMissing) > 0 {
+				c.fetchBatch(ctx, stillMissing, fb)
+			}
 		}
 	}
 
@@ -117,7 +223,23 @@ func (c *itunesCache) enrich(ctx context.Context, apps []AppInfoDTO) []AppInfoDT
 	out := make([]AppInfoDTO, len(apps))
 	for i, a := range apps {
 		out[i] = a
-		if meta, ok := c.items[a.ID]; ok {
+
+		meta, exactMatch := c.items[itunesCacheKey{country: cc, id: a.ID}]
+		hasMeta := exactMatch
+		if !hasMeta {
+			for _, fb := range []string{"us", "cn", ""} {
+				if fb == cc {
+					continue
+				}
+				if candidate, ok := c.items[itunesCacheKey{country: fb, id: a.ID}]; ok {
+					meta = candidate
+					hasMeta = true
+					break
+				}
+			}
+		}
+
+		if hasMeta {
 			artwork := meta.ArtworkUrl512
 			if artwork == "" {
 				artwork = meta.ArtworkUrl100
@@ -131,10 +253,20 @@ func (c *itunesCache) enrich(ctx context.Context, apps []AppInfoDTO) []AppInfoDT
 			out[i].Rating = meta.AverageUserRating
 			out[i].RatingCount = meta.UserRatingCount
 			out[i].Description = meta.Description
-			out[i].FormattedPrice = meta.FormattedPrice
 			if sz, err := strconv.ParseInt(meta.FileSizeBytes, 10, 64); err == nil {
 				out[i].FileSizeBytes = sz
 			}
+			if exactMatch {
+				if meta.FormattedPrice != "" {
+					out[i].FormattedPrice = meta.FormattedPrice
+				} else if meta.Price > 0 {
+					out[i].FormattedPrice = formatStorefrontPrice(meta.Price, meta.Currency, cc)
+				}
+			}
+		}
+
+		if out[i].FormattedPrice == "" && out[i].Price > 0 {
+			out[i].FormattedPrice = formatStorefrontPrice(out[i].Price, "", cc)
 		}
 	}
 	return out
