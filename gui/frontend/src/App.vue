@@ -12,6 +12,7 @@ import {
   FolderOpen,
   Hash,
   History,
+  Info,
   ListChecks,
   Loader2,
   Maximize2,
@@ -41,6 +42,7 @@ import BatchDownloadSheet from './components/BatchDownloadSheet.vue';
 import BookmarkSheet from './components/BookmarkSheet.vue';
 import DirectDownloadSheet from './components/DirectDownloadSheet.vue';
 import InstallSheet from './components/InstallSheet.vue';
+import PackageDetailSheet from './components/PackageDetailSheet.vue';
 import SettingsSheet from './components/SettingsSheet.vue';
 import SignInSheet from './components/SignInSheet.vue';
 import appIconUrl from './assets/appicon.png';
@@ -179,6 +181,7 @@ const logFilter = ref<'all' | LogCategory>('all');
 
 // Modals & sheets
 const selectedApp = ref<AppInfo | null>(null);
+const inspectedPackagePath = ref<string | null>(null);
 const showSignIn = ref(false);
 const showSettings = ref(false);
 const showDirectDownload = ref(false);
@@ -525,6 +528,23 @@ async function handleDeleteLocalPackage(pkg: LocalPackage) {
     notify(t('downloads.deletedPackage', { name: pkg.fileName }));
   } catch (err) {
     notify(err instanceof Error ? err.message : t('downloads.failed'));
+  }
+}
+
+async function handleViewAppFromPackage(payload: {
+  appId?: number;
+  bundleID?: string;
+  platform?: string;
+}) {
+  inspectedPackagePath.value = null;
+  if (!isNative) return;
+  const targetPlatform = (payload.platform || platform.value || 'iphone') as Platform;
+  try {
+    const app = await wailsBridge.lookupApp(payload.appId || 0, payload.bundleID || '', targetPlatform);
+    platform.value = targetPlatform;
+    selectedApp.value = app;
+  } catch (err) {
+    notify(err instanceof Error ? err.message : t('search.unavailableTitle'));
   }
 }
 
@@ -1790,6 +1810,16 @@ watch(platform, () => {
                       <template v-else-if="task.status === 'completed'">
                         <CheckCircle2 :size="16" style="color: var(--green)" aria-hidden="true" />
                         <button
+                          v-if="isNative && task.outputPath"
+                          type="button"
+                          class="icon-btn"
+                          :aria-label="t('downloads.inspectPackage')"
+                          :title="t('downloads.inspectPackage')"
+                          @click="inspectedPackagePath = task.outputPath"
+                        >
+                          <Info :size="15" />
+                        </button>
+                        <button
                           v-if="isNative && task.outputPath && task.outputPath.toLowerCase().endsWith('.ipa')"
                           type="button"
                           class="btn btn--prominent"
@@ -1832,7 +1862,12 @@ watch(platform, () => {
                   {{ t('downloads.localSection') }} ({{ localPackages.length }})
                 </div>
                 <div class="list">
-                  <div v-for="pkg in localPackages" :key="pkg.path" class="list-row">
+                  <div
+                    v-for="pkg in localPackages"
+                    :key="pkg.path"
+                    class="list-row list-row--interactive"
+                    @click="inspectedPackagePath = pkg.path"
+                  >
                     <AppIcon
                       :name="pkg.appName"
                       :artwork-url="pkg.artworkUrl"
@@ -1853,10 +1888,19 @@ watch(platform, () => {
                     </div>
                     <div class="list-row__trailing">
                       <button
+                        type="button"
+                        class="icon-btn"
+                        :aria-label="t('downloads.inspectPackage')"
+                        :title="t('downloads.inspectPackage')"
+                        @click.stop="inspectedPackagePath = pkg.path"
+                      >
+                        <Info :size="15" />
+                      </button>
+                      <button
                         v-if="pkg.ext === '.ipa'"
                         type="button"
                         class="btn btn--prominent"
-                        @click="openInstallSheet(pkg.path, pkg.appName)"
+                        @click.stop="openInstallSheet(pkg.path, pkg.appName)"
                       >
                         <Smartphone :size="14" />
                         {{ t('downloads.installToDevice') }}
@@ -1864,7 +1908,7 @@ watch(platform, () => {
                       <button
                         type="button"
                         class="btn btn--tinted"
-                        @click="wailsBridge.revealFile(pkg.path)"
+                        @click.stop="wailsBridge.revealFile(pkg.path)"
                       >
                         {{ t('downloads.showInFolder') }}
                       </button>
@@ -1873,7 +1917,7 @@ watch(platform, () => {
                         class="icon-btn"
                         :aria-label="t('downloads.deletePackage')"
                         :title="t('downloads.deletePackage')"
-                        @click="handleDeleteLocalPackage(pkg)"
+                        @click.stop="handleDeleteLocalPackage(pkg)"
                       >
                         <Trash2 :size="14" />
                       </button>
@@ -2208,6 +2252,22 @@ watch(platform, () => {
       :default-platform="platform"
       @close="showBatchDownload = false"
       @enqueue="handleBatchEnqueue"
+    />
+
+    <!-- Package Inspector Sheet -->
+    <PackageDetailSheet
+      v-if="inspectedPackagePath"
+      :file-path="inspectedPackagePath"
+      :privacy-mode="settings.privacyMode"
+      @close="inspectedPackagePath = null"
+      @install="
+        (payload) => {
+          inspectedPackagePath = null;
+          openInstallSheet(payload.ipaPath, payload.appName);
+        }
+      "
+      @view-app="handleViewAppFromPackage"
+      @notify="notify"
     />
 
     <!-- Settings Sheet -->

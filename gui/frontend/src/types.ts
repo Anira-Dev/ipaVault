@@ -232,6 +232,43 @@ export interface LocalPackage {
   platform?: Platform;
 }
 
+export interface PackageEntry {
+  path: string;
+  sizeBytes: number;
+  isDir?: boolean;
+}
+
+export interface PackageDetail {
+  fileName: string;
+  path: string;
+  ext: string;
+  sizeBytes: number;
+  modifiedAt: string;
+  appName: string;
+  bundleID?: string;
+  appId?: number;
+  artworkUrl?: string;
+  platform?: Platform;
+  clientLabel?: string;
+  storeVersion?: string;
+  bundleVersion?: string;
+  buildNumber?: string;
+  externalVersionID?: string;
+  appleId?: string;
+  appleIdMasked?: string;
+  purchaseDate?: string;
+  artistName?: string;
+  genre?: string;
+  supportedDevices?: string[];
+  minimumOSVersion?: string;
+  sdkName?: string;
+  xcodeVersion?: string;
+  hasFairPlaySinf: boolean;
+  hasStoreMetadata: boolean;
+  entryCount: number;
+  entries?: PackageEntry[];
+}
+
 export interface IpatoolBridge {
   getSystemInfo: () => Promise<{ platform: string; isDark: boolean }>;
   getSettings: () => Promise<AppSettings>;

@@ -14,6 +14,7 @@ import type {
   LogEntry,
   LoginPayload,
   LoginResponse,
+  PackageDetail,
   Platform,
   PurchasesResult,
   SearchResult,
@@ -66,6 +67,7 @@ interface WailsAppBindings {
   CancelDownload: (taskID: string) => Promise<boolean>;
   ClearFinishedDownloads: () => Promise<DownloadTask[]>;
   ListLocalPackages: () => Promise<LocalPackage[]>;
+  InspectLocalPackage: (filePath: string) => Promise<PackageDetail>;
   DeleteLocalPackage: (filePath: string) => Promise<void>;
   ListConnectedDevices: () => Promise<AppleDevice[]>;
   PickLocalIPA: () => Promise<string>;
@@ -297,6 +299,10 @@ export const wailsBridge = {
   async listLocalPackages(): Promise<LocalPackage[]> {
     if (!isWailsRuntime()) return [];
     return getApp().ListLocalPackages();
+  },
+
+  async inspectLocalPackage(filePath: string): Promise<PackageDetail> {
+    return getApp().InspectLocalPackage(filePath);
   },
 
   async deleteLocalPackage(filePath: string): Promise<void> {

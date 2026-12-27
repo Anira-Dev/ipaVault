@@ -1,12 +1,17 @@
 package main
 
 import (
+	"archive/zip"
 	"bytes"
 	"image"
 	"image/color"
 	"image/png"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"howett.net/plist"
 )
 
 func TestSanitizeLogText(t *testing.T) {
@@ -150,5 +155,73 @@ func TestItunesCacheStorefrontIsolation(t *testing.T) {
 	cnApps := cache.enrich(t.Context(), []AppInfoDTO{{ID: 1016278016, Price: 98}}, "CN")
 	if cnApps[0].FormattedPrice != "¥98.00" {
 		t.Fatalf("expected CN price ¥98.00, got %q", cnApps[0].FormattedPrice)
+	}
+}
+
+func TestPackageMetadataFormattersAndInspectIPA(t *testing.T) {
+	if got := formatDTSDK("iphoneos27.2", "24B8118"); got != "iOS 27.2 (24B8118)" {
+		t.Fatalf("unexpected SDK format: %q", got)
+	}
+	if got := formatDTXcode("2720", "27B52"); got != "Xcode 27.2 (27B52)" {
+		t.Fatalf("unexpected Xcode format: %q", got)
+	}
+	if got := formatDTXcode("1621", "16C5032a"); got != "Xcode 16.2.1 (16C5032a)" {
+		t.Fatalf("unexpected Xcode patch format: %q", got)
+	}
+
+	tmpDir := t.TempDir()
+	ipaPath := filepath.Join(tmpDir, "Sample.ipa")
+	f, err := os.Create(ipaPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	zw := zip.NewWriter(f)
+
+	metaBytes, _ := plist.Marshal(map[string]any{
+		"itemName":                          "彩云天气Pro",
+		"softwareVersionBundleId":           "net.colorfulclouds.app.pro",
+		"bundleShortVersionString":          "7.65.0",
+		"softwareVersionExternalIdentifier": int64(896464267),
+		"itemId":                            int64(1016278016),
+		"appleId":                           "ecdemo@icloud.com",
+	}, plist.XMLFormat)
+	w1, _ := zw.Create("iTunesMetadata.plist")
+	_, _ = w1.Write(metaBytes)
+
+	infoBytes, _ := plist.Marshal(map[string]any{
+		"CFBundleIdentifier":         "net.colorfulclouds.app.pro",
+		"CFBundleShortVersionString": "7.65.0",
+		"CFBundleVersion":            "10",
+		"MinimumOSVersion":           "15.0",
+		"UIDeviceFamily":             []int{1, 2},
+		"DTSDKName":                  "iphoneos27.2",
+		"DTSDKBuild":                 "24B8118",
+		"DTXcode":                    "2720",
+		"DTXcodeBuild":               "27B52",
+	}, plist.XMLFormat)
+	w2, _ := zw.Create("Payload/Weather.app/Info.plist")
+	_, _ = w2.Write(infoBytes)
+
+	w3, _ := zw.Create("Payload/Weather.app/SC_Info/Weather.sinf")
+	_, _ = w3.Write([]byte("sinf"))
+
+	_ = zw.Close()
+	_ = f.Close()
+
+	detail, err := inspectPackageFile(ipaPath)
+	if err != nil {
+		t.Fatalf("inspectPackageFile failed: %v", err)
+	}
+	if detail.AppName != "彩云天气Pro" || detail.BuildNumber != "10" || detail.ExternalVersionID != "896464267" {
+		t.Fatalf("unexpected detail: %+v", detail)
+	}
+	if detail.AppleIDMasked != "ec***@icloud.com" {
+		t.Fatalf("expected masked apple id, got %q", detail.AppleIDMasked)
+	}
+	if detail.SDKName != "iOS 27.2 (24B8118)" || detail.XcodeVersion != "Xcode 27.2 (27B52)" {
+		t.Fatalf("unexpected build info: sdk=%q xcode=%q", detail.SDKName, detail.XcodeVersion)
+	}
+	if !detail.HasFairPlaySinf || !detail.HasStoreMetadata || len(detail.SupportedDevices) != 2 {
+		t.Fatalf("unexpected flags/devices: sinf=%v meta=%v devices=%v", detail.HasFairPlaySinf, detail.HasStoreMetadata, detail.SupportedDevices)
 	}
 }
