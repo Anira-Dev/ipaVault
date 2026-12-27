@@ -45,6 +45,45 @@ jobs:
         run: |
           $version = "${{ github.ref_name }}" -replace '^gui-v', ''
           if (-not $version -or $version -eq 'main') { $version = '1.0.0' }
+          $winVer = if ($version -match '^\d+\.\d+\.\d+$') { "$version.0" } else { '1.0.0.0' }
+
+          # Dynamically embed tag version & icon into Windows PE resources (no manual bumps needed)
+          $winresCfg = @{
+            RT_GROUP_ICON = @{ APP = @{ "0000" = "build/windows/icon.ico" } }
+            RT_MANIFEST = @{
+              "#1" = @{
+                "0409" = @{
+                  identity = @{ name = "ipaVault"; version = $winVer }
+                  description = "ipaVault"
+                  "minimum-os" = "win10"
+                  "execution-level" = "as invoker"
+                  "dpi-awareness" = "system"
+                }
+              }
+            }
+            RT_VERSION = @{
+              "#1" = @{
+                "0000" = @{
+                  fixed = @{ file_version = $winVer; product_version = $winVer }
+                  info = @{
+                    "0409" = @{
+                      CompanyName = "Anira-Dev"
+                      FileDescription = "ipaVault - Native App Store Package Vault"
+                      FileVersion = $version
+                      InternalName = "ipaVault"
+                      LegalCopyright = "MITNC-1.0"
+                      OriginalFilename = "ipaVault.exe"
+                      ProductName = "ipaVault"
+                      ProductVersion = $version
+                    }
+                  }
+                }
+              }
+            }
+          } | ConvertTo-Json -Depth 10
+          [System.IO.File]::WriteAllText((Join-Path (Get-Location) "winres-ci.json"), $winresCfg, (New-Object System.Text.UTF8Encoding $false))
+          go run github.com/tc-hib/go-winres@latest make --in winres-ci.json --arch amd64
+          Remove-Item -Force winres-ci.json
 
           New-Item -ItemType Directory -Force build/bin, ../release-assets | Out-Null
           go build -tags "desktop,production" -ldflags "-w -s -H windowsgui -X main.appVersion=$version" -o build/bin/ipaVault.exe .
