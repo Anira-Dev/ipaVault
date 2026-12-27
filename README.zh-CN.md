@@ -5,7 +5,7 @@
 <h1 align="center">ipatool-gui</h1>
 
 <p align="center">
-  基于 <a href="https://github.com/majd/ipatool"><code>ipatool</code></a> 的原生跨平台桌面客户端，采用 <strong>Wails v2 (Go) + 纯 Vue 3</strong> 构建，严格遵循 <strong>Apple Human Interface Guidelines（Liquid Glass）</strong> 设计规范。
+  基于 <a href="https://github.com/majd/ipatool"><code>ipatool</code></a> 的原生跨平台桌面客户端，采用 <strong>Wails v2 (Go) + 纯 Vue 3</strong> 构建，参考 <strong>Apple Human Interface Guidelines（HIG）</strong> 设计规范打造。
 </p>
 
 <p align="center">
@@ -127,7 +127,7 @@ go build -o ipatool .
 - [**majd/ipatool**](https://github.com/majd/ipatool) — 提供强大的 App Store 认证、搜索、已购列表、历史版本查询以及 `.ipa` / macOS `.pkg` 原生解密下载核心；
 - [**wailsapp/wails**](https://github.com/wailsapp/wails) — 轻量优雅的 Go + Web 前端原生桌面应用框架；
 - [**danielpaulus/go-ios**](https://github.com/danielpaulus/go-ios) — 纯 Go 实现的 `usbmuxd` / AFC / `installation_proxy` 协议库，支撑跨平台直连 Apple 设备原生安装；
-- [**dickwu/apple-design-skill**](https://github.com/dickwu/apple-design-skill) — 提供 Apple Human Interface Guidelines、Liquid Glass 设计规范与 WCAG 对比度审计工具。
+- [**dickwu/apple-design-skill**](https://github.com/dickwu/apple-design-skill) — 提供 Apple Human Interface Guidelines 设计规范参考与 WCAG 对比度审计工具。
 
 ---
 

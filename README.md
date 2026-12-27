@@ -5,7 +5,7 @@
 <h1 align="center">ipatool-gui</h1>
 
 <p align="center">
-  A lightweight, native cross-platform desktop GUI for <a href="https://github.com/majd/ipatool"><code>ipatool</code></a>, built with <strong>Wails v2 (Go) + Vue 3</strong> and designed following <strong>Apple Human Interface Guidelines (Liquid Glass)</strong>.
+  A lightweight, native cross-platform desktop GUI for <a href="https://github.com/majd/ipatool"><code>ipatool</code></a>, built with <strong>Wails v2 (Go) + Vue 3</strong> and designed following <strong>Apple Human Interface Guidelines (HIG)</strong>.
 </p>
 
 <p align="center">
@@ -42,7 +42,7 @@
 
 ## Features
 
-- **Apple HIG + Liquid Glass Desktop UI**
+- **Apple HIG Desktop UI**
   - Powered by **Wails v2 + Vue 3 + TypeScript**, using the OS native WebView (`WKWebView` / `WebView2` / `WebKitGTK`) for a lightweight, low-memory standalone binary.
   - Frameless integrated window chrome on Windows 11 (Mica) and native `TitleBarHiddenInset` vibrancy on macOS; automatic system Light/Dark Mode with WCAG AA (≥ 4.5:1) verified semantic colors.
   - Pixel-accurate transparent border trimming for crisp, uniformly aligned macOS and iOS App Store icons.
@@ -127,7 +127,7 @@ This project would not be possible without these upstream open-source projects:
 - [**majd/ipatool**](https://github.com/majd/ipatool) — The upstream Go core that powers App Store authentication, search, purchase history, version lookup, and native `.ipa` / macOS `.pkg` decryption and downloads.
 - [**wailsapp/wails**](https://github.com/wailsapp/wails) — Lightweight Go + Web frontend desktop application framework.
 - [**danielpaulus/go-ios**](https://github.com/danielpaulus/go-ios) — Pure-Go `usbmuxd` / AFC / `installation_proxy` implementation enabling cross-platform USB installation on Apple devices.
-- [**dickwu/apple-design-skill**](https://github.com/dickwu/apple-design-skill) — Apple Human Interface Guidelines & Liquid Glass design reference and WCAG contrast verification tooling.
+- [**dickwu/apple-design-skill**](https://github.com/dickwu/apple-design-skill) — Apple Human Interface Guidelines design reference and WCAG contrast verification tooling.
 
 ---
 
