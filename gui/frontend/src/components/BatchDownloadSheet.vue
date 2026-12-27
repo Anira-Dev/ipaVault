@@ -14,6 +14,7 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+const backdropDown = ref(false);
 
 const rawText = ref('');
 const platform = ref<Platform>(props.defaultPlatform || 'iphone');
@@ -57,7 +58,8 @@ function handleEnqueue() {
     role="dialog"
     aria-modal="true"
     aria-labelledby="batch-title"
-    @click.self="emit('close')"
+    @mousedown="backdropDown = $event.target === $event.currentTarget"
+    @click.self="backdropDown && emit('close')"
   >
     <div class="sheet">
       <div class="sheet__header glass">

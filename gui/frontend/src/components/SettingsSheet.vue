@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ref } from 'vue';
 import { FolderOpen, X } from 'lucide-vue-next';
 import { wailsBridge } from '../bridge';
 import { useI18n } from '../i18n';
@@ -22,6 +23,7 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+const backdropDown = ref(false);
 
 const languageOptions: Array<{ value: LanguagePreference; labelKey: 'settings.langAuto' | 'settings.langZh' | 'settings.langEn' }> = [
   { value: 'auto', labelKey: 'settings.langAuto' },
@@ -47,7 +49,8 @@ async function handleOpenFolder() {
     role="dialog"
     aria-modal="true"
     aria-labelledby="settings-title"
-    @click.self="emit('close')"
+    @mousedown="backdropDown = $event.target === $event.currentTarget"
+    @click.self="backdropDown && emit('close')"
   >
     <div class="sheet">
       <div class="sheet__header glass">

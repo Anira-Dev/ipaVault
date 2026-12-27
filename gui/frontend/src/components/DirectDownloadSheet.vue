@@ -16,6 +16,7 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+const backdropDown = ref(false);
 
 const appIdText = ref('');
 const bundleID = ref('');
@@ -85,7 +86,8 @@ async function handleDownload() {
     role="dialog"
     aria-modal="true"
     aria-labelledby="direct-title"
-    @click.self="emit('close')"
+    @mousedown="backdropDown = $event.target === $event.currentTarget"
+    @click.self="backdropDown && emit('close')"
   >
     <div class="sheet">
       <div class="sheet__header glass">

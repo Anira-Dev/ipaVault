@@ -20,6 +20,7 @@ const emit = defineEmits<{
 }>();
 
 const { t, locale } = useI18n();
+const backdropDown = ref(false);
 
 const profiles = ref<AccountProfile[]>([]);
 const loadingProfiles = ref(false);
@@ -174,7 +175,8 @@ onMounted(loadProfiles);
     role="dialog"
     aria-modal="true"
     aria-labelledby="signin-title"
-    @click.self="emit('close')"
+    @mousedown="backdropDown = $event.target === $event.currentTarget"
+    @click.self="backdropDown && emit('close')"
   >
     <div class="sheet">
       <div class="sheet__header glass">

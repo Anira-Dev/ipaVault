@@ -18,6 +18,7 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+const backdropDown = ref(false);
 
 const selectedUdid = ref('');
 const blockUpdates = ref(false);
@@ -51,7 +52,8 @@ function handleConfirm() {
     role="dialog"
     aria-modal="true"
     aria-labelledby="install-title"
-    @click.self="emit('close')"
+    @mousedown="backdropDown = $event.target === $event.currentTarget"
+    @click.self="backdropDown && emit('close')"
   >
     <div class="sheet">
       <div class="sheet__header glass">

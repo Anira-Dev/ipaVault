@@ -44,6 +44,7 @@ const emit = defineEmits<{
 }>();
 
 const { t, locale } = useI18n();
+const backdropDown = ref(false);
 
 const versionIds = ref<string[]>([]);
 const visibleCount = ref(20);
@@ -199,7 +200,8 @@ watch(
     role="dialog"
     aria-modal="true"
     aria-labelledby="inspector-title"
-    @click.self="emit('close')"
+    @mousedown="backdropDown = $event.target === $event.currentTarget"
+    @click.self="backdropDown && emit('close')"
   >
     <div class="sheet sheet--detail">
       <div class="sheet__header glass">

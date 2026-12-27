@@ -14,6 +14,7 @@ const emit = defineEmits<{
 }>();
 
 const { t, locale } = useI18n();
+const backdropDown = ref(false);
 
 const appName = ref(props.initial?.appName ?? '');
 const bundleID = ref(props.initial?.bundleID ?? '');
@@ -54,7 +55,8 @@ function handleSubmit() {
     role="dialog"
     aria-modal="true"
     aria-labelledby="bookmark-sheet-title"
-    @click.self="emit('close')"
+    @mousedown="backdropDown = $event.target === $event.currentTarget"
+    @click.self="backdropDown && emit('close')"
   >
     <div class="sheet">
       <div class="sheet__header glass">

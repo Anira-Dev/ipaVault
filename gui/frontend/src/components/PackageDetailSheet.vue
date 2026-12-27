@@ -31,6 +31,7 @@ const emit = defineEmits<{
 }>();
 
 const { t, locale } = useI18n();
+const backdropDown = ref(false);
 
 const loading = ref(true);
 const error = ref('');
@@ -113,7 +114,8 @@ watch(() => props.filePath, loadPackage);
     role="dialog"
     aria-modal="true"
     aria-labelledby="pkg-inspector-title"
-    @click.self="emit('close')"
+    @mousedown="backdropDown = $event.target === $event.currentTarget"
+    @click.self="backdropDown && emit('close')"
   >
     <div class="sheet sheet--detail">
       <div class="sheet__header glass">
