@@ -1,8 +1,14 @@
 <script setup lang="ts">
-import { ref } from 'vue';
-import { Bookmark, X } from 'lucide-vue-next';
+import { computed, ref } from 'vue';
+import { Bookmark, Check, X } from 'lucide-vue-next';
 import { useI18n } from '../i18n';
-import { PLATFORM_OPTIONS, type Platform, type VersionBookmark } from '../types';
+import {
+  PLATFORM_OPTIONS,
+  joinBookmarkTags,
+  parseBookmarkTags,
+  type Platform,
+  type VersionBookmark,
+} from '../types';
 
 const props = defineProps<{
   initial?: Partial<VersionBookmark> | null;
@@ -29,9 +35,21 @@ const presetTags = locale.value === 'zh-CN'
   ? ['养老版', '纯净图标', '无广告', '体积小', '经典版']
   : ['Classic', 'Clean Icon', 'No Ads', 'Lightweight', 'Stable'];
 
+const selectedTags = computed(() => parseBookmarkTags(tag.value));
+
+function togglePresetTag(preset: string) {
+  const current = parseBookmarkTags(tag.value);
+  if (current.includes(preset)) {
+    tag.value = joinBookmarkTags(current.filter((tItem) => tItem !== preset));
+  } else {
+    tag.value = joinBookmarkTags([...current, preset]);
+  }
+}
+
 function handleSubmit() {
   if (!appName.value.trim() && !bundleID.value.trim()) return;
   const parsedId = Number(appIdText.value.trim());
+  const normalizedTag = joinBookmarkTags(parseBookmarkTags(tag.value));
   emit('save', {
     id: props.initial?.id ?? '',
     appId: Number.isFinite(parsedId) ? parsedId : 0,
@@ -42,7 +60,7 @@ function handleSubmit() {
     platform: platform.value,
     externalVersionID: externalVersionID.value.trim() || undefined,
     displayVersion: displayVersion.value.trim() || 'latest',
-    tag: tag.value.trim() || undefined,
+    tag: normalizedTag || undefined,
     note: note.value.trim() || undefined,
     createdAt: props.initial?.createdAt ?? '',
   });
@@ -121,8 +139,11 @@ function handleSubmit() {
                 :key="preset"
                 type="button"
                 class="chip"
-                @click="tag = preset"
+                :class="{ 'chip--selected': selectedTags.includes(preset) }"
+                :aria-pressed="selectedTags.includes(preset)"
+                @click="togglePresetTag(preset)"
               >
+                <Check v-if="selectedTags.includes(preset)" :size="12" style="margin-right: 3px; vertical-align: -1px" />
                 {{ preset }}
               </button>
             </div>

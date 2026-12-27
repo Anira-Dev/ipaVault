@@ -54,6 +54,7 @@ import {
   formatCountryRegion,
   formatDate,
   formatPrice,
+  parseBookmarkTags,
   type AccountInfo,
   type AppInfo,
   type AppSettings,
@@ -173,7 +174,7 @@ const installTarget = ref<{ ipaPath: string; appName: string } | null>(null);
 
 // Version Bookmarks state
 const bookmarks = ref<VersionBookmark[]>([]);
-const selectedBookmarkTag = ref('');
+const selectedBookmarkTags = ref<string[]>([]);
 const bookmarkDraft = ref<Partial<VersionBookmark> | null>(null);
 const showBookmarkSheet = ref(false);
 
@@ -293,14 +294,27 @@ const viewTitle = computed(() => {
 const bookmarkTags = computed(() => {
   const set = new Set<string>();
   for (const b of bookmarks.value) {
-    if (b.tag?.trim()) set.add(b.tag.trim());
+    for (const tagItem of parseBookmarkTags(b.tag)) {
+      set.add(tagItem);
+    }
   }
   return Array.from(set);
 });
 
+function toggleBookmarkTagFilter(tagName: string) {
+  if (selectedBookmarkTags.value.includes(tagName)) {
+    selectedBookmarkTags.value = selectedBookmarkTags.value.filter((tItem) => tItem !== tagName);
+  } else {
+    selectedBookmarkTags.value = [...selectedBookmarkTags.value, tagName];
+  }
+}
+
 const filteredBookmarks = computed(() => {
-  if (!selectedBookmarkTag.value) return bookmarks.value;
-  return bookmarks.value.filter((b) => b.tag?.trim() === selectedBookmarkTag.value);
+  if (selectedBookmarkTags.value.length === 0) return bookmarks.value;
+  return bookmarks.value.filter((b) => {
+    const itemTags = parseBookmarkTags(b.tag);
+    return selectedBookmarkTags.value.every((needed) => itemTags.includes(needed));
+  });
 });
 
 const filteredLogs = computed(() => {
@@ -1771,8 +1785,8 @@ watch(platform, () => {
               <div class="segmented" role="group">
                 <button
                   type="button"
-                  :aria-pressed="selectedBookmarkTag === ''"
-                  @click="selectedBookmarkTag = ''"
+                  :aria-pressed="selectedBookmarkTags.length === 0"
+                  @click="selectedBookmarkTags = []"
                 >
                   {{ t('bookmarks.allTags') }}
                 </button>
@@ -1780,8 +1794,8 @@ watch(platform, () => {
                   v-for="tagName in bookmarkTags"
                   :key="tagName"
                   type="button"
-                  :aria-pressed="selectedBookmarkTag === tagName"
-                  @click="selectedBookmarkTag = tagName"
+                  :aria-pressed="selectedBookmarkTags.includes(tagName)"
+                  @click="toggleBookmarkTagFilter(tagName)"
                 >
                   {{ tagName }}
                 </button>
@@ -1818,7 +1832,13 @@ watch(platform, () => {
                     <span v-if="bm.externalVersionID" class="mono"> · #{{ bm.externalVersionID }}</span>
                   </div>
                   <div style="display: flex; align-items: center; gap: 6px; margin-top: 6px; flex-wrap: wrap">
-                    <span v-if="bm.tag" class="tag-pill">{{ bm.tag }}</span>
+                    <span
+                      v-for="tagItem in parseBookmarkTags(bm.tag)"
+                      :key="tagItem"
+                      class="tag-pill"
+                    >
+                      {{ tagItem }}
+                    </span>
                     <span class="status-pill">{{ bm.platform || 'iphone' }}</span>
                   </div>
                 </div>

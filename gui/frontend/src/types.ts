@@ -537,3 +537,21 @@ export function formatCountryRegion(country: string | undefined, locale: 'zh-CN'
   const name = locale === 'zh-CN' ? COUNTRY_NAMES_ZH[code] : COUNTRY_NAMES_EN[code];
   return name ? `${name} (${code})` : code;
 }
+
+export function parseBookmarkTags(raw?: string): string[] {
+  if (!raw) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const part of raw.split(/[,，、]+/)) {
+    const trimmed = part.trim();
+    if (trimmed && !seen.has(trimmed)) {
+      seen.add(trimmed);
+      out.push(trimmed);
+    }
+  }
+  return out;
+}
+
+export function joinBookmarkTags(tags: string[]): string {
+  return parseBookmarkTags(tags.join(',')).join(', ');
+}

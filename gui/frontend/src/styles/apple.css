@@ -1665,3 +1665,10 @@ html[data-kb-nav="true"] .kv-row--button:focus-visible {
   color: var(--label-3);
   flex-shrink: 0;
 }
+
+.chip--selected {
+  background: var(--fill-2);
+  border-color: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
