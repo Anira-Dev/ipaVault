@@ -426,3 +426,17 @@ func TestBackupExportExcludesAccountDataAndRestores(t *testing.T) {
 		t.Fatalf("unexpected restored bookmarks: %+v", restoredBms)
 	}
 }
+
+func TestDefaultDownloadsDir(t *testing.T) {
+	dir := defaultDownloadsDir()
+	if strings.TrimSpace(dir) == "" {
+		t.Fatalf("expected non-empty defaultDownloadsDir")
+	}
+	if strings.HasSuffix(strings.ToLower(dir), "ipatool") {
+		t.Fatalf("expected system Downloads folder directly without ipatool suffix, got %q", dir)
+	}
+	if !filepath.IsAbs(dir) {
+		t.Fatalf("expected absolute system Downloads path, got %q", dir)
+	}
+	t.Logf("detected system Downloads dir: %s", dir)
+}

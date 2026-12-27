@@ -82,7 +82,7 @@ const activeTab = ref<NavTab>('search');
 
 const settings = ref<AppSettings>({
   ipatoolPath: '',
-  downloadDir: '~/Downloads/ipatool',
+  downloadDir: '~/Downloads',
   defaultPlatform: 'iphone',
   autoPurchase: true,
   demoMode: !isNative,

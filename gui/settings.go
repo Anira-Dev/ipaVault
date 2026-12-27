@@ -20,9 +20,8 @@ type AppSettings struct {
 }
 
 func defaultSettings() AppSettings {
-	home, _ := os.UserHomeDir()
 	return AppSettings{
-		DownloadDir:              filepath.Join(home, "Downloads", "ipatool"),
+		DownloadDir:              defaultDownloadsDir(),
 		DefaultPlatform:          "iphone",
 		AutoPurchase:             true,
 		DemoMode:                 false,

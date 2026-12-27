@@ -115,8 +115,10 @@ func parseBackupPayload(raw []byte, current AppSettings) (AppSettings, []Version
 	next := current
 	if parsed.Settings != nil {
 		s := parsed.Settings
-		if strings.TrimSpace(s.DownloadDir) != "" {
+		if isUsableDownloadDir(s.DownloadDir) {
 			next.DownloadDir = strings.TrimSpace(s.DownloadDir)
+		} else if strings.TrimSpace(next.DownloadDir) == "" {
+			next.DownloadDir = defaultDownloadsDir()
 		}
 		if strings.TrimSpace(s.DefaultPlatform) != "" {
 			next.DefaultPlatform = strings.TrimSpace(s.DefaultPlatform)

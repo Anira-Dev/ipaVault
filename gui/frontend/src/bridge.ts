@@ -157,7 +157,7 @@ export const wailsBridge = {
     if (!isWailsRuntime()) {
       return {
         ipatoolPath: '',
-        downloadDir: '~/Downloads/ipatool',
+        downloadDir: '~/Downloads',
         defaultPlatform: 'iphone',
         autoPurchase: true,
         demoMode: true,
