@@ -1,0 +1,205 @@
+name: Upstream Sync Check (majd/ipatool)
+
+on:
+  schedule:
+    # Every Monday at 02:00 UTC (10:00 Beijing Time)
+    - cron: '0 2 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: upstream-sync
+  cancel-in-progress: true
+
+jobs:
+  check-upstream:
+    name: Check & Sync majd/ipatool
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Fetch upstream majd/ipatool
+        id: fetch
+        run: |
+          set -euo pipefail
+          git remote add upstream https://github.com/majd/ipatool.git
+          git fetch upstream main --tags
+
+          BEHIND_COUNT=$(git rev-list --count HEAD..upstream/main)
+          UPSTREAM_SHA=$(git rev-parse --short upstream/main)
+          echo "behind_count=${BEHIND_COUNT}" >> "$GITHUB_OUTPUT"
+          echo "upstream_sha=${UPSTREAM_SHA}" >> "$GITHUB_OUTPUT"
+
+          if [ "${BEHIND_COUNT}" -eq 0 ]; then
+            echo "Already up to date with majd/ipatool (${UPSTREAM_SHA})."
+            exit 0
+          fi
+
+          git log --oneline --no-merges -n 30 HEAD..upstream/main > /tmp/upstream_commits.txt
+          echo "Found ${BEHIND_COUNT} new upstream commit(s) up to ${UPSTREAM_SHA}."
+          cat /tmp/upstream_commits.txt
+
+      - name: Attempt clean merge into sync branch
+        id: merge
+        if: steps.fetch.outputs.behind_count != '0'
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git checkout -B sync/upstream-ipatool origin/main
+
+          if git merge --no-edit upstream/main; then
+            echo "clean_merge=true" >> "$GITHUB_OUTPUT"
+          else
+            git diff --name-only --diff-filter=U > /tmp/conflict_files.txt || true
+            git merge --abort || true
+            echo "clean_merge=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Go (for verification)
+        if: steps.merge.outputs.clean_merge == 'true'
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.sum
+            gui/go.sum
+
+      - name: Set up Node.js (for verification)
+        if: steps.merge.outputs.clean_merge == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: gui/frontend/package-lock.json
+
+      - name: Install Linux WebKitGTK 4.1 dependencies
+        if: steps.merge.outputs.clean_merge == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev pkg-config
+
+      - name: Verify merged build & tests
+        id: verify
+        if: steps.merge.outputs.clean_merge == 'true'
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          (cd gui/frontend && npm ci && npm run typecheck && npm run build)
+          (cd gui && go vet -tags webkit2_41 ./... && go test -tags webkit2_41 -count=1 .)
+
+      - name: Push sync branch & open/update PR (clean merge)
+        if: steps.merge.outputs.clean_merge == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git push --force origin sync/upstream-ipatool
+
+          UPSTREAM_SHA="${{ steps.fetch.outputs.upstream_sha }}"
+          BEHIND_COUNT="${{ steps.fetch.outputs.behind_count }}"
+          VERIFY_STATUS="${{ steps.verify.outcome }}"
+
+          if [ "${VERIFY_STATUS}" = "success" ]; then
+            TEST_BADGE="✅ 自动化类型检查、前端构建与 Go 单元测试全部通过（可直接点击 Merge 合并）。"
+          else
+            TEST_BADGE="⚠️ 代码自动合并无冲突，但自动化编译/测试未通过，建议交给 AI 适配上游接口变更后再合并。"
+          fi
+
+          cat << EOF > /tmp/pr_body.md
+          检测到上游 [\`majd/ipatool\`](https://github.com/majd/ipatool) 有 **${BEHIND_COUNT}** 个新提交（最新 \`${UPSTREAM_SHA}\`），已自动合并到 \`sync/upstream-ipatool\` 分支。
+
+          ### 自动化检查结果
+          ${TEST_BADGE}
+
+          ### 本次包含的上游提交
+          \`\`\`text
+          $(cat /tmp/upstream_commits.txt)
+          \`\`\`
+
+          ### 如何发布新版
+          1. 检查无误后，点击下方 **Merge pull request** 合并到 \`main\`；
+          2. 如需触发 GitHub Actions 打包新 Release，在 Releases 或本地推送一个新标签（如 \`gui-v1.0.3\`）即可。
+          EOF
+
+          EXISTING_PR=$(gh pr list --head sync/upstream-ipatool --state open --json number -q '.[0].number' || true)
+          if [ -n "${EXISTING_PR}" ]; then
+            gh pr edit "${EXISTING_PR}" \
+              --title "chore(upstream): sync majd/ipatool (${UPSTREAM_SHA})" \
+              --body-file /tmp/pr_body.md
+            echo "Updated existing PR #${EXISTING_PR}."
+          else
+            if gh pr create \
+              --base main \
+              --head sync/upstream-ipatool \
+              --title "chore(upstream): sync majd/ipatool (${UPSTREAM_SHA})" \
+              --body-file /tmp/pr_body.md; then
+              echo "Created new sync PR."
+            else
+              # Graceful fallback if "Allow GitHub Actions to create PRs" is disabled in repo settings
+              echo "PR creation disabled in repo settings; opening tracking issue instead."
+              cat << EOF >> /tmp/pr_body.md
+
+          ---
+          > 提示：仓库尚未开启 *Settings → Actions → General → Allow GitHub Actions to create and approve pull requests*，你可以直接点击下方链接一键发起 PR：
+          > https://github.com/${{ github.repository }}/compare/main...sync/upstream-ipatool?expand=1
+          EOF
+              gh label create upstream-sync --color "007aff" --description "Upstream majd/ipatool sync notice" 2>/dev/null || true
+              EXISTING_ISSUE=$(gh issue list --label upstream-sync --state open --json number -q '.[0].number' || true)
+              if [ -n "${EXISTING_ISSUE}" ]; then
+                gh issue edit "${EXISTING_ISSUE}" --title "上游 majd/ipatool 有新更新可合并 (${UPSTREAM_SHA})" --body-file /tmp/pr_body.md
+              else
+                gh issue create --label upstream-sync --title "上游 majd/ipatool 有新更新可合并 (${UPSTREAM_SHA})" --body-file /tmp/pr_body.md
+              fi
+            fi
+          fi
+
+      - name: Open/update tracking Issue when merge conflicts occur
+        if: steps.fetch.outputs.behind_count != '0' && steps.merge.outputs.clean_merge == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          UPSTREAM_SHA="${{ steps.fetch.outputs.upstream_sha }}"
+          BEHIND_COUNT="${{ steps.fetch.outputs.behind_count }}"
+
+          gh label create upstream-sync --color "007aff" --description "Upstream majd/ipatool sync notice" 2>/dev/null || true
+
+          cat << EOF > /tmp/issue_body.md
+          检测到上游 [\`majd/ipatool\`](https://github.com/majd/ipatool) 有 **${BEHIND_COUNT}** 个新提交（最新 \`${UPSTREAM_SHA}\`），自动试合并时存在冲突，因此未自动推送分支。
+
+          ### 冲突文件
+          \`\`\`text
+          $(cat /tmp/conflict_files.txt)
+          \`\`\`
+
+          ### 上游新提交列表
+          \`\`\`text
+          $(cat /tmp/upstream_commits.txt)
+          \`\`\`
+
+          ### 一键交给 AI 处理（复制发给 Antigravity 即可）
+          > 帮我拉取上游 \`https://github.com/majd/ipatool\` 的最新 \`main\` 分支合并到当前项目，保留我们 \`gui/\` 以及 \`pkg/appstore\` 中 \`OwnedAppsAll\` 与 \`SizeBytes\` 的改动，解决冲突并跑通前端与 Go 单元测试。
+          EOF
+
+          EXISTING_ISSUE=$(gh issue list --label upstream-sync --state open --json number -q '.[0].number' || true)
+          if [ -n "${EXISTING_ISSUE}" ]; then
+            gh issue edit "${EXISTING_ISSUE}" \
+              --title "上游 majd/ipatool 有新更新待手动/AI 合并 (${UPSTREAM_SHA})" \
+              --body-file /tmp/issue_body.md
+            echo "Updated existing issue #${EXISTING_ISSUE}."
+          else
+            gh issue create \
+              --label upstream-sync \
+              --title "上游 majd/ipatool 有新更新待手动/AI 合并 (${UPSTREAM_SHA})" \
+              --body-file /tmp/issue_body.md
+            echo "Created conflict tracking issue."
+          fi
