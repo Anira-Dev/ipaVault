@@ -22,7 +22,7 @@ import (
 
 // appVersion is overridden at release build time via:
 // -ldflags "-X main.appVersion=1.1.0"
-var appVersion = "1.1.0"
+var appVersion = "1.1.1"
 
 const (
 	githubRepoOwner = "Anira-Dev"
