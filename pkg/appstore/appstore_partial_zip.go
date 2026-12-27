@@ -368,7 +368,51 @@ func readVersionMetadataAndInfoPlist(file *zip.File) (versionMetadata, map[strin
 	}, metadata, nil
 }
 
+func isBareIntegerVersion(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+func isDottedNumericVersion(s string) bool {
+	if !strings.Contains(s, ".") {
+		return false
+	}
+	parts := strings.Split(s, ".")
+	if len(parts) < 2 {
+		return false
+	}
+	for _, p := range parts {
+		if !isBareIntegerVersion(p) {
+			return false
+		}
+	}
+	return true
+}
+
+// PreferReadableVersion handles apps (such as JD / 京东) that swap Info.plist version fields
+// by putting an integer build number in CFBundleShortVersionString (e.g. "171305") and the
+// real dotted semantic version in CFBundleVersion (e.g. "16.2.72").
+func PreferReadableVersion(shortVer, buildVer string) string {
+	s := strings.TrimSpace(shortVer)
+	b := strings.TrimSpace(buildVer)
+	if isBareIntegerVersion(s) && isDottedNumericVersion(b) {
+		return b
+	}
+	if s != "" {
+		return s
+	}
+	return b
+}
+
 func readDisplayVersionFromMetadata(metadata map[string]interface{}) (string, error) {
+	var shortVer string
 	for _, key := range infoPlistDisplayVersionKeys {
 		value, ok := metadata[key]
 		if !ok {
@@ -380,10 +424,23 @@ func readDisplayVersionFromMetadata(metadata map[string]interface{}) (string, er
 			return "", fmt.Errorf("%s is empty", key)
 		}
 
-		return displayVersion, nil
+		shortVer = displayVersion
+		break
 	}
 
-	return "", errors.New("info plist does not contain a display version")
+	var buildVer string
+	if val, ok := metadata["CFBundleVersion"]; ok {
+		b := strings.TrimSpace(fmt.Sprintf("%v", val))
+		if b != "" && b != "<nil>" {
+			buildVer = b
+		}
+	}
+
+	resolved := PreferReadableVersion(shortVer, buildVer)
+	if resolved == "" {
+		return "", errors.New("info plist does not contain a display version")
+	}
+	return resolved, nil
 }
 
 func readReleaseDateFromInfoPlist(metadata map[string]interface{}, modified time.Time) (time.Time, error) {

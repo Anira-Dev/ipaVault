@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/blacktop/go-macho/pkg/xar"
+	"github.com/majd/ipatool/v2/pkg/appstore"
 	"howett.net/plist"
 )
 
@@ -250,21 +251,19 @@ func (a *App) ListLocalPackages() ([]LocalPackageDTO, error) {
 					if job.ext == ".ipa" {
 						meta, artworkDataURI, hasMeta := readIPAMetadataAndArtwork(job.fullPath)
 						dto.HasStoreMetadata = hasMeta
-						if hasMeta {
-							if meta.ItemName != "" {
-								dto.AppName = meta.ItemName
-							} else if meta.PlaylistName != "" {
-								dto.AppName = meta.PlaylistName
-							}
-							if meta.SoftwareVersionBundleID != "" {
-								dto.BundleID = meta.SoftwareVersionBundleID
-							}
-							if meta.BundleShortVersionString != "" {
-								dto.Version = meta.BundleShortVersionString
-							}
-							if meta.ItemID > 0 {
-								dto.AppID = meta.ItemID
-							}
+						if meta.ItemName != "" {
+							dto.AppName = meta.ItemName
+						} else if meta.PlaylistName != "" {
+							dto.AppName = meta.PlaylistName
+						}
+						if meta.SoftwareVersionBundleID != "" {
+							dto.BundleID = meta.SoftwareVersionBundleID
+						}
+						if meta.BundleShortVersionString != "" {
+							dto.Version = meta.BundleShortVersionString
+						}
+						if meta.ItemID > 0 {
+							dto.AppID = meta.ItemID
 						}
 						if artworkDataURI != "" {
 							dto.ArtworkURL = artworkDataURI
@@ -426,6 +425,8 @@ func readIPAMetadataAndArtwork(ipaPath string) (ipaMetadataPlist, string, bool) 
 
 	var meta ipaMetadataPlist
 	var hasMeta bool
+	var hasInfo bool
+	var infoShortVer, infoBuildVer, infoBundleID, infoAppName string
 	var artworkDataURI string
 
 	for _, f := range r.File {
@@ -438,6 +439,22 @@ func readIPAMetadataAndArtwork(ipaPath string) (ipaMetadataPlist, string, bool) 
 				if rErr == nil {
 					if _, uErr := plist.Unmarshal(data, &meta); uErr == nil {
 						hasMeta = true
+					}
+				}
+			}
+		} else if !hasInfo && isMainAppInfoPlistPath(normalized) {
+			rc, err := f.Open()
+			if err == nil {
+				data, rErr := io.ReadAll(io.LimitReader(rc, 512*1024))
+				rc.Close()
+				if rErr == nil {
+					var info map[string]any
+					if _, uErr := plist.Unmarshal(data, &info); uErr == nil {
+						hasInfo = true
+						infoShortVer = plistString(info, "CFBundleShortVersionString")
+						infoBuildVer = plistString(info, "CFBundleVersion")
+						infoBundleID = plistString(info, "CFBundleIdentifier")
+						infoAppName = plistString(info, "CFBundleDisplayName", "CFBundleName")
 					}
 				}
 			}
@@ -454,10 +471,24 @@ func readIPAMetadataAndArtwork(ipaPath string) (ipaMetadataPlist, string, bool) 
 				}
 			}
 		}
-		if hasMeta && artworkDataURI != "" {
+		if hasMeta && hasInfo && artworkDataURI != "" {
 			break
 		}
 	}
+
+	// Fill missing fields from Info.plist (also handles stripped no-update IPAs!)
+	if meta.ItemName == "" && meta.PlaylistName == "" && infoAppName != "" {
+		meta.ItemName = infoAppName
+	}
+	if meta.SoftwareVersionBundleID == "" && infoBundleID != "" {
+		meta.SoftwareVersionBundleID = infoBundleID
+	}
+	shortCandidate := meta.BundleShortVersionString
+	if shortCandidate == "" {
+		shortCandidate = infoShortVer
+	}
+	meta.BundleShortVersionString = appstore.PreferReadableVersion(shortCandidate, infoBuildVer)
+
 	return meta, artworkDataURI, hasMeta
 }
 

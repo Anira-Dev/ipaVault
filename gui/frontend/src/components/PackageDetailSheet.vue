@@ -57,7 +57,12 @@ async function loadPackage() {
 
 const displayVersion = computed(() => {
   if (!detail.value) return '';
-  return detail.value.bundleVersion || detail.value.storeVersion || '';
+  const shortVer = (detail.value.bundleVersion || detail.value.storeVersion || '').trim();
+  const buildVer = (detail.value.buildNumber || '').trim();
+  if (/^\d+$/.test(shortVer) && /^\d+(\.\d+)+$/.test(buildVer)) {
+    return buildVer;
+  }
+  return shortVer || buildVer;
 });
 
 const displayedAppleID = computed(() => {

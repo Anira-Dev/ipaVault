@@ -690,4 +690,18 @@ func TestLegacyBackupCompatibilityAndLocalPkgCache(t *testing.T) {
 	if err != nil || len(list2) != 1 || list2[0].AppName != "DemoApp" {
 		t.Fatalf("unexpected cached ListLocalPackages: %+v err=%v", list2, err)
 	}
+
+	// 3. Swapped short-version / build-number heuristic (e.g. JD 171305 vs 16.2.72)
+	if got := appstore.PreferReadableVersion("171305", "16.2.72"); got != "16.2.72" {
+		t.Fatalf("expected JD swapped build version 16.2.72, got %q", got)
+	}
+	if got := appstore.PreferReadableVersion("8.0.81", "8.0.81.32"); got != "8.0.81" {
+		t.Fatalf("normal dotted short version should stay untouched, got %q", got)
+	}
+	if got := appstore.PreferReadableVersion("10.70.20", "983412"); got != "10.70.20" {
+		t.Fatalf("normal short version with numeric build should stay untouched, got %q", got)
+	}
+	if got := appstore.PreferReadableVersion("2", "200"); got != "2" {
+		t.Fatalf("bare integer build should not override bare short version, got %q", got)
+	}
 }
