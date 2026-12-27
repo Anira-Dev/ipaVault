@@ -534,7 +534,7 @@ html[data-kb-nav="true"] .segmented button:focus-visible {
   position: relative;
   display: flex;
   align-items: center;
-  width: 240px;
+  width: clamp(260px, 30vw, 360px);
 }
 
 .toolbar__search-icon {
@@ -597,7 +597,8 @@ input[type="search"]::-webkit-search-results-decoration {
   position: absolute;
   top: calc(100% + 6px);
   right: 0;
-  width: 280px;
+  width: 100%;
+  min-width: 280px;
   border-radius: var(--radius-md);
   background: var(--bg-cell);
   border: 0.5px solid var(--separator);
