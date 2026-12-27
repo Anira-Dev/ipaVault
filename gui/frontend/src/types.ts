@@ -117,6 +117,7 @@ export interface DownloadTask {
 }
 
 export type LanguagePreference = 'auto' | 'zh-CN' | 'en';
+export type ProxyMode = 'direct' | 'system' | 'custom';
 
 export interface VersionSourceConfig {
   id: string;
@@ -178,6 +179,7 @@ export interface AppSettings {
   maxConcurrentDownloads: number;
   privacyMode: boolean;
   stripMetadataOnDownload: boolean;
+  proxyMode?: ProxyMode;
   proxyUrl?: string;
   versionSources?: VersionSourceConfig[];
 }

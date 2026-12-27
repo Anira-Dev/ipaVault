@@ -65,7 +65,7 @@ interface WailsAppBindings {
     sourceID: string,
   ) => Promise<VersionListResult>;
   CheckVersionSource: (src: VersionSourceConfig) => Promise<VersionSourceCheckResult>;
-  TestProxy: (proxyURL: string) => Promise<string>;
+  TestProxy: (proxyMode: string, proxyURL: string) => Promise<string>;
   GetVersionMetadata: (
     appID: number,
     bundleID: string,
@@ -174,6 +174,7 @@ export const wailsBridge = {
         maxConcurrentDownloads: 2,
         privacyMode: false,
         stripMetadataOnDownload: false,
+        proxyMode: 'direct',
         proxyUrl: '',
         versionSources: DEFAULT_VERSION_SOURCES,
       };
@@ -187,6 +188,7 @@ export const wailsBridge = {
       maxConcurrentDownloads: loaded.maxConcurrentDownloads || 2,
       privacyMode: Boolean(loaded.privacyMode),
       stripMetadataOnDownload: Boolean(loaded.stripMetadataOnDownload),
+      proxyMode: loaded.proxyMode || (loaded.proxyUrl ? 'custom' : 'direct'),
       proxyUrl: loaded.proxyUrl || '',
       versionSources:
         loaded.versionSources && loaded.versionSources.length > 0
@@ -292,9 +294,9 @@ export const wailsBridge = {
     return getApp().CheckVersionSource(src);
   },
 
-  async testProxy(proxyURL: string): Promise<string> {
+  async testProxy(proxyMode: string, proxyURL: string): Promise<string> {
     if (!isWailsRuntime()) return '24 ms';
-    return getApp().TestProxy(proxyURL);
+    return getApp().TestProxy(proxyMode, proxyURL);
   },
 
   async getVersionMetadata(

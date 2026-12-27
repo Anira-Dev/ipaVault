@@ -182,7 +182,7 @@ type App struct {
 func NewApp() *App {
 	ps := loadProfilesFromDisk()
 	cfg := loadSettings()
-	_ = applyProxySetting(cfg.ProxyURL)
+	_ = applyProxySetting(cfg.ProxyMode, cfg.ProxyURL)
 	return &App{
 		settings:        cfg,
 		itunes:          newItunesCache(),
@@ -291,7 +291,8 @@ func (a *App) UpdateSettings(next AppSettings) (AppSettings, error) {
 	}
 	next.VersionSources = normalizeVersionSources(next.VersionSources)
 	next.ProxyURL = strings.TrimSpace(next.ProxyURL)
-	if err := applyProxySetting(next.ProxyURL); err != nil {
+	next.ProxyMode = normalizeProxyMode(next.ProxyMode, next.ProxyURL)
+	if err := applyProxySetting(next.ProxyMode, next.ProxyURL); err != nil {
 		return a.GetSettings(), err
 	}
 

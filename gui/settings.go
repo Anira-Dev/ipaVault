@@ -17,6 +17,7 @@ type AppSettings struct {
 	MaxConcurrentDownloads   int                   `json:"maxConcurrentDownloads"`
 	PrivacyMode              bool                  `json:"privacyMode"`
 	StripMetadataOnDownload  bool                  `json:"stripMetadataOnDownload"`
+	ProxyMode                string                `json:"proxyMode,omitempty"`
 	ProxyURL                 string                `json:"proxyUrl,omitempty"`
 	VersionSources           []VersionSourceConfig `json:"versionSources,omitempty"`
 }
@@ -33,6 +34,7 @@ func defaultSettings() AppSettings {
 		MaxConcurrentDownloads:   2,
 		PrivacyMode:              false,
 		StripMetadataOnDownload:  false,
+		ProxyMode:                ProxyModeDirect,
 		ProxyURL:                 "",
 		VersionSources:           defaultVersionSources(),
 	}
@@ -52,6 +54,7 @@ func loadSettings() AppSettings {
 	if cfg.DownloadDir == "" {
 		cfg.DownloadDir = defaultSettings().DownloadDir
 	}
+	cfg.ProxyMode = normalizeProxyMode(cfg.ProxyMode, cfg.ProxyURL)
 	cfg.VersionSources = normalizeVersionSources(cfg.VersionSources)
 	return cfg
 }

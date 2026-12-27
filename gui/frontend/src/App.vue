@@ -94,6 +94,7 @@ const settings = ref<AppSettings>({
   maxConcurrentDownloads: 2,
   privacyMode: false,
   stripMetadataOnDownload: false,
+  proxyMode: 'direct',
   proxyUrl: '',
 });
 

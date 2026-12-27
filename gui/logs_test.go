@@ -504,4 +504,14 @@ func TestValidateProxyURLAndAgzyParsing(t *testing.T) {
 	if meta["896092910"].DisplayVersion != "8.0.81" || meta["896092910"].SizeBytes != 1035009024 {
 		t.Fatalf("unexpected Agzy meta: %+v", meta["896092910"])
 	}
+
+	if normalizeProxyMode("", "") != ProxyModeDirect {
+		t.Fatalf("expected empty mode+url to default to direct")
+	}
+	if normalizeProxyMode("", "http://127.0.0.1:7890") != ProxyModeCustom {
+		t.Fatalf("expected legacy url without mode to normalize to custom")
+	}
+	if normalizeProxyMode("system", "") != ProxyModeSystem {
+		t.Fatalf("expected system mode")
+	}
 }

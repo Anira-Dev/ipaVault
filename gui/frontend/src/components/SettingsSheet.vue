@@ -10,6 +10,7 @@ import {
   type BackupImportResult,
   type LanguagePreference,
   type Platform,
+  type ProxyMode,
   type VersionSourceCheckResult,
   type VersionSourceConfig,
 } from '../types';
@@ -45,6 +46,21 @@ const showAddSource = ref(false);
 const newSourceName = ref('');
 const newSourceUrl = ref('');
 
+const proxyMode = computed<ProxyMode>(() => props.settings.proxyMode || 'direct');
+const proxyModeOptions: Array<{
+  value: ProxyMode;
+  labelKey: 'settings.proxyModeDirect' | 'settings.proxyModeSystem' | 'settings.proxyModeCustom';
+}> = [
+  { value: 'direct', labelKey: 'settings.proxyModeDirect' },
+  { value: 'system', labelKey: 'settings.proxyModeSystem' },
+  { value: 'custom', labelKey: 'settings.proxyModeCustom' },
+];
+const proxyModeDesc = computed(() => {
+  if (proxyMode.value === 'system') return t('settings.proxyModeSystemDesc');
+  if (proxyMode.value === 'custom') return t('settings.proxyModeCustomDesc');
+  return t('settings.proxyModeDirectDesc');
+});
+
 const proxyInput = ref(props.settings.proxyUrl || '');
 const testingProxy = ref(false);
 const proxyTestResult = ref<{ ok: boolean; text: string } | null>(null);
@@ -56,17 +72,31 @@ watch(
   },
 );
 
+function handleSelectProxyMode(mode: ProxyMode) {
+  proxyTestResult.value = null;
+  if (mode === 'custom') {
+    const val = proxyInput.value.trim();
+    if (val && /^(https?|socks5h?):\/\/.+/i.test(val)) {
+      emit('updateSettings', { proxyMode: 'custom', proxyUrl: val });
+    } else {
+      emit('updateSettings', { proxyMode: 'custom' });
+    }
+    return;
+  }
+  emit('updateSettings', { proxyMode: mode });
+}
+
 function handleSaveProxy() {
   proxyTestResult.value = null;
   const val = proxyInput.value.trim();
-  if (val && !/^(https?|socks5h?):\/\/.+/i.test(val)) {
+  if (!val || !/^(https?|socks5h?):\/\/.+/i.test(val)) {
     proxyTestResult.value = {
       ok: false,
       text: t('settings.proxyTestFail', { error: 'http:// / https:// / socks5://' }),
     };
     return;
   }
-  emit('updateSettings', { proxyUrl: val });
+  emit('updateSettings', { proxyMode: 'custom', proxyUrl: val });
   emit('notify', t('settings.proxySaved'));
 }
 
@@ -75,7 +105,7 @@ async function handleTestProxy() {
   testingProxy.value = true;
   proxyTestResult.value = null;
   try {
-    const ms = await wailsBridge.testProxy(proxyInput.value.trim());
+    const ms = await wailsBridge.testProxy(proxyMode.value, proxyInput.value.trim());
     proxyTestResult.value = { ok: true, text: t('settings.proxyTestOk', { ms }) };
   } catch (err) {
     proxyTestResult.value = {
@@ -371,7 +401,42 @@ async function handleImportBackup() {
         <div class="list-section-header">{{ t('settings.networkSection') }}</div>
         <div class="list" style="margin-bottom: 14px">
           <div class="list-row" style="display: block">
-            <div class="field-group" style="margin-bottom: 0">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap">
+              <div class="segmented" role="group" :aria-label="t('settings.networkSection')">
+                <button
+                  v-for="opt in proxyModeOptions"
+                  :key="opt.value"
+                  type="button"
+                  :aria-pressed="proxyMode === opt.value"
+                  @click="handleSelectProxyMode(opt.value)"
+                >
+                  {{ t(opt.labelKey) }}
+                </button>
+              </div>
+              <button
+                v-if="isNative"
+                type="button"
+                class="btn btn--tinted"
+                :disabled="testingProxy"
+                @click="handleTestProxy"
+              >
+                <Loader2 v-if="testingProxy" :size="13" class="spin" />
+                {{ t('settings.proxyTest') }}
+              </button>
+            </div>
+
+            <div
+              style="
+                margin-top: 8px;
+                font-size: var(--text-caption-1);
+                color: var(--label-2);
+                line-height: 1.45;
+              "
+            >
+              {{ proxyModeDesc }}
+            </div>
+
+            <div v-if="proxyMode === 'custom'" class="field-group" style="margin-top: 10px; margin-bottom: 0">
               <label for="proxy-url-input" class="field-label">
                 {{ t('settings.proxyLabel') }}
               </label>
@@ -387,39 +452,20 @@ async function handleImportBackup() {
                 />
                 <button
                   type="button"
-                  class="btn btn--tinted"
+                  class="btn btn--prominent"
                   @click="handleSaveProxy"
                 >
                   {{ t('settings.proxySave') }}
                 </button>
-                <button
-                  v-if="isNative"
-                  type="button"
-                  class="btn btn--plain"
-                  :disabled="testingProxy"
-                  @click="handleTestProxy"
-                >
-                  <Loader2 v-if="testingProxy" :size="13" class="spin" />
-                  {{ t('settings.proxyTest') }}
-                </button>
               </div>
-              <div
-                style="
-                  margin-top: 6px;
-                  font-size: var(--text-caption-1);
-                  color: var(--label-2);
-                  line-height: 1.45;
-                "
-              >
-                {{ t('settings.proxyDesc') }}
-              </div>
-              <div
-                v-if="proxyTestResult"
-                style="margin-top: 4px; font-size: var(--text-caption-1)"
-                :style="{ color: proxyTestResult.ok ? 'var(--green)' : 'var(--red)' }"
-              >
-                {{ proxyTestResult.text }}
-              </div>
+            </div>
+
+            <div
+              v-if="proxyTestResult"
+              style="margin-top: 6px; font-size: var(--text-caption-1)"
+              :style="{ color: proxyTestResult.ok ? 'var(--green)' : 'var(--red)' }"
+            >
+              {{ proxyTestResult.text }}
             </div>
           </div>
         </div>

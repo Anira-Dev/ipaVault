@@ -12,6 +12,12 @@ import (
 	"time"
 )
 
+const (
+	ProxyModeDirect = "direct"
+	ProxyModeSystem = "system"
+	ProxyModeCustom = "custom"
+)
+
 var (
 	proxyMu       sync.Mutex
 	proxyInitOnce sync.Once
@@ -19,17 +25,35 @@ var (
 	origEnvSet    map[string]bool
 )
 
+var proxyEnvKeys = []string{"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"}
+
 func captureOriginalProxyEnv() {
 	proxyInitOnce.Do(func() {
-		origEnvProxy = make(map[string]string, 6)
-		origEnvSet = make(map[string]bool, 6)
-		for _, key := range []string{"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"} {
+		origEnvProxy = make(map[string]string, len(proxyEnvKeys))
+		origEnvSet = make(map[string]bool, len(proxyEnvKeys))
+		for _, key := range proxyEnvKeys {
 			if val, ok := os.LookupEnv(key); ok {
 				origEnvProxy[key] = val
 				origEnvSet[key] = true
 			}
 		}
 	})
+}
+
+func normalizeProxyMode(mode, rawURL string) string {
+	switch strings.ToLower(strings.TrimSpace(mode)) {
+	case ProxyModeDirect:
+		return ProxyModeDirect
+	case ProxyModeSystem:
+		return ProxyModeSystem
+	case ProxyModeCustom:
+		return ProxyModeCustom
+	default:
+		if strings.TrimSpace(rawURL) != "" {
+			return ProxyModeCustom
+		}
+		return ProxyModeDirect
+	}
 }
 
 // validateProxyURL parses and validates an optional proxy URL (http, https, socks5, socks5h).
@@ -54,21 +78,49 @@ func validateProxyURL(raw string) (*url.URL, error) {
 	return u, nil
 }
 
-// applyProxySetting configures process-wide HTTP/HTTPS/SOCKS5 proxying for both
-// http.DefaultTransport and any clients consulting ProxyFromEnvironment (including pkg/appstore).
-func applyProxySetting(raw string) error {
+// applyProxySetting configures process-wide networking for Direct, System Proxy, or Custom Proxy mode.
+// Both http.DefaultTransport and process env vars are updated so upstream pkg/appstore honors it too.
+func applyProxySetting(mode string, raw string) error {
 	captureOriginalProxyEnv()
+	m := normalizeProxyMode(mode, raw)
 
-	u, err := validateProxyURL(raw)
-	if err != nil {
-		return err
+	var customURL *url.URL
+	if m == ProxyModeCustom {
+		u, err := validateProxyURL(raw)
+		if err != nil {
+			return err
+		}
+		customURL = u
 	}
 
 	proxyMu.Lock()
 	defer proxyMu.Unlock()
 
-	if u == nil {
-		for _, key := range []string{"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"} {
+	switch m {
+	case ProxyModeDirect:
+		for _, key := range proxyEnvKeys {
+			_ = os.Unsetenv(key)
+		}
+		if tr, ok := http.DefaultTransport.(*http.Transport); ok {
+			tr.Proxy = nil
+			tr.CloseIdleConnections()
+		}
+		return nil
+
+	case ProxyModeSystem:
+		if sysURL := readSystemProxyURL(); sysURL != nil {
+			proxyStr := sysURL.String()
+			for _, key := range proxyEnvKeys {
+				_ = os.Setenv(key, proxyStr)
+			}
+			if tr, ok := http.DefaultTransport.(*http.Transport); ok {
+				tr.Proxy = http.ProxyURL(sysURL)
+				tr.CloseIdleConnections()
+			}
+			return nil
+		}
+		// Fallback to original process environment variables
+		for _, key := range proxyEnvKeys {
 			if origEnvSet[key] {
 				_ = os.Setenv(key, origEnvProxy[key])
 			} else {
@@ -80,25 +132,37 @@ func applyProxySetting(raw string) error {
 			tr.CloseIdleConnections()
 		}
 		return nil
+
+	case ProxyModeCustom:
+		if customURL == nil {
+			// Custom mode with empty URL behaves as direct until user enters an address
+			for _, key := range proxyEnvKeys {
+				_ = os.Unsetenv(key)
+			}
+			if tr, ok := http.DefaultTransport.(*http.Transport); ok {
+				tr.Proxy = nil
+				tr.CloseIdleConnections()
+			}
+			return nil
+		}
+		proxyStr := customURL.String()
+		for _, key := range proxyEnvKeys {
+			_ = os.Setenv(key, proxyStr)
+		}
+		if tr, ok := http.DefaultTransport.(*http.Transport); ok {
+			tr.Proxy = http.ProxyURL(customURL)
+			tr.CloseIdleConnections()
+		}
+		return nil
 	}
 
-	proxyStr := u.String()
-	for _, key := range []string{"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"} {
-		_ = os.Setenv(key, proxyStr)
-	}
-	if tr, ok := http.DefaultTransport.(*http.Transport); ok {
-		tr.Proxy = http.ProxyURL(u)
-		tr.CloseIdleConnections()
-	}
 	return nil
 }
 
-// TestProxy checks connectivity to Apple's iTunes lookup endpoint using the given proxy URL (or direct/system env if blank).
-func (a *App) TestProxy(proxyURL string) (string, error) {
-	u, err := validateProxyURL(proxyURL)
-	if err != nil {
-		return "", err
-	}
+// TestProxy checks connectivity to Apple's iTunes lookup endpoint using the chosen proxy mode and optional URL.
+func (a *App) TestProxy(proxyMode string, proxyURL string) (string, error) {
+	captureOriginalProxyEnv()
+	m := normalizeProxyMode(proxyMode, proxyURL)
 
 	baseTr, ok := http.DefaultTransport.(*http.Transport)
 	var tr *http.Transport
@@ -107,10 +171,28 @@ func (a *App) TestProxy(proxyURL string) (string, error) {
 	} else {
 		tr = &http.Transport{}
 	}
-	if u != nil {
+
+	var usedHost string
+	switch m {
+	case ProxyModeDirect:
+		tr.Proxy = nil
+	case ProxyModeSystem:
+		if sysURL := readSystemProxyURL(); sysURL != nil {
+			tr.Proxy = http.ProxyURL(sysURL)
+			usedHost = sysURL.Host
+		} else {
+			tr.Proxy = http.ProxyFromEnvironment
+		}
+	case ProxyModeCustom:
+		u, err := validateProxyURL(proxyURL)
+		if err != nil {
+			return "", err
+		}
+		if u == nil {
+			return "", errors.New("enter a proxy URL first (e.g. http://127.0.0.1:7890)")
+		}
 		tr.Proxy = http.ProxyURL(u)
-	} else {
-		tr.Proxy = http.ProxyFromEnvironment
+		usedHost = u.Host
 	}
 	defer tr.CloseIdleConnections()
 
@@ -142,5 +224,8 @@ func (a *App) TestProxy(proxyURL string) (string, error) {
 		return "", fmt.Errorf("HTTP %d", resp.StatusCode)
 	}
 	ms := time.Since(start).Milliseconds()
+	if usedHost != "" {
+		return fmt.Sprintf("%d ms · %s", ms, usedHost), nil
+	}
 	return fmt.Sprintf("%d ms", ms), nil
 }
