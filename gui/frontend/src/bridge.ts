@@ -19,6 +19,8 @@ import type {
   Platform,
   PurchasesResult,
   SearchResult,
+  UpdateCheckResult,
+  UpdateProgress,
   VersionBookmark,
   VersionListResult,
   VersionMetadata,
@@ -97,6 +99,10 @@ interface WailsAppBindings {
   ClearLogs: () => Promise<LogEntry[]>;
   ExportLogs: () => Promise<string>;
   RevealLogFile: () => Promise<void>;
+  GetAppVersion: () => Promise<string>;
+  CheckForUpdates: () => Promise<UpdateCheckResult>;
+  ApplyUpdate: (assetURL: string, assetName: string) => Promise<void>;
+  OpenExternalURL: (url: string) => Promise<void>;
 }
 
 interface WailsRuntime {
@@ -174,6 +180,7 @@ export const wailsBridge = {
         maxConcurrentDownloads: 2,
         privacyMode: false,
         stripMetadataOnDownload: false,
+        autoCheckUpdates: true,
         proxyMode: 'direct',
         proxyUrl: '',
         versionSources: DEFAULT_VERSION_SOURCES,
@@ -188,6 +195,7 @@ export const wailsBridge = {
       maxConcurrentDownloads: loaded.maxConcurrentDownloads || 2,
       privacyMode: Boolean(loaded.privacyMode),
       stripMetadataOnDownload: Boolean(loaded.stripMetadataOnDownload),
+      autoCheckUpdates: loaded.autoCheckUpdates ?? true,
       proxyMode: loaded.proxyMode || (loaded.proxyUrl ? 'custom' : 'direct'),
       proxyUrl: loaded.proxyUrl || '',
       versionSources:
@@ -436,6 +444,44 @@ export const wailsBridge = {
   async revealLogFile(): Promise<void> {
     if (!isWailsRuntime()) return;
     return getApp().RevealLogFile();
+  },
+
+  async getAppVersion(): Promise<string> {
+    if (!isWailsRuntime()) return '1.1.0';
+    return getApp().GetAppVersion();
+  },
+
+  async checkForUpdates(): Promise<UpdateCheckResult> {
+    if (!isWailsRuntime()) {
+      return {
+        currentVersion: '1.1.0',
+        latestVersion: '1.1.0',
+        tagName: 'gui-v1.1.0',
+        hasUpdate: false,
+        canAutoUpdate: false,
+      };
+    }
+    return getApp().CheckForUpdates();
+  },
+
+  async applyUpdate(assetURL: string, assetName: string): Promise<void> {
+    if (!isWailsRuntime()) return;
+    return getApp().ApplyUpdate(assetURL, assetName);
+  },
+
+  async openExternalURL(targetURL: string): Promise<void> {
+    if (!isWailsRuntime()) {
+      window.open(targetURL, '_blank', 'noopener');
+      return;
+    }
+    return getApp().OpenExternalURL(targetURL);
+  },
+
+  onUpdateProgress(cb: (progress: UpdateProgress) => void): () => void {
+    if (!window.runtime?.EventsOn) return () => {};
+    return window.runtime.EventsOn('update:progress', (data) => {
+      cb(data as UpdateProgress);
+    });
   },
 
   onLogEntry(cb: (entry: LogEntry) => void): () => void {

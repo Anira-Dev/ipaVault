@@ -63,7 +63,7 @@
   - Connect an iPhone or iPad over USB (`usbmuxd` + AFC + `com.apple.mobile.installation_proxy`) to install App Store-signed `.ipa` packages natively — no jailbreak or developer mode required.
   - Preserves `iTunesMetadata.plist` by default for future **App Store updates**, or enable **Block App Store Updates** to strip it cleanly without breaking the App Store signature.
 - **Local Package Inspector & Redacted Diagnostic Logs**
-  - Automatically scans your download folder (defaulting to the OS system Downloads folder) for `.ipa` and `.pkg` files with **Group by App** collapsible cards, embedded artwork & metadata, App Store display filenames, optional **Save No-Update IPA on Download**, optional Apple Account ID suffix, and built-in **HTTP / HTTPS / SOCKS5 proxy settings** with 1-click connectivity testing.
+  - Automatically scans your download folder (defaulting to the OS system Downloads folder) for `.ipa` and `.pkg` files with **Group by App** collapsible cards, embedded artwork & metadata, App Store display filenames, optional **Save No-Update IPA on Download**, optional Apple Account ID suffix, **Direct / System Proxy / Custom Proxy** selector with 1-click testing, and **in-app update checks with 1-click Windows auto-update**.
   - Click any local package to open the **Package Details Inspector**: view bundle version, build number, external version ID, supported devices (`UIDeviceFamily`), minimum OS, build SDK, Xcode version, FairPlay DRM & App Store update status, plus a searchable **Archive Contents Browser**.
   - Real-time activity logs for sign-in, downloads, and device installations with automatic PII/credential redaction on write and export.
 

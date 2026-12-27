@@ -47,7 +47,7 @@ jobs:
           if (-not $version -or $version -eq 'main') { $version = '1.0.0' }
 
           New-Item -ItemType Directory -Force build/bin, ../release-assets | Out-Null
-          go build -tags "desktop,production" -ldflags "-w -s -H windowsgui" -o build/bin/ipaVault.exe .
+          go build -tags "desktop,production" -ldflags "-w -s -H windowsgui -X main.appVersion=$version" -o build/bin/ipaVault.exe .
 
           # 1. Portable ZIP
           Compress-Archive -Path build/bin/ipaVault.exe -DestinationPath ../release-assets/ipaVault-windows-amd64.zip -Force
@@ -109,8 +109,10 @@ jobs:
       - name: Build native GUI binary (Linux)
         working-directory: gui
         run: |
+          VERSION="${GITHUB_REF_NAME#gui-v}"
+          if [ -z "$VERSION" ] || [ "$VERSION" = "main" ]; then VERSION="1.1.0"; fi
           mkdir -p build/bin ../release-assets
-          go build -tags "desktop,production,webkit2_41" -ldflags "-w -s" -o build/bin/ipaVault .
+          go build -tags "desktop,production,webkit2_41" -ldflags "-w -s -X main.appVersion=${VERSION}" -o build/bin/ipaVault .
           tar -czf ../release-assets/ipaVault-linux-amd64.tar.gz -C build/bin ipaVault
 
       - name: Upload Linux artifacts
@@ -206,7 +208,7 @@ jobs:
             CGO_ENABLED=1 GOOS=darwin GOARCH="${ARCH}" \
               CGO_CFLAGS="-arch ${CLANG_ARCH}" \
               CGO_LDFLAGS="-arch ${CLANG_ARCH}" \
-              go build -tags "desktop,production" -ldflags "-w -s" -o "${APP_DIR}/Contents/MacOS/ipaVault" .
+              go build -tags "desktop,production" -ldflags "-w -s -X main.appVersion=${VERSION}" -o "${APP_DIR}/Contents/MacOS/ipaVault" .
 
             cat << EOF > "${APP_DIR}/Contents/Info.plist"
           <?xml version="1.0" encoding="UTF-8"?>

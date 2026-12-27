@@ -179,9 +179,30 @@ export interface AppSettings {
   maxConcurrentDownloads: number;
   privacyMode: boolean;
   stripMetadataOnDownload: boolean;
+  autoCheckUpdates: boolean;
   proxyMode?: ProxyMode;
   proxyUrl?: string;
   versionSources?: VersionSourceConfig[];
+}
+
+export interface UpdateCheckResult {
+  currentVersion: string;
+  latestVersion: string;
+  tagName: string;
+  hasUpdate: boolean;
+  releaseNotes?: string;
+  publishedAt?: string;
+  releaseUrl?: string;
+  assetName?: string;
+  assetUrl?: string;
+  assetSize?: number;
+  canAutoUpdate: boolean;
+}
+
+export interface UpdateProgress {
+  stage: 'downloading' | 'installing' | 'completed' | 'error';
+  progress: number;
+  message: string;
 }
 
 export interface BackupImportResult {

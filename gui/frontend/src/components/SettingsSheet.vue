@@ -6,11 +6,14 @@ import { useI18n } from '../i18n';
 import {
   DEFAULT_VERSION_SOURCES,
   PLATFORM_OPTIONS,
+  formatBytes,
   type AppSettings,
   type BackupImportResult,
   type LanguagePreference,
   type Platform,
   type ProxyMode,
+  type UpdateCheckResult,
+  type UpdateProgress,
   type VersionSourceCheckResult,
   type VersionSourceConfig,
 } from '../types';
@@ -19,6 +22,12 @@ const props = defineProps<{
   settings: AppSettings;
   keychainPassphrase: string;
   isNative: boolean;
+  appVersion: string;
+  updateInfo: UpdateCheckResult | null;
+  updateProgress: UpdateProgress | null;
+  checkingUpdate: boolean;
+  applyingUpdate: boolean;
+  updateError: string;
 }>();
 
 const emit = defineEmits<{
@@ -26,6 +35,9 @@ const emit = defineEmits<{
   updateSettings: [patch: Partial<AppSettings>];
   updateKeychainPassphrase: [value: string];
   backupRestored: [result: BackupImportResult];
+  checkUpdates: [];
+  applyUpdate: [];
+  openReleasePage: [];
   notify: [message: string];
 }>();
 
@@ -705,6 +717,115 @@ async function handleImportBackup() {
                 <Upload v-else :size="14" />
                 {{ t('settings.importBackupBtn') }}
               </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="list-section-header">{{ t('settings.updatesSection') }}</div>
+        <div class="list" style="margin-bottom: 14px">
+          <div class="list-row">
+            <div class="list-row__main">
+              <div class="list-row__title" style="display: flex; align-items: center; gap: 8px">
+                <span>ipaVault</span>
+                <span class="status-pill">v{{ appVersion }}</span>
+              </div>
+              <div
+                v-if="updateProgress && (applyingUpdate || updateProgress.stage === 'installing')"
+                class="list-row__subtitle"
+                style="color: var(--accent-text)"
+              >
+                {{
+                  updateProgress.stage === 'installing'
+                    ? t('settings.updateInstalling')
+                    : t('settings.updateDownloadingPct', { pct: Math.round(updateProgress.progress) })
+                }}
+              </div>
+              <div
+                v-else-if="updateError"
+                class="list-row__subtitle"
+                style="color: var(--red)"
+              >
+                {{ t('settings.updateCheckFail', { error: updateError }) }}
+              </div>
+              <div
+                v-else-if="updateInfo && updateInfo.hasUpdate"
+                class="list-row__subtitle"
+                style="color: var(--accent-text)"
+              >
+                {{ t('settings.updateAvailableTitle', { version: updateInfo.latestVersion }) }}
+                <span v-if="updateInfo.assetSize"> · {{ formatBytes(updateInfo.assetSize) }}</span>
+              </div>
+              <div
+                v-else-if="updateInfo && !updateInfo.hasUpdate"
+                class="list-row__subtitle"
+                style="color: var(--green)"
+              >
+                {{ t('settings.upToDate', { version: appVersion }) }}
+              </div>
+              <div v-else class="list-row__subtitle">
+                {{ t('settings.currentVersion') }} · v{{ appVersion }}
+              </div>
+              <div
+                v-if="updateProgress && applyingUpdate"
+                class="progress-track"
+                style="margin-top: 8px"
+                aria-hidden="true"
+              >
+                <div
+                  class="progress-fill"
+                  :style="{ width: `${Math.min(100, Math.max(4, updateProgress.progress))}%` }"
+                />
+              </div>
+            </div>
+            <div class="list-row__trailing" style="gap: 6px">
+              <button
+                v-if="updateInfo && updateInfo.hasUpdate && updateInfo.canAutoUpdate"
+                type="button"
+                class="btn btn--prominent"
+                :disabled="applyingUpdate"
+                @click="emit('applyUpdate')"
+              >
+                <Loader2 v-if="applyingUpdate" :size="14" class="spin" />
+                <Download v-else :size="14" />
+                {{ t('settings.updateNowBtn') }}
+              </button>
+              <button
+                v-else-if="updateInfo && updateInfo.hasUpdate && updateInfo.releaseUrl"
+                type="button"
+                class="btn btn--prominent"
+                @click="emit('openReleasePage')"
+              >
+                {{ t('settings.updateDownloadBtn') }}
+              </button>
+              <button
+                type="button"
+                class="btn btn--tinted"
+                :disabled="checkingUpdate || applyingUpdate"
+                @click="emit('checkUpdates')"
+              >
+                <Loader2 v-if="checkingUpdate" :size="14" class="spin" />
+                <RefreshCw v-else :size="14" />
+                {{ checkingUpdate ? t('settings.checkingUpdates') : t('settings.checkUpdatesBtn') }}
+              </button>
+            </div>
+          </div>
+
+          <div class="list-row">
+            <div class="list-row__main">
+              <div class="list-row__title">{{ t('settings.autoCheckUpdates') }}</div>
+              <div class="list-row__subtitle">
+                {{ t('settings.autoCheckUpdatesDesc') }}
+              </div>
+            </div>
+            <div class="list-row__trailing">
+              <button
+                type="button"
+                role="switch"
+                class="switch"
+                :aria-checked="settings.autoCheckUpdates"
+                :aria-label="t('settings.autoCheckUpdates')"
+                @click="emit('updateSettings', { autoCheckUpdates: !settings.autoCheckUpdates })"
+              />
             </div>
           </div>
         </div>

@@ -28,6 +28,7 @@ type BackupSettingsDTO struct {
 	MaxConcurrentDownloads   int                   `json:"maxConcurrentDownloads"`
 	PrivacyMode              bool                  `json:"privacyMode"`
 	StripMetadataOnDownload  bool                  `json:"stripMetadataOnDownload"`
+	AutoCheckUpdates         bool                  `json:"autoCheckUpdates"`
 	ProxyMode                string                `json:"proxyMode,omitempty"`
 	ProxyURL                 string                `json:"proxyUrl,omitempty"`
 	VersionSources           []VersionSourceConfig `json:"versionSources,omitempty"`
@@ -97,6 +98,7 @@ func buildBackupPayload(cfg AppSettings, bookmarks []VersionBookmarkDTO) BackupF
 			MaxConcurrentDownloads:   cfg.MaxConcurrentDownloads,
 			PrivacyMode:              cfg.PrivacyMode,
 			StripMetadataOnDownload:  cfg.StripMetadataOnDownload,
+			AutoCheckUpdates:         cfg.AutoCheckUpdates,
 			ProxyMode:                normalizeProxyMode(cfg.ProxyMode, cfg.ProxyURL),
 			ProxyURL:                 backupURLUserinfoRe.ReplaceAllString(strings.TrimSpace(cfg.ProxyURL), "$1"),
 			VersionSources:           sanitizeVersionSourcesForBackup(cfg.VersionSources),
@@ -138,6 +140,7 @@ func parseBackupPayload(raw []byte, current AppSettings) (AppSettings, []Version
 		next.AutoLoadVersionMetadata = s.AutoLoadVersionMetadata
 		next.PrivacyMode = s.PrivacyMode
 		next.StripMetadataOnDownload = s.StripMetadataOnDownload
+		next.AutoCheckUpdates = s.AutoCheckUpdates
 		if strings.TrimSpace(s.ProxyURL) == "" {
 			next.ProxyURL = ""
 		} else if _, pErr := validateProxyURL(s.ProxyURL); pErr == nil {

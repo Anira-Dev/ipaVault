@@ -17,6 +17,7 @@ type AppSettings struct {
 	MaxConcurrentDownloads   int                   `json:"maxConcurrentDownloads"`
 	PrivacyMode              bool                  `json:"privacyMode"`
 	StripMetadataOnDownload  bool                  `json:"stripMetadataOnDownload"`
+	AutoCheckUpdates         bool                  `json:"autoCheckUpdates"`
 	ProxyMode                string                `json:"proxyMode,omitempty"`
 	ProxyURL                 string                `json:"proxyUrl,omitempty"`
 	VersionSources           []VersionSourceConfig `json:"versionSources,omitempty"`
@@ -34,6 +35,7 @@ func defaultSettings() AppSettings {
 		MaxConcurrentDownloads:   2,
 		PrivacyMode:              false,
 		StripMetadataOnDownload:  false,
+		AutoCheckUpdates:         true,
 		ProxyMode:                ProxyModeDirect,
 		ProxyURL:                 "",
 		VersionSources:           defaultVersionSources(),

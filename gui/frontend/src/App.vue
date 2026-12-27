@@ -69,6 +69,8 @@ import {
   type LogCategory,
   type LogEntry,
   type Platform,
+  type UpdateCheckResult,
+  type UpdateProgress,
   type VersionBookmark,
 } from './types';
 
@@ -94,9 +96,18 @@ const settings = ref<AppSettings>({
   maxConcurrentDownloads: 2,
   privacyMode: false,
   stripMetadataOnDownload: false,
+  autoCheckUpdates: true,
   proxyMode: 'direct',
   proxyUrl: '',
 });
+
+const appVersion = ref('1.1.0');
+const updateInfo = ref<UpdateCheckResult | null>(null);
+const updateProgress = ref<UpdateProgress | null>(null);
+const checkingUpdate = ref(false);
+const applyingUpdate = ref(false);
+const updateError = ref('');
+const updateBannerDismissed = ref(false);
 
 const keychainPassphrase = ref('');
 const account = ref<AccountInfo | null>(null);
@@ -989,6 +1000,54 @@ async function handleUpdateKeychainPassphrase(value: string) {
   await wailsBridge.setKeychainPassphrase(value);
 }
 
+async function handleCheckForUpdates(silent = false) {
+  if (checkingUpdate.value) return;
+  checkingUpdate.value = true;
+  if (!silent) updateError.value = '';
+  try {
+    const res = await wailsBridge.checkForUpdates();
+    updateInfo.value = res;
+    if (res.hasUpdate) {
+      updateBannerDismissed.value = false;
+    }
+    if (!silent && !res.hasUpdate) {
+      notify(t('settings.upToDate', { version: res.currentVersion || appVersion.value }));
+    }
+  } catch (err) {
+    if (!silent) {
+      updateError.value = err instanceof Error ? err.message : String(err);
+    }
+  } finally {
+    checkingUpdate.value = false;
+  }
+}
+
+async function handleApplyUpdate() {
+  const info = updateInfo.value;
+  if (!info || !info.hasUpdate || applyingUpdate.value) return;
+  if (!info.canAutoUpdate || !info.assetUrl) {
+    if (info.releaseUrl) {
+      await wailsBridge.openExternalURL(info.releaseUrl);
+    }
+    return;
+  }
+  applyingUpdate.value = true;
+  updateError.value = '';
+  updateProgress.value = { stage: 'downloading', progress: 0, message: '' };
+  try {
+    await wailsBridge.applyUpdate(info.assetUrl, info.assetName || '');
+  } catch (err) {
+    applyingUpdate.value = false;
+    updateError.value = err instanceof Error ? err.message : String(err);
+    notify(t('settings.updateCheckFail', { error: updateError.value }));
+  }
+}
+
+async function handleOpenReleasePage() {
+  const url = updateInfo.value?.releaseUrl || 'https://github.com/Anira-Dev/ipaVault/releases';
+  await wailsBridge.openExternalURL(url);
+}
+
 async function handleBackupRestored(result: BackupImportResult) {
   const prevDir = settings.value.downloadDir;
   const prevDemo = settings.value.demoMode;
@@ -1101,6 +1160,8 @@ let unsubDownloads = () => {};
 let unsubInstalls = () => {};
 let unsubLogs = () => {};
 let unsubMenu = () => {};
+let unsubUpdateProgress = () => {};
+let autoUpdateTimer: ReturnType<typeof setTimeout> | null = null;
 
 onMounted(async () => {
   window.addEventListener('keydown', handleKeydown);
@@ -1120,6 +1181,7 @@ onMounted(async () => {
   }
 
   settings.value = await wailsBridge.getSettings();
+  appVersion.value = await wailsBridge.getAppVersion();
   setLanguagePreference(settings.value.language || 'auto');
   platform.value = settings.value.defaultPlatform || 'iphone';
   await refreshAccount();
@@ -1130,7 +1192,19 @@ onMounted(async () => {
   if (isNative) {
     void refreshDevices();
     void refreshLocalPackages();
+    if (settings.value.autoCheckUpdates) {
+      autoUpdateTimer = setTimeout(() => {
+        void handleCheckForUpdates(true);
+      }, 2500);
+    }
   }
+
+  unsubUpdateProgress = wailsBridge.onUpdateProgress((prog) => {
+    updateProgress.value = prog;
+    if (prog.stage === 'error') {
+      applyingUpdate.value = false;
+    }
+  });
 
   unsubDownloads = wailsBridge.onDownloadUpdated((task) => {
     upsertDownload(task);
@@ -1201,6 +1275,8 @@ onBeforeUnmount(() => {
   window.removeEventListener('auxclick', handleMouseNavBlock, true);
   if (resizeTimer) clearTimeout(resizeTimer);
   if (pendingDeleteTimer) clearTimeout(pendingDeleteTimer);
+  if (autoUpdateTimer) clearTimeout(autoUpdateTimer);
+  unsubUpdateProgress();
   unsubDownloads();
   unsubInstalls();
   unsubLogs();
@@ -1480,6 +1556,75 @@ watch(platform, () => {
       <!-- Opaque Content Layer -->
       <main class="content">
         <div class="content__inner">
+          <!-- Non-intrusive In-App Update Banner -->
+          <div
+            v-if="updateInfo && updateInfo.hasUpdate && !updateBannerDismissed"
+            class="banner"
+            style="border-color: var(--accent); margin-bottom: 14px"
+          >
+            <div class="banner__left">
+              <Download :size="18" class="banner__icon" />
+              <div>
+                <div class="banner__title">
+                  {{ t('settings.updateAvailableTitle', { version: updateInfo.latestVersion }) }}
+                </div>
+                <div class="banner__desc">
+                  <template v-if="applyingUpdate && updateProgress">
+                    {{
+                      updateProgress.stage === 'installing'
+                        ? t('settings.updateInstalling')
+                        : t('settings.updateDownloadingPct', { pct: Math.round(updateProgress.progress) })
+                    }}
+                  </template>
+                  <template v-else>
+                    {{
+                      t('settings.updateAvailableDesc', {
+                        current: appVersion,
+                        latest: updateInfo.latestVersion,
+                      })
+                    }}
+                  </template>
+                </div>
+              </div>
+            </div>
+            <div class="banner__actions">
+              <button
+                v-if="updateInfo.canAutoUpdate"
+                type="button"
+                class="btn btn--prominent"
+                :disabled="applyingUpdate"
+                @click="handleApplyUpdate"
+              >
+                <Loader2 v-if="applyingUpdate" :size="14" class="spin" />
+                {{ t('settings.updateNowBtn') }}
+              </button>
+              <button
+                v-else
+                type="button"
+                class="btn btn--prominent"
+                @click="handleOpenReleasePage"
+              >
+                {{ t('settings.updateDownloadBtn') }}
+              </button>
+              <button
+                v-if="updateInfo.releaseUrl"
+                type="button"
+                class="btn btn--tinted"
+                @click="handleOpenReleasePage"
+              >
+                {{ t('settings.viewReleaseNotes') }}
+              </button>
+              <button
+                v-if="!applyingUpdate"
+                type="button"
+                class="btn btn--plain"
+                @click="updateBannerDismissed = true"
+              >
+                {{ t('settings.updateDismiss') }}
+              </button>
+            </div>
+          </div>
+
           <!-- Preview Mode / Sign-In Inline Banner -->
           <div v-if="settings.demoMode" class="banner">
             <div class="banner__left">
@@ -2788,10 +2933,19 @@ watch(platform, () => {
       :settings="settings"
       :keychain-passphrase="keychainPassphrase"
       :is-native="isNative"
+      :app-version="appVersion"
+      :update-info="updateInfo"
+      :update-progress="updateProgress"
+      :checking-update="checkingUpdate"
+      :applying-update="applyingUpdate"
+      :update-error="updateError"
       @close="showSettings = false"
       @update-settings="handleUpdateSettings"
       @update-keychain-passphrase="handleUpdateKeychainPassphrase"
       @backup-restored="handleBackupRestored"
+      @check-updates="handleCheckForUpdates(false)"
+      @apply-update="handleApplyUpdate"
+      @open-release-page="handleOpenReleasePage"
       @notify="notify"
     />
 

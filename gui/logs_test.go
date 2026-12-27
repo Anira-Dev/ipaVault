@@ -515,3 +515,48 @@ func TestValidateProxyURLAndAgzyParsing(t *testing.T) {
 		t.Fatalf("expected system mode")
 	}
 }
+
+func TestCompareSemVerAndSelectReleaseAsset(t *testing.T) {
+	if compareSemVer("gui-v1.1.0", "1.0.8") <= 0 {
+		t.Fatalf("expected 1.1.0 > 1.0.8")
+	}
+	if compareSemVer("v1.10.0", "1.2.9") <= 0 {
+		t.Fatalf("expected 1.10.0 > 1.2.9")
+	}
+	if compareSemVer("gui-v1.1.0", "1.1.0") != 0 {
+		t.Fatalf("expected gui-v1.1.0 == 1.1.0")
+	}
+	if compareSemVer("1.0.7", "1.1.0") >= 0 {
+		t.Fatalf("expected 1.0.7 < 1.1.0")
+	}
+
+	assets := []githubReleaseAsset{
+		{Name: "ipaVault-windows-amd64.zip", BrowserDownloadURL: "https://github.com/Anira-Dev/ipaVault/releases/download/gui-v1.1.0/ipaVault-windows-amd64.zip"},
+		{Name: "ipaVault-setup-windows-amd64.exe", BrowserDownloadURL: "https://github.com/Anira-Dev/ipaVault/releases/download/gui-v1.1.0/ipaVault-setup-windows-amd64.exe"},
+		{Name: "ipaVault-macos-arm64.dmg", BrowserDownloadURL: "https://github.com/Anira-Dev/ipaVault/releases/download/gui-v1.1.0/ipaVault-macos-arm64.dmg"},
+		{Name: "ipaVault-linux-amd64.tar.gz", BrowserDownloadURL: "https://github.com/Anira-Dev/ipaVault/releases/download/gui-v1.1.0/ipaVault-linux-amd64.tar.gz"},
+	}
+
+	a1, auto1 := selectReleaseAsset(assets, "windows", "amd64", true)
+	if !auto1 || a1.Name != "ipaVault-setup-windows-amd64.exe" {
+		t.Fatalf("expected NSIS setup exe when installed, got %+v auto=%v", a1, auto1)
+	}
+	a2, auto2 := selectReleaseAsset(assets, "windows", "amd64", false)
+	if !auto2 || a2.Name != "ipaVault-windows-amd64.zip" {
+		t.Fatalf("expected portable zip when not installed, got %+v auto=%v", a2, auto2)
+	}
+	a3, auto3 := selectReleaseAsset(assets, "darwin", "arm64", false)
+	if auto3 || a3.Name != "ipaVault-macos-arm64.dmg" {
+		t.Fatalf("expected macOS arm64 dmg, got %+v auto=%v", a3, auto3)
+	}
+
+	if !isAllowedUpdateURL("https://github.com/Anira-Dev/ipaVault/releases/download/gui-v1.1.0/ipaVault-windows-amd64.zip") {
+		t.Fatalf("expected official GitHub release URL to be allowed")
+	}
+	if isAllowedUpdateURL("https://evil.example.com/ipaVault-windows-amd64.zip") {
+		t.Fatalf("expected untrusted host to be rejected")
+	}
+	if isAllowedUpdateURL("https://github.com/OtherUser/ipaVault/releases/download/v1.0/a.exe") {
+		t.Fatalf("expected other repo URL to be rejected")
+	}
+}

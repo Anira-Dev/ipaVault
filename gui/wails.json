@@ -12,7 +12,7 @@
   "info": {
     "companyName": "ipaVault",
     "productName": "ipaVault",
-    "productVersion": "1.0.7",
+    "productVersion": "1.1.0",
     "copyright": "MITNC-1.0",
     "comments": "Native App Store package vault powered by ipatool"
   }
