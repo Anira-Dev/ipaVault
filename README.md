@@ -19,6 +19,9 @@
   <strong>English</strong> · <a href="./README.zh-CN.md">简体中文</a>
 </p>
 
+> [!NOTE]
+> **Maintenance Notice:** I am currently a student preparing for exams, so this project may only receive infrequent updates or become unmaintained in the future. If you are looking for a more actively maintained project, please consider checking out upstream [`majd/ipatool`](https://github.com/majd/ipatool) or other active community GUIs such as [`pdx15/ipatool-webGUI`](https://github.com/pdx15/ipatool-webGUI) and [`a23bc/ipatool-gui`](https://github.com/a23bc/ipatool-gui).
+
 ---
 
 ## Screenshots

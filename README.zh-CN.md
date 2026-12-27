@@ -19,6 +19,9 @@
   <a href="./README.md">English</a> · <strong>简体中文</strong>
 </p>
 
+> [!NOTE]
+> **维护说明：** 作者目前是一名正在备考的学生，本项目后续大概率仅做低频维护，甚至可能不再继续维护。如果你需要持续高频更新、活跃维护的工具，建议优先关注上游原项目 [`majd/ipatool`](https://github.com/majd/ipatool) 或社区其他活跃的同类项目（如 [`pdx15/ipatool-webGUI`](https://github.com/pdx15/ipatool-webGUI)、[`a23bc/ipatool-gui`](https://github.com/a23bc/ipatool-gui)）。
+
 ---
 
 ## 界面预览
