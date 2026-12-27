@@ -9,6 +9,8 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -558,5 +560,19 @@ func TestCompareSemVerAndSelectReleaseAsset(t *testing.T) {
 	}
 	if isAllowedUpdateURL("https://github.com/OtherUser/ipaVault/releases/download/v1.0/a.exe") {
 		t.Fatalf("expected other repo URL to be rejected")
+	}
+
+	// Verify GitHub updater prefers system proxy even when App Store is in Direct mode.
+	sysURL, _ := url.Parse("http://127.0.0.1:7890")
+	req, _ := http.NewRequest(http.MethodGet, "https://api.github.com/repos/Anira-Dev/ipaVault/releases/latest", nil)
+	proxyFn := resolveUpdaterProxyFunc(ProxyModeDirect, "", func() *url.URL { return sysURL })
+	gotProxy, err := proxyFn(req)
+	if err != nil || gotProxy == nil || gotProxy.Host != "127.0.0.1:7890" {
+		t.Fatalf("expected updater to prefer system proxy in direct mode, got %v err=%v", gotProxy, err)
+	}
+	customFn := resolveUpdaterProxyFunc(ProxyModeCustom, "socks5://127.0.0.1:1080", func() *url.URL { return sysURL })
+	gotCustom, err := customFn(req)
+	if err != nil || gotCustom == nil || gotCustom.String() != "socks5://127.0.0.1:1080" {
+		t.Fatalf("expected updater to honor custom proxy when set, got %v err=%v", gotCustom, err)
 	}
 }

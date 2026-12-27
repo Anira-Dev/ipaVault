@@ -181,13 +181,54 @@ func (a *App) emitUpdateProgress(stage string, progress float64, message string)
 	}
 }
 
+// newUpdaterHTTPClient creates an HTTP client for GitHub update checks and downloads.
+// Because Apple App Store defaults to Direct mode (for account safety) while GitHub is often
+// throttled or unreachable directly in mainland China, update requests automatically prefer:
+// 1. Custom proxy (if configured), 2. Active OS System Proxy (Windows registry / env), 3. Direct.
+func (a *App) newUpdaterHTTPClient(timeout time.Duration) (*http.Client, func()) {
+	captureOriginalProxyEnv()
+	cfg := a.GetSettings()
+
+	var tr *http.Transport
+	if baseTr, ok := http.DefaultTransport.(*http.Transport); ok {
+		tr = baseTr.Clone()
+	} else {
+		tr = &http.Transport{}
+	}
+
+	tr.Proxy = resolveUpdaterProxyFunc(cfg.ProxyMode, cfg.ProxyURL, readSystemProxyURL)
+	client := &http.Client{
+		Transport: tr,
+		Timeout:   timeout,
+	}
+	return client, tr.CloseIdleConnections
+}
+
+func resolveUpdaterProxyFunc(
+	mode string,
+	rawURL string,
+	sysProxyFn func() *url.URL,
+) func(*http.Request) (*url.URL, error) {
+	if normalizeProxyMode(mode, rawURL) == ProxyModeCustom {
+		if u, err := validateProxyURL(rawURL); err == nil && u != nil {
+			return http.ProxyURL(u)
+		}
+	}
+	if sysProxyFn != nil {
+		if sysURL := sysProxyFn(); sysURL != nil {
+			return http.ProxyURL(sysURL)
+		}
+	}
+	return http.ProxyFromEnvironment
+}
+
 func (a *App) CheckForUpdates() (UpdateCheckDTO, error) {
 	current := normalizeSemVer(appVersion)
 	parent := a.ctx
 	if parent == nil {
 		parent = context.Background()
 	}
-	reqCtx, cancel := context.WithTimeout(parent, 10*time.Second)
+	reqCtx, cancel := context.WithTimeout(parent, 12*time.Second)
 	defer cancel()
 
 	endpoint := fmt.Sprintf("https://api.github.com/repos/%s/%s/releases/latest", githubRepoOwner, githubRepoName)
@@ -198,7 +239,10 @@ func (a *App) CheckForUpdates() (UpdateCheckDTO, error) {
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("User-Agent", "ipaVault/"+current)
 
-	resp, err := http.DefaultClient.Do(req)
+	client, cleanup := a.newUpdaterHTTPClient(12 * time.Second)
+	defer cleanup()
+
+	resp, err := client.Do(req)
 	if err != nil {
 		return UpdateCheckDTO{CurrentVersion: current}, err
 	}
@@ -269,7 +313,10 @@ func (a *App) ApplyUpdate(assetURL string, assetName string) error {
 	}
 	req.Header.Set("User-Agent", "ipaVault/"+normalizeSemVer(appVersion))
 
-	resp, err := http.DefaultClient.Do(req)
+	client, cleanup := a.newUpdaterHTTPClient(10 * time.Minute)
+	defer cleanup()
+
+	resp, err := client.Do(req)
 	if err != nil {
 		a.emitUpdateProgress("error", 0, err.Error())
 		return err
