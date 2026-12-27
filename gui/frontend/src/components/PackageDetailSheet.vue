@@ -5,9 +5,9 @@ import {
   ChevronDown,
   ChevronRight,
   Copy,
-  ExternalLink,
   FolderOpen,
   FolderTree,
+  History,
   Loader2,
   Search,
   Smartphone,
@@ -203,7 +203,7 @@ watch(() => props.filePath, loadPackage);
                   })
                 "
               >
-                <ExternalLink :size="15" />
+                <History :size="15" />
                 {{ t('pkg.viewAppDetail') }}
               </button>
               <button
