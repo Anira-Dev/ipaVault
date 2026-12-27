@@ -20,7 +20,7 @@
 </p>
 
 > [!NOTE]
-> **Maintenance Notice:** I am currently a student preparing for exams, so this project may only receive infrequent updates or become unmaintained in the future. If you are looking for a more actively maintained project, please consider checking out upstream [`majd/ipatool`](https://github.com/majd/ipatool) or other active community GUIs such as [`pdx15/ipatool-webGUI`](https://github.com/pdx15/ipatool-webGUI) and [`a23bc/ipatool-gui`](https://github.com/a23bc/ipatool-gui).
+> **Maintenance & Platform Notice:** I am currently a student preparing for exams, so this project may only receive infrequent updates or become unmaintained in the future. Additionally, **only the Windows build has been tested** — the macOS and Linux builds are built via CI and have not been tested on real hardware. Feel free to open an issue if you run into problems, though fixes are not guaranteed. If you are looking for a more actively maintained project, please consider upstream [`majd/ipatool`](https://github.com/majd/ipatool) or other active community GUIs such as [`pdx15/ipatool-webGUI`](https://github.com/pdx15/ipatool-webGUI) and [`a23bc/ipatool-gui`](https://github.com/a23bc/ipatool-gui).
 
 ---
 
@@ -43,7 +43,7 @@
 ## Features
 
 - **Apple HIG + Liquid Glass Desktop UI**
-  - Powered by **Wails v2 + Vue 3 + TypeScript** — reuses the OS native WebView (`WKWebView` / `WebView2` / `WebKitGTK`) with low memory footprint and no Electron bloat.
+  - Powered by **Wails v2 + Vue 3 + TypeScript**, using the OS native WebView (`WKWebView` / `WebView2` / `WebKitGTK`) for a lightweight, low-memory standalone binary.
   - Frameless integrated window chrome on Windows 11 (Mica) and native `TitleBarHiddenInset` vibrancy on macOS; automatic system Light/Dark Mode with WCAG AA (≥ 4.5:1) verified semantic colors.
   - Pixel-accurate transparent border trimming for crisp, uniformly aligned macOS and iOS App Store icons.
   - Built-in **i18n** (Follow System, Simplified Chinese, English).
@@ -72,8 +72,8 @@
 Download the latest standalone binary from [**GitHub Releases**](https://github.com/Anira-Dev/ipatool-gui/releases) — no Go, Node.js, or external runtime required:
 
 - **Windows**: `ipatool-gui-setup-windows-amd64.exe` (NSIS installer, recommended) or `ipatool-gui-windows-amd64.zip` (portable; uses Windows 10/11 built-in WebView2; install Apple Devices or iTunes drivers for USB device installation)
-- **macOS**: `ipatool-gui-macos-arm64.dmg` / `ipatool-gui-macos-amd64.dmg` (drag-to-Applications DMG) or `.zip`
-- **Linux**: `ipatool-gui-linux-amd64.tar.gz` (requires GTK3 & WebKit2GTK)
+- **macOS (Untested)**: `ipatool-gui-macos-arm64.dmg` / `ipatool-gui-macos-amd64.dmg` (drag-to-Applications DMG) or `.zip`
+- **Linux (Untested)**: `ipatool-gui-linux-amd64.tar.gz` (requires GTK3 & WebKit2GTK)
 
 ---
 

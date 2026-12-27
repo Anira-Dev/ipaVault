@@ -20,7 +20,7 @@
 </p>
 
 > [!NOTE]
-> **维护说明：** 作者目前是一名正在备考的学生，本项目后续大概率仅做低频维护，甚至可能不再继续维护。如果你需要持续高频更新、活跃维护的工具，建议优先关注上游原项目 [`majd/ipatool`](https://github.com/majd/ipatool) 或社区其他活跃的同类项目（如 [`pdx15/ipatool-webGUI`](https://github.com/pdx15/ipatool-webGUI)、[`a23bc/ipatool-gui`](https://github.com/a23bc/ipatool-gui)）。
+> **维护与平台测试说明：** 作者目前是一名正在备考的学生，本项目后续大概率仅做低频维护，甚至可能不再继续维护。此外，本项目**仅在 Windows 平台进行了实际测试，macOS（及 Linux）版本由 GitHub Actions 自动构建、尚未真机实测**，如遇到问题欢迎提 Issue，但不保证一定会修复。如果你需要持续高频更新、活跃维护的工具，建议优先关注上游原项目 [`majd/ipatool`](https://github.com/majd/ipatool) 或社区其他活跃的同类项目（如 [`pdx15/ipatool-webGUI`](https://github.com/pdx15/ipatool-webGUI)、[`a23bc/ipatool-gui`](https://github.com/a23bc/ipatool-gui)）。
 
 ---
 
@@ -42,8 +42,8 @@
 
 ## 核心特性
 
-- **苹果风格桌面体验（无 Electron 臃肿占用）**
-  - 基于 **Wails v2 + 纯 Vue 3 + TypeScript**，直接复用系统原生 WebView（macOS `WKWebView` / Windows `WebView2` / Linux `WebKitGTK`），内存占用低，单文件分发。
+- **苹果风格桌面体验**
+  - 基于 **Wails v2 + 纯 Vue 3 + TypeScript**，直接复用系统原生 WebView（macOS `WKWebView` / Windows `WebView2` / Linux `WebKitGTK`），轻量低内存、单文件分发。
   - Windows 11 无边框一体化窗口 + Mica 材质，macOS 原生 `TitleBarHiddenInset` 透明毛玻璃；自动跟随系统浅色 / 深色模式，全部配色通过 WCAG AA（≥ 4.5:1）对比度检验。
   - Go 侧像素级自动裁剪 macOS PNG 图标透明留白，全平台图标视觉尺寸统一对齐。
   - 内置中英文国际化（跟随系统 / 简体中文 / English）。
@@ -72,8 +72,8 @@
 前往 [**GitHub Releases**](https://github.com/Anira-Dev/ipatool-gui/releases) 下载对应系统的独立可执行包，**普通用户无需安装 Go、Node.js 或任何运行环境**，解压双击即可使用：
 
 - **Windows**：`ipatool-gui-setup-windows-amd64.exe`（NSIS 安装版，推荐，免管理员权限、带开始菜单/桌面快捷方式与卸载程序）或 `ipatool-gui-windows-amd64.zip`（绿色便携版；复用系统自带 WebView2；USB 直装需安装 Apple 设备或 iTunes 驱动）
-- **macOS**：`ipatool-gui-macos-arm64.dmg`（Apple Silicon）/ `ipatool-gui-macos-amd64.dmg`（Intel，拖入 Applications 即可），同时提供 `.zip`
-- **Linux**：`ipatool-gui-linux-amd64.tar.gz`（需系统已安装 GTK3 与 WebKit2GTK）
+- **macOS（未实测）**：`ipatool-gui-macos-arm64.dmg`（Apple Silicon）/ `ipatool-gui-macos-amd64.dmg`（Intel，拖入 Applications 即可），同时提供 `.zip`
+- **Linux（未实测）**：`ipatool-gui-linux-amd64.tar.gz`（需系统已安装 GTK3 与 WebKit2GTK）
 
 ---
 
