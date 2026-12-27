@@ -78,6 +78,8 @@ export interface PurchasesResult {
 export interface VersionListResult {
   bundleID: string;
   externalVersionIdentifiers: string[];
+  sourceName?: string;
+  preloadedMetadata?: Record<string, VersionMetadata>;
 }
 
 export interface VersionMetadata {
@@ -115,6 +117,47 @@ export interface DownloadTask {
 
 export type LanguagePreference = 'auto' | 'zh-CN' | 'en';
 
+export interface VersionSourceConfig {
+  id: string;
+  name: string;
+  type: 'apple' | 'custom';
+  urlTemplate?: string;
+  enabled: boolean;
+}
+
+export interface VersionSourceCheckResult {
+  id: string;
+  ok: boolean;
+  count: number;
+  durationMs: number;
+  error?: string;
+}
+
+export const DEFAULT_VERSION_SOURCES: VersionSourceConfig[] = [
+  { id: 'apple', name: 'Apple App Store', type: 'apple', enabled: true },
+  {
+    id: 'bilin',
+    name: 'Bilin',
+    type: 'custom',
+    urlTemplate: 'https://apis.bilin.eu.org/history/{id}',
+    enabled: true,
+  },
+  {
+    id: 'timbrd',
+    name: 'Timbrd',
+    type: 'custom',
+    urlTemplate: 'https://api.timbrd.com/apple/app-version/index.php?id={id}',
+    enabled: true,
+  },
+  {
+    id: 'iosdump',
+    name: 'iosdump',
+    type: 'custom',
+    urlTemplate: 'https://iosdump.apdoilaan.work/history/{appId}',
+    enabled: true,
+  },
+];
+
 export interface AppSettings {
   ipatoolPath: string;
   downloadDir: string;
@@ -126,6 +169,7 @@ export interface AppSettings {
   autoLoadVersionMetadata: boolean;
   maxConcurrentDownloads: number;
   privacyMode: boolean;
+  versionSources?: VersionSourceConfig[];
 }
 
 export interface BinaryStatus {

@@ -1,16 +1,19 @@
 <script setup lang="ts">
-import { ref } from 'vue';
-import { FolderOpen, X } from 'lucide-vue-next';
+import { computed, reactive, ref } from 'vue';
+import { ArrowDown, ArrowUp, FolderOpen, Loader2, Plus, RefreshCw, RotateCcw, Trash2, X } from 'lucide-vue-next';
 import { wailsBridge } from '../bridge';
 import { useI18n } from '../i18n';
 import {
+  DEFAULT_VERSION_SOURCES,
   PLATFORM_OPTIONS,
   type AppSettings,
   type LanguagePreference,
   type Platform,
+  type VersionSourceCheckResult,
+  type VersionSourceConfig,
 } from '../types';
 
-defineProps<{
+const props = defineProps<{
   settings: AppSettings;
   keychainPassphrase: string;
   isNative: boolean;
@@ -24,6 +27,76 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 const backdropDown = ref(false);
+
+const versionSources = computed<VersionSourceConfig[]>(() =>
+  props.settings.versionSources && props.settings.versionSources.length > 0
+    ? props.settings.versionSources
+    : DEFAULT_VERSION_SOURCES,
+);
+
+const checkResults = reactive<Record<string, VersionSourceCheckResult>>({});
+const checkingAll = ref(false);
+const showAddSource = ref(false);
+const newSourceName = ref('');
+const newSourceUrl = ref('');
+
+function commitSources(next: VersionSourceConfig[]) {
+  emit('updateSettings', { versionSources: next });
+}
+
+function moveSource(index: number, delta: -1 | 1) {
+  const target = index + delta;
+  const list = [...versionSources.value];
+  if (target < 0 || target >= list.length) return;
+  const [item] = list.splice(index, 1);
+  list.splice(target, 0, item);
+  commitSources(list);
+}
+
+function toggleSource(id: string) {
+  const list = versionSources.value.map((s) =>
+    s.id === id ? { ...s, enabled: !s.enabled } : s,
+  );
+  commitSources(list);
+}
+
+function removeSource(id: string) {
+  const list = versionSources.value.filter((s) => s.id !== id || s.type === 'apple');
+  commitSources(list);
+}
+
+function resetSources() {
+  for (const key of Object.keys(checkResults)) delete checkResults[key];
+  commitSources(DEFAULT_VERSION_SOURCES.map((s) => ({ ...s })));
+}
+
+function handleAddSource() {
+  const name = newSourceName.value.trim();
+  const urlTemplate = newSourceUrl.value.trim();
+  if (!name || !urlTemplate) return;
+  const id = `custom-${Date.now().toString(36)}`;
+  commitSources([
+    ...versionSources.value,
+    { id, name, type: 'custom', urlTemplate, enabled: true },
+  ]);
+  newSourceName.value = '';
+  newSourceUrl.value = '';
+  showAddSource.value = false;
+}
+
+async function handleCheckAllSources() {
+  if (!props.isNative || checkingAll.value) return;
+  checkingAll.value = true;
+  try {
+    await Promise.all(
+      versionSources.value.map(async (src) => {
+        checkResults[src.id] = await wailsBridge.checkVersionSource(src);
+      }),
+    );
+  } finally {
+    checkingAll.value = false;
+  }
+}
 
 const languageOptions: Array<{ value: LanguagePreference; labelKey: 'settings.langAuto' | 'settings.langZh' | 'settings.langEn' }> = [
   { value: 'auto', labelKey: 'settings.langAuto' },
@@ -190,6 +263,147 @@ async function handleOpenFolder() {
               </div>
             </div>
           </div>
+        </div>
+
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 4px">
+          <div class="list-section-header" style="padding-bottom: 4px">
+            {{ t('settings.versionSourcesSection') }}
+          </div>
+          <div style="display: flex; gap: 6px; align-items: center">
+            <button
+              v-if="isNative"
+              type="button"
+              class="btn btn--plain"
+              :disabled="checkingAll"
+              @click="handleCheckAllSources"
+            >
+              <Loader2 v-if="checkingAll" :size="13" class="spin" />
+              <RefreshCw v-else :size="13" />
+              {{ t('settings.checkSources') }}
+            </button>
+            <button type="button" class="btn btn--plain" @click="resetSources">
+              <RotateCcw :size="13" />
+              {{ t('settings.resetSources') }}
+            </button>
+          </div>
+        </div>
+        <div
+          style="
+            margin: 0 4px 8px;
+            font-size: var(--text-caption-1);
+            color: var(--label-2);
+            line-height: 1.45;
+          "
+        >
+          {{ t('settings.versionSourcesDesc') }}
+        </div>
+        <div class="list" style="margin-bottom: 14px">
+          <div v-for="(src, idx) in versionSources" :key="src.id" class="list-row">
+            <div class="list-row__main">
+              <div class="list-row__title" style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap">
+                <span class="status-pill">{{ idx + 1 }}</span>
+                <span>{{ src.name }}</span>
+                <span v-if="src.type === 'apple'" class="tag-pill">Official</span>
+              </div>
+              <div class="list-row__subtitle mono" style="word-break: break-all">
+                {{ src.type === 'apple' ? t('settings.versionSourceOfficial') : src.urlTemplate }}
+              </div>
+              <div
+                v-if="checkResults[src.id]"
+                style="font-size: var(--text-caption-1); margin-top: 3px"
+                :style="{ color: checkResults[src.id].ok ? 'var(--green)' : 'var(--red)' }"
+              >
+                {{
+                  checkResults[src.id].ok
+                    ? t('settings.sourceCheckOk', {
+                        count: checkResults[src.id].count,
+                        ms: checkResults[src.id].durationMs,
+                      })
+                    : t('settings.sourceCheckFail', { error: checkResults[src.id].error || 'error' })
+                }}
+              </div>
+            </div>
+            <div class="list-row__trailing" style="gap: 4px">
+              <button
+                type="button"
+                class="icon-btn"
+                :disabled="idx === 0"
+                :aria-label="t('settings.moveUp')"
+                :title="t('settings.moveUp')"
+                @click="moveSource(idx, -1)"
+              >
+                <ArrowUp :size="14" />
+              </button>
+              <button
+                type="button"
+                class="icon-btn"
+                :disabled="idx === versionSources.length - 1"
+                :aria-label="t('settings.moveDown')"
+                :title="t('settings.moveDown')"
+                @click="moveSource(idx, 1)"
+              >
+                <ArrowDown :size="14" />
+              </button>
+              <button
+                v-if="src.type !== 'apple'"
+                type="button"
+                class="icon-btn"
+                :aria-label="t('account.removeBtn')"
+                @click="removeSource(src.id)"
+              >
+                <Trash2 :size="14" />
+              </button>
+              <button
+                type="button"
+                role="switch"
+                class="switch"
+                :aria-checked="src.enabled"
+                :aria-label="src.name"
+                @click="toggleSource(src.id)"
+              />
+            </div>
+          </div>
+
+          <div v-if="showAddSource" class="list-row" style="display: block">
+            <div style="display: flex; flex-direction: column; gap: 8px">
+              <input
+                v-model="newSourceName"
+                type="text"
+                class="field"
+                :placeholder="t('settings.sourceNamePlaceholder')"
+              />
+              <input
+                v-model="newSourceUrl"
+                type="url"
+                class="field mono"
+                :placeholder="t('settings.sourceUrlPlaceholder')"
+              />
+              <div style="display: flex; justify-content: flex-end; gap: 8px">
+                <button type="button" class="btn btn--plain" @click="showAddSource = false">
+                  {{ t('signin.cancel') }}
+                </button>
+                <button
+                  type="button"
+                  class="btn btn--prominent"
+                  :disabled="!newSourceName.trim() || !newSourceUrl.trim()"
+                  @click="handleAddSource"
+                >
+                  {{ t('settings.addSource') }}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <button
+            v-else
+            type="button"
+            class="kv-row kv-row--button"
+            style="justify-content: center; color: var(--accent-text); font-weight: 500"
+            @click="showAddSource = true"
+          >
+            <Plus :size="14" style="margin-right: 6px" />
+            {{ t('settings.addSource') }}
+          </button>
         </div>
 
         <div class="list-section-header">{{ t('settings.defaultPlatformSection') }}</div>

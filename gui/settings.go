@@ -14,8 +14,9 @@ type AppSettings struct {
 	Language                 string `json:"language"`
 	IncludeAccountInFilename bool   `json:"includeAccountInFilename"`
 	AutoLoadVersionMetadata  bool   `json:"autoLoadVersionMetadata"`
-	MaxConcurrentDownloads   int    `json:"maxConcurrentDownloads"`
-	PrivacyMode              bool   `json:"privacyMode"`
+	MaxConcurrentDownloads   int                   `json:"maxConcurrentDownloads"`
+	PrivacyMode              bool                  `json:"privacyMode"`
+	VersionSources           []VersionSourceConfig `json:"versionSources,omitempty"`
 }
 
 func defaultSettings() AppSettings {
@@ -30,6 +31,7 @@ func defaultSettings() AppSettings {
 		AutoLoadVersionMetadata:  true,
 		MaxConcurrentDownloads:   2,
 		PrivacyMode:              false,
+		VersionSources:           defaultVersionSources(),
 	}
 }
 
@@ -54,6 +56,7 @@ func loadSettings() AppSettings {
 	if cfg.DownloadDir == "" {
 		cfg.DownloadDir = defaultSettings().DownloadDir
 	}
+	cfg.VersionSources = normalizeVersionSources(cfg.VersionSources)
 	return cfg
 }
 

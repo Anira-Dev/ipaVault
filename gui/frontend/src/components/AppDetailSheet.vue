@@ -47,6 +47,7 @@ const { t, locale } = useI18n();
 const backdropDown = ref(false);
 
 const versionIds = ref<string[]>([]);
+const versionSourceName = ref('');
 const visibleCount = ref(20);
 const loadingVersions = ref(false);
 const versionsError = ref('');
@@ -63,7 +64,13 @@ const showRegionUnavailable = computed(
   () => Boolean(props.app.notAvailableInStorefront) && !loadingVersions.value && versionIds.value.length === 0,
 );
 const showAssetsCarIconHint = computed(() => {
-  if (!props.autoLoadVersions || props.demoMode || props.platform === 'macos' || showRegionUnavailable.value) {
+  if (
+    !props.autoLoadVersions ||
+    props.demoMode ||
+    props.platform === 'macos' ||
+    showRegionUnavailable.value ||
+    (versionSourceName.value && versionSourceName.value !== 'Apple App Store')
+  ) {
     return false;
   }
   const resolved = visibleVersionIds.value
@@ -120,12 +127,17 @@ async function loadVersions() {
   loadingVersions.value = true;
   versionsError.value = '';
   versionIds.value = [];
+  versionSourceName.value = '';
   visibleCount.value = 20;
+  for (const key of Object.keys(metadataMap)) {
+    delete metadataMap[key];
+  }
 
   try {
     if (props.demoMode || !wailsBridge.isNative()) {
       const demo = DEMO_VERSIONS.default;
       versionIds.value = demo.map((d) => d.id);
+      versionSourceName.value = 'Demo';
       for (const item of demo) {
         metadataMap[item.id] = {
           externalVersionID: item.id,
@@ -140,6 +152,12 @@ async function loadVersions() {
     const res = await wailsBridge.listVersions(props.app, props.platform);
     if (token !== activeRunToken) return;
     versionIds.value = [...res.externalVersionIdentifiers].reverse();
+    versionSourceName.value = res.sourceName || '';
+    if (res.preloadedMetadata) {
+      for (const [vid, meta] of Object.entries(res.preloadedMetadata)) {
+        metadataMap[vid] = meta;
+      }
+    }
     if (props.autoLoadVersions) {
       void resolveVisibleMetadata(versionIds.value.slice(0, visibleCount.value), token);
     }
@@ -355,9 +373,14 @@ watch(
         </template>
 
         <div style="display: flex; align-items: center; justify-content: space-between">
-          <div class="list-section-header" style="padding-bottom: 6px">
-            {{ t('detail.versionsSection') }}
-            <span v-if="versionIds.length > 0">({{ versionIds.length }})</span>
+          <div class="list-section-header" style="padding-bottom: 6px; display: flex; align-items: center; gap: 8px">
+            <span>
+              {{ t('detail.versionsSection') }}
+              <span v-if="versionIds.length > 0">({{ versionIds.length }})</span>
+            </span>
+            <span v-if="versionSourceName" class="status-pill" style="text-transform: none; font-weight: 500">
+              {{ t('detail.sourceBadge', { name: versionSourceName }) }}
+            </span>
           </div>
           <button
             type="button"

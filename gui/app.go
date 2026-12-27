@@ -66,8 +66,10 @@ type PurchasesResultDTO struct {
 }
 
 type VersionListDTO struct {
-	BundleID                   string   `json:"bundleID"`
-	ExternalVersionIdentifiers []string `json:"externalVersionIdentifiers"`
+	BundleID                   string                        `json:"bundleID"`
+	ExternalVersionIdentifiers []string                      `json:"externalVersionIdentifiers"`
+	SourceName                 string                        `json:"sourceName,omitempty"`
+	PreloadedMetadata          map[string]VersionMetadataDTO `json:"preloadedMetadata,omitempty"`
 }
 
 type VersionMetadataDTO struct {
@@ -284,6 +286,7 @@ func (a *App) UpdateSettings(next AppSettings) (AppSettings, error) {
 	} else if next.MaxConcurrentDownloads > 5 {
 		next.MaxConcurrentDownloads = 5
 	}
+	next.VersionSources = normalizeVersionSources(next.VersionSources)
 
 	a.mu.Lock()
 	a.settings = next
@@ -690,40 +693,93 @@ func (a *App) SearchPurchases(query string, page int, maxResults int, platformVa
 }
 
 func (a *App) ListVersions(appID int64, bundleID string, platformValue string) (VersionListDTO, error) {
-	store, err := a.ensureStore()
-	if err != nil {
-		return VersionListDTO{}, err
-	}
-	info, err := store.AccountInfo()
-	if err != nil {
-		return VersionListDTO{}, err
-	}
 	platform, err := appstore.ParsePlatform(platformValue)
 	if err != nil {
 		return VersionListDTO{}, err
 	}
 
-	acc := info.Account
+	sources := normalizeVersionSources(a.GetSettings().VersionSources)
+
+	var (
+		store   appstore.AppStore
+		acc     appstore.Account
+		hasAuth bool
+	)
+	if s, sErr := a.ensureStore(); sErr == nil {
+		store = s
+		if info, aErr := store.AccountInfo(); aErr == nil {
+			acc = info.Account
+			hasAuth = true
+		}
+	}
+
 	target := appstore.App{ID: appID, BundleID: bundleID}
-	if bundleID != "" {
+	if hasAuth && bundleID != "" {
 		if lookup, lErr := store.Lookup(appstore.LookupInput{Account: acc, BundleID: bundleID, Platform: platform}); lErr == nil {
 			target = lookup.App
 		}
 	}
-
-	out, err := store.ListVersions(appstore.ListVersionsInput{
-		Context:  a.ctx,
-		Account:  acc,
-		App:      target,
-		Platform: platform,
-	})
-	if err != nil {
-		return VersionListDTO{}, err
+	if target.ID <= 0 && bundleID != "" && a.ctx != nil {
+		if item, ok := a.itunes.lookupByBundleID(a.ctx, bundleID); ok && item.TrackID > 0 {
+			target.ID = item.TrackID
+		}
 	}
 
+	var lastErr error
+	for _, src := range sources {
+		if !src.Enabled {
+			continue
+		}
+
+		if src.Type == "apple" {
+			if !hasAuth {
+				lastErr = errors.New("sign in with your Apple Account to query Apple App Store")
+				continue
+			}
+			out, aErr := store.ListVersions(appstore.ListVersionsInput{
+				Context:  a.ctx,
+				Account:  acc,
+				App:      target,
+				Platform: platform,
+			})
+			if aErr == nil && len(out.ExternalVersionIdentifiers) > 0 {
+				return VersionListDTO{
+					BundleID:                   target.BundleID,
+					ExternalVersionIdentifiers: out.ExternalVersionIdentifiers,
+					SourceName:                 src.Name,
+				}, nil
+			}
+			if aErr != nil {
+				lastErr = aErr
+			}
+			continue
+		}
+
+		// Third-party historical version archive source (iOS / iPadOS / etc.)
+		if platform == appstore.PlatformMacOS {
+			continue
+		}
+		ids, preloaded, tErr := fetchThirdPartyVersions(a.ctx, src, target.ID)
+		if tErr == nil && len(ids) > 0 {
+			a.addLog("info", "system", "Loaded version history from fallback source", fmt.Sprintf("%s -> %s (%d versions)", src.Name, target.BundleID, len(ids)))
+			return VersionListDTO{
+				BundleID:                   target.BundleID,
+				ExternalVersionIdentifiers: ids,
+				SourceName:                 src.Name,
+				PreloadedMetadata:          preloaded,
+			}, nil
+		}
+		if tErr != nil {
+			lastErr = tErr
+		}
+	}
+
+	if lastErr != nil {
+		return VersionListDTO{}, lastErr
+	}
 	return VersionListDTO{
 		BundleID:                   target.BundleID,
-		ExternalVersionIdentifiers: out.ExternalVersionIdentifiers,
+		ExternalVersionIdentifiers: []string{},
 	}, nil
 }
 

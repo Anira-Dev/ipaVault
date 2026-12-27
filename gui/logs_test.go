@@ -341,3 +341,25 @@ func TestNormalizeAppleCgBIPNG(t *testing.T) {
 		t.Fatalf("unexpected iDOT decoded pixels: top=%+v bot=%+v", topPx, botPx)
 	}
 }
+
+func TestParseThirdPartyVersionResponse(t *testing.T) {
+	// 1. Timbrd format: top-level array, oldest-first
+	timbrd := `[{"bundle_version":"1.0","external_identifier":100,"size":null,"created_at":"2020-01-01 00:00:00"},{"bundle_version":"2.0","external_identifier":200,"size":1048576,"created_at":"2026-01-01 00:00:00"}]`
+	ids, meta, err := parseThirdPartyVersionResponse([]byte(timbrd))
+	if err != nil || len(ids) != 2 || ids[0] != "100" || ids[1] != "200" {
+		t.Fatalf("unexpected Timbrd parse: ids=%v err=%v", ids, err)
+	}
+	if meta["200"].DisplayVersion != "2.0" || meta["200"].SizeBytes != 1048576 {
+		t.Fatalf("unexpected Timbrd meta: %+v", meta["200"])
+	}
+
+	// 2. Bilin / iosdump format: wrapped {data: [...]}, newest-first -> normalized to oldest-first
+	bilin := `{"code":200,"data":[{"bundle_version":"8.0.81","external_identifier":896092910,"size":1035009024,"created_at":"2026-12-04 01:40:57"},{"bundle_version":"8.0.80","external_identifier":893607403,"size":998750208,"created_at":"2026-10-24 01:40:03"}]}`
+	ids2, meta2, err := parseThirdPartyVersionResponse([]byte(bilin))
+	if err != nil || len(ids2) != 2 || ids2[0] != "893607403" || ids2[1] != "896092910" {
+		t.Fatalf("expected oldest-first normalization for Bilin: ids=%v err=%v", ids2, err)
+	}
+	if meta2["896092910"].DisplayVersion != "8.0.81" || meta2["896092910"].SizeBytes != 1035009024 {
+		t.Fatalf("unexpected Bilin meta: %+v", meta2["896092910"])
+	}
+}

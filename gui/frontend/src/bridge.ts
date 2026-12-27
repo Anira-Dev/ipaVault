@@ -21,7 +21,10 @@ import type {
   VersionBookmark,
   VersionListResult,
   VersionMetadata,
+  VersionSourceCheckResult,
+  VersionSourceConfig,
 } from './types';
+import { DEFAULT_VERSION_SOURCES } from './types';
 
 interface WailsAppBindings {
   GetSystemInfo: () => Promise<{ platform: string; arch: string }>;
@@ -54,6 +57,7 @@ interface WailsAppBindings {
     forceRefresh: boolean,
   ) => Promise<PurchasesResult>;
   ListVersions: (appID: number, bundleID: string, platform: string) => Promise<VersionListResult>;
+  CheckVersionSource: (src: VersionSourceConfig) => Promise<VersionSourceCheckResult>;
   GetVersionMetadata: (
     appID: number,
     bundleID: string,
@@ -159,6 +163,7 @@ export const wailsBridge = {
         autoLoadVersionMetadata: true,
         maxConcurrentDownloads: 2,
         privacyMode: false,
+        versionSources: DEFAULT_VERSION_SOURCES,
       };
     }
     const loaded = await getApp().GetSettings();
@@ -169,6 +174,10 @@ export const wailsBridge = {
       autoLoadVersionMetadata: loaded.autoLoadVersionMetadata ?? true,
       maxConcurrentDownloads: loaded.maxConcurrentDownloads || 2,
       privacyMode: Boolean(loaded.privacyMode),
+      versionSources:
+        loaded.versionSources && loaded.versionSources.length > 0
+          ? loaded.versionSources
+          : DEFAULT_VERSION_SOURCES,
     };
   },
 
@@ -256,6 +265,10 @@ export const wailsBridge = {
 
   async listVersions(app: Pick<AppInfo, 'id' | 'bundleID'>, platform: Platform): Promise<VersionListResult> {
     return getApp().ListVersions(app.id, app.bundleID, platform);
+  },
+
+  async checkVersionSource(src: VersionSourceConfig): Promise<VersionSourceCheckResult> {
+    return getApp().CheckVersionSource(src);
   },
 
   async getVersionMetadata(
