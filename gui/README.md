@@ -1,6 +1,6 @@
-# ipatool Desktop GUI (Wails v2 + Vue 3)
+# ipaVault Desktop GUI (Wails v2 + Vue 3)
 
-Native cross-platform desktop interface for `ipatool`, designed following Apple Human Interface Guidelines (Liquid Glass functional layer, semantic light/dark tokens, WCAG AA >= 4.5:1 contrast).
+Native cross-platform desktop interface for `ipatool`, designed following Apple Human Interface Guidelines (semantic light/dark tokens, WCAG AA >= 4.5:1 contrast).
 
 ## Architecture
 
@@ -24,13 +24,13 @@ npm run build
 **Windows:**
 ```powershell
 cd gui
-go build -tags "desktop,production" -ldflags "-w -s -H windowsgui" -o build/bin/ipatool-gui.exe .
+go build -tags "desktop,production" -ldflags "-w -s -H windowsgui" -o build/bin/ipaVault.exe .
 ```
 
 **macOS / Linux:**
 ```bash
 cd gui
-go build -tags "desktop,production" -ldflags "-w -s" -o build/bin/ipatool-gui .
+go build -tags "desktop,production" -ldflags "-w -s" -o build/bin/ipaVault .
 ```
 
 ### 3. Automated Cross-Platform Packaging

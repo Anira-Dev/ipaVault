@@ -47,10 +47,10 @@ jobs:
           if (-not $version -or $version -eq 'main') { $version = '1.0.0' }
 
           New-Item -ItemType Directory -Force build/bin, ../release-assets | Out-Null
-          go build -tags "desktop,production" -ldflags "-w -s -H windowsgui" -o build/bin/ipatool-gui.exe .
+          go build -tags "desktop,production" -ldflags "-w -s -H windowsgui" -o build/bin/ipaVault.exe .
 
           # 1. Portable ZIP
-          Compress-Archive -Path build/bin/ipatool-gui.exe -DestinationPath ../release-assets/ipatool-gui-windows-amd64.zip -Force
+          Compress-Archive -Path build/bin/ipaVault.exe -DestinationPath ../release-assets/ipaVault-windows-amd64.zip -Force
 
           # 2. NSIS Setup Installer (.exe)
           $makensis = Get-Command makensis -ErrorAction SilentlyContinue
@@ -63,7 +63,7 @@ jobs:
             $makensis = "C:\Program Files (x86)\NSIS\makensis.exe"
           }
           & $makensis "/DAPP_VERSION=$version" build/windows/installer.nsi
-          Copy-Item build/bin/ipatool-gui-setup-windows-amd64.exe ../release-assets/ -Force
+          Copy-Item build/bin/ipaVault-setup-windows-amd64.exe ../release-assets/ -Force
 
       - name: Upload Windows artifacts
         uses: actions/upload-artifact@v4
@@ -110,8 +110,8 @@ jobs:
         working-directory: gui
         run: |
           mkdir -p build/bin ../release-assets
-          go build -tags "desktop,production,webkit2_41" -ldflags "-w -s" -o build/bin/ipatool-gui .
-          tar -czf ../release-assets/ipatool-gui-linux-amd64.tar.gz -C build/bin ipatool-gui
+          go build -tags "desktop,production,webkit2_41" -ldflags "-w -s" -o build/bin/ipaVault .
+          tar -czf ../release-assets/ipaVault-linux-amd64.tar.gz -C build/bin ipaVault
 
       - name: Upload Linux artifacts
         uses: actions/upload-artifact@v4
@@ -196,7 +196,7 @@ jobs:
           build_arch() {
             local ARCH="$1"
             local CLANG_ARCH="$2"
-            local APP_DIR="build/bin-${ARCH}/ipatool.app"
+            local APP_DIR="build/bin-${ARCH}/ipaVault.app"
             local DMG_STAGE="build/dmg-stage-${ARCH}"
 
             rm -rf "build/bin-${ARCH}" "${DMG_STAGE}"
@@ -206,17 +206,17 @@ jobs:
             CGO_ENABLED=1 GOOS=darwin GOARCH="${ARCH}" \
               CGO_CFLAGS="-arch ${CLANG_ARCH}" \
               CGO_LDFLAGS="-arch ${CLANG_ARCH}" \
-              go build -tags "desktop,production" -ldflags "-w -s" -o "${APP_DIR}/Contents/MacOS/ipatool" .
+              go build -tags "desktop,production" -ldflags "-w -s" -o "${APP_DIR}/Contents/MacOS/ipaVault" .
 
             cat << EOF > "${APP_DIR}/Contents/Info.plist"
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0">
           <dict>
-            <key>CFBundleExecutable</key><string>ipatool</string>
+            <key>CFBundleExecutable</key><string>ipaVault</string>
             <key>CFBundleIconFile</key><string>AppIcon</string>
-            <key>CFBundleIdentifier</key><string>com.ipatool.gui</string>
-            <key>CFBundleName</key><string>ipatool</string>
+            <key>CFBundleIdentifier</key><string>com.aniradev.ipavault</string>
+            <key>CFBundleName</key><string>ipaVault</string>
             <key>CFBundlePackageType</key><string>APPL</string>
             <key>CFBundleShortVersionString</key><string>${VERSION}</string>
             <key>NSHighResolutionCapable</key><true/>
@@ -224,11 +224,11 @@ jobs:
           </plist>
           EOF
 
-            ditto -c -k --sequesterRsrc --keepParent "${APP_DIR}" "../release-assets/ipatool-gui-macos-${ARCH}.zip"
+            ditto -c -k --sequesterRsrc --keepParent "${APP_DIR}" "../release-assets/ipaVault-macos-${ARCH}.zip"
 
             cp -R "${APP_DIR}" "${DMG_STAGE}/"
             ln -s /Applications "${DMG_STAGE}/Applications"
-            hdiutil create -volname "ipatool" -srcfolder "${DMG_STAGE}" -ov -format UDZO "../release-assets/ipatool-gui-macos-${ARCH}.dmg"
+            hdiutil create -volname "ipaVault" -srcfolder "${DMG_STAGE}" -ov -format UDZO "../release-assets/ipaVault-macos-${ARCH}.dmg"
           }
 
           build_arch arm64 arm64

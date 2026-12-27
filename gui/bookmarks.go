@@ -34,14 +34,7 @@ type BookmarkExportFile struct {
 }
 
 func bookmarksFilePath() string {
-	dir, err := os.UserConfigDir()
-	if err != nil {
-		home, _ := os.UserHomeDir()
-		dir = filepath.Join(home, ".ipatool")
-	} else {
-		dir = filepath.Join(dir, "ipatool-gui")
-	}
-	return filepath.Join(dir, "bookmarks.json")
+	return filepath.Join(appConfigDir(), "bookmarks.json")
 }
 
 func loadBookmarksFromDisk() []VersionBookmarkDTO {
@@ -150,7 +143,7 @@ func (a *App) ExportBookmarks() (string, error) {
 	}
 	dest, err := wailsRuntime.SaveFileDialog(a.ctx, wailsRuntime.SaveDialogOptions{
 		Title:           "Export Version Bookmarks",
-		DefaultFilename: "ipatool-bookmarks.json",
+		DefaultFilename: "ipavault-bookmarks.json",
 		Filters: []wailsRuntime.FileFilter{
 			{DisplayName: "JSON Files (*.json)", Pattern: "*.json"},
 		},

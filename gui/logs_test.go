@@ -440,3 +440,42 @@ func TestDefaultDownloadsDir(t *testing.T) {
 	}
 	t.Logf("detected system Downloads dir: %s", dir)
 }
+
+func TestMigrateLegacyConfigFiles(t *testing.T) {
+	tmp := t.TempDir()
+	oldDir := filepath.Join(tmp, "ipatool-gui")
+	newDir := filepath.Join(tmp, "ipaVault")
+	if err := os.MkdirAll(oldDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(newDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	_ = os.WriteFile(filepath.Join(oldDir, "settings.json"), []byte(`{"language":"zh-CN"}`), 0o600)
+	_ = os.WriteFile(filepath.Join(oldDir, "bookmarks.json"), []byte(`[{"id":"old"}]`), 0o600)
+	_ = os.WriteFile(filepath.Join(oldDir, "profiles.json"), []byte(`{"activeId":"default"}`), 0o600)
+	_ = os.WriteFile(filepath.Join(oldDir, "ipatool-gui.log"), []byte("legacy log\n"), 0o600)
+
+	// Pre-populate settings.json in newDir to ensure migration NEVER overwrites existing files.
+	_ = os.WriteFile(filepath.Join(newDir, "settings.json"), []byte(`{"language":"en"}`), 0o600)
+
+	migrateLegacyConfigFiles(oldDir, newDir)
+
+	gotSettings, err := os.ReadFile(filepath.Join(newDir, "settings.json"))
+	if err != nil || string(gotSettings) != `{"language":"en"}` {
+		t.Fatalf("expected existing settings.json to be preserved, got %q err=%v", string(gotSettings), err)
+	}
+	gotBookmarks, err := os.ReadFile(filepath.Join(newDir, "bookmarks.json"))
+	if err != nil || string(gotBookmarks) != `[{"id":"old"}]` {
+		t.Fatalf("expected bookmarks.json to migrate, got %q err=%v", string(gotBookmarks), err)
+	}
+	gotProfiles, err := os.ReadFile(filepath.Join(newDir, "profiles.json"))
+	if err != nil || string(gotProfiles) != `{"activeId":"default"}` {
+		t.Fatalf("expected profiles.json to migrate, got %q err=%v", string(gotProfiles), err)
+	}
+	gotLog, err := os.ReadFile(filepath.Join(newDir, "ipavault.log"))
+	if err != nil || string(gotLog) != "legacy log\n" {
+		t.Fatalf("expected ipatool-gui.log to migrate to ipavault.log, got %q err=%v", string(gotLog), err)
+	}
+}

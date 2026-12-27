@@ -52,14 +52,7 @@ type ipaMetadataPlist struct {
 }
 
 func packageMetaIndexPath() string {
-	dir, err := os.UserConfigDir()
-	if err != nil {
-		home, _ := os.UserHomeDir()
-		dir = filepath.Join(home, ".ipatool")
-	} else {
-		dir = filepath.Join(dir, "ipatool-gui")
-	}
-	return filepath.Join(dir, "package-meta.json")
+	return filepath.Join(appConfigDir(), "package-meta.json")
 }
 
 func loadPackageMetaIndex() map[string]savedPackageMeta {

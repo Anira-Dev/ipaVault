@@ -1,15 +1,15 @@
 <p align="center">
-  <img src="./gui/build/appicon.png" width="108" height="108" alt="ipatool-gui 图标" />
+  <img src="./gui/build/appicon.png" width="108" height="108" alt="ipaVault 图标" />
 </p>
 
-<h1 align="center">ipatool-gui</h1>
+<h1 align="center">ipaVault</h1>
 
 <p align="center">
-  基于 <a href="https://github.com/majd/ipatool"><code>ipatool</code></a> 的原生跨平台桌面客户端，采用 <strong>Wails v2 (Go) + 纯 Vue 3</strong> 构建，参考 <strong>Apple Human Interface Guidelines（HIG）</strong> 设计规范打造。
+  基于 <a href="https://github.com/majd/ipatool"><code>ipatool</code></a> 的原生跨平台 Apple 应用归档与桌面客户端，采用 <strong>Wails v2 (Go) + 纯 Vue 3</strong> 构建，参考 <strong>Apple Human Interface Guidelines（HIG）</strong> 设计规范打造。
 </p>
 
 <p align="center">
-  <a href="https://github.com/Anira-Dev/ipatool-gui/releases"><img src="https://img.shields.io/github/v/release/Anira-Dev/ipatool-gui?label=Release" alt="Release" /></a>
+  <a href="https://github.com/Anira-Dev/ipaVault/releases"><img src="https://img.shields.io/github/v/release/Anira-Dev/ipaVault?label=Release" alt="Release" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MITNC--1.0-orange.svg" alt="License: MITNC-1.0" /></a>
   <img src="https://img.shields.io/badge/Stack-Wails%20v2%20%2B%20Vue%203-007aff" alt="Wails v2 + Vue 3" />
   <img src="https://img.shields.io/badge/Platforms-macOS%20%7C%20Windows%20%7C%20Linux-34c759" alt="Platforms" />
@@ -71,11 +71,11 @@
 
 ## 下载与使用
 
-前往 [**GitHub Releases**](https://github.com/Anira-Dev/ipatool-gui/releases) 下载对应系统的独立可执行包，**普通用户无需安装 Go、Node.js 或任何运行环境**，解压双击即可使用：
+前往 [**GitHub Releases**](https://github.com/Anira-Dev/ipaVault/releases) 下载对应系统的独立可执行包，**普通用户无需安装 Go、Node.js 或任何运行环境**，解压双击即可使用：
 
-- **Windows**：`ipatool-gui-setup-windows-amd64.exe`（NSIS 安装版，推荐，免管理员权限、带开始菜单/桌面快捷方式与卸载程序）或 `ipatool-gui-windows-amd64.zip`（绿色便携版；复用系统自带 WebView2；USB 直装需安装 Apple 设备或 iTunes 驱动）
-- **macOS（未实测）**：`ipatool-gui-macos-arm64.dmg`（Apple Silicon）/ `ipatool-gui-macos-amd64.dmg`（Intel，拖入 Applications 即可），同时提供 `.zip`
-- **Linux（未实测）**：`ipatool-gui-linux-amd64.tar.gz`（需系统已安装 GTK3 与 WebKit2GTK）
+- **Windows**：`ipaVault-setup-windows-amd64.exe`（NSIS 安装版，推荐，免管理员权限、带开始菜单/桌面快捷方式与卸载程序）或 `ipaVault-windows-amd64.zip`（绿色便携版；复用系统自带 WebView2；USB 直装需安装 Apple 设备或 iTunes 驱动）
+- **macOS（未实测）**：`ipaVault-macos-arm64.dmg`（Apple Silicon）/ `ipaVault-macos-amd64.dmg`（Intel，拖入 Applications 即可），同时提供 `.zip`
+- **Linux（未实测）**：`ipaVault-linux-amd64.tar.gz`（需系统已安装 GTK3 与 WebKit2GTK）
 
 ---
 
@@ -97,13 +97,13 @@ npm run build
 **Windows（PowerShell）：**
 ```powershell
 cd gui
-go build -tags "desktop,production" -ldflags "-w -s -H windowsgui" -o build/bin/ipatool-gui.exe .
+go build -tags "desktop,production" -ldflags "-w -s -H windowsgui" -o build/bin/ipaVault.exe .
 ```
 
 **macOS / Linux：**
 ```bash
 cd gui
-go build -tags "desktop,production" -ldflags "-w -s" -o build/bin/ipatool-gui .
+go build -tags "desktop,production" -ldflags "-w -s" -o build/bin/ipaVault .
 ```
 
 ### GitHub Actions 自动跨平台发版

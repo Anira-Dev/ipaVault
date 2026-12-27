@@ -35,14 +35,7 @@ func defaultSettings() AppSettings {
 }
 
 func settingsFilePath() string {
-	dir, err := os.UserConfigDir()
-	if err != nil {
-		home, _ := os.UserHomeDir()
-		dir = filepath.Join(home, ".ipatool")
-	} else {
-		dir = filepath.Join(dir, "ipatool-gui")
-	}
-	return filepath.Join(dir, "settings.json")
+	return filepath.Join(appConfigDir(), "settings.json")
 }
 
 func loadSettings() AppSettings {

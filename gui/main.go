@@ -93,7 +93,7 @@ func main() {
 	}
 
 	err := wails.Run(&options.App{
-		Title:            "ipatool",
+		Title:            "ipaVault",
 		Width:            1140,
 		Height:           760,
 		MinWidth:         760,
@@ -118,8 +118,8 @@ func main() {
 			WebviewIsTransparent: true,
 			WindowIsTranslucent:  true,
 			About: &mac.AboutInfo{
-				Title:   "ipatool",
-				Message: "Native App Store package manager for iOS, iPadOS, macOS, tvOS, watchOS, and visionOS.",
+				Title:   "ipaVault",
+				Message: "Native App Store package vault for iOS, iPadOS, macOS, tvOS, watchOS, and visionOS.",
 			},
 		},
 		Windows: &windows.Options{

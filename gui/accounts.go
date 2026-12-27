@@ -44,14 +44,7 @@ type profileStoreFile struct {
 }
 
 func profilesFilePath() string {
-	dir, err := os.UserConfigDir()
-	if err != nil {
-		home, _ := os.UserHomeDir()
-		dir = filepath.Join(home, ".ipatool")
-	} else {
-		dir = filepath.Join(dir, "ipatool-gui")
-	}
-	return filepath.Join(dir, "profiles.json")
+	return filepath.Join(appConfigDir(), "profiles.json")
 }
 
 func loadProfilesFromDisk() profileStoreFile {

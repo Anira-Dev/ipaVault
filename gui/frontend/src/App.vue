@@ -1156,7 +1156,7 @@ watch(platform, () => {
       <div class="sidebar__drag">
         <div class="sidebar__brand">
           <img :src="appIconUrl" alt="" class="sidebar__brand-mark" aria-hidden="true" />
-          <span>ipatool</span>
+          <span>ipaVault</span>
         </div>
       </div>
 

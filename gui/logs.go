@@ -78,14 +78,7 @@ func sanitizeLogText(input string, knownAccountNames ...string) string {
 }
 
 func logFilePath() string {
-	dir, err := os.UserConfigDir()
-	if err != nil {
-		home, _ := os.UserHomeDir()
-		dir = filepath.Join(home, ".ipatool")
-	} else {
-		dir = filepath.Join(dir, "ipatool-gui")
-	}
-	return filepath.Join(dir, "ipatool-gui.log")
+	return filepath.Join(appConfigDir(), "ipavault.log")
 }
 
 func (a *App) knownAccountNames() []string {
@@ -169,7 +162,7 @@ func (a *App) ExportLogs() (string, error) {
 	}
 	dest, err := wailsRuntime.SaveFileDialog(a.ctx, wailsRuntime.SaveDialogOptions{
 		Title:           "Export Redacted Activity Logs",
-		DefaultFilename: fmt.Sprintf("ipatool-logs-%s.log", time.Now().Format("20060102-150405")),
+		DefaultFilename: fmt.Sprintf("ipavault-logs-%s.log", time.Now().Format("20060102-150405")),
 		Filters: []wailsRuntime.FileFilter{
 			{DisplayName: "Log Files (*.log)", Pattern: "*.log"},
 			{DisplayName: "Text Files (*.txt)", Pattern: "*.txt"},
@@ -182,7 +175,7 @@ func (a *App) ExportLogs() (string, error) {
 	acctNames := a.knownAccountNames()
 	entries := a.ListLogs()
 	var b strings.Builder
-	b.WriteString("# ipatool-gui diagnostic log (PII & credentials automatically redacted)\n")
+	b.WriteString("# ipaVault diagnostic log (PII & credentials automatically redacted)\n")
 	for i := len(entries) - 1; i >= 0; i-- {
 		e := entries[i]
 		msg := sanitizeLogText(e.Message, acctNames...)

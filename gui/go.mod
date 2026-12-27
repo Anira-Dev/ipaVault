@@ -1,4 +1,4 @@
-module github.com/Anira-Dev/ipatool-gui/gui
+module github.com/Anira-Dev/ipaVault/gui
 
 go 1.26.5
 

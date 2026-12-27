@@ -1,19 +1,19 @@
 {
   "$schema": "https://wails.io/schemas/config.v2.json",
-  "name": "ipatool",
-  "outputfilename": "ipatool-gui",
+  "name": "ipaVault",
+  "outputfilename": "ipaVault",
   "frontend:install": "npm install",
   "frontend:build": "npm run build",
   "frontend:dev:watcher": "npm run dev",
   "frontend:dev:serverUrl": "auto",
   "author": {
-    "name": "ipatool-gui"
+    "name": "Anira-Dev"
   },
   "info": {
-    "companyName": "ipatool-gui",
-    "productName": "ipatool",
-    "productVersion": "1.0.0",
+    "companyName": "ipaVault",
+    "productName": "ipaVault",
+    "productVersion": "1.0.7",
     "copyright": "MITNC-1.0",
-    "comments": "Native desktop GUI for ipatool"
+    "comments": "Native App Store package vault powered by ipatool"
   }
 }

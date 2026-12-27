@@ -1,15 +1,15 @@
 <p align="center">
-  <img src="./gui/build/appicon.png" width="108" height="108" alt="ipatool-gui icon" />
+  <img src="./gui/build/appicon.png" width="108" height="108" alt="ipaVault icon" />
 </p>
 
-<h1 align="center">ipatool-gui</h1>
+<h1 align="center">ipaVault</h1>
 
 <p align="center">
-  A lightweight, native cross-platform desktop GUI for <a href="https://github.com/majd/ipatool"><code>ipatool</code></a>, built with <strong>Wails v2 (Go) + Vue 3</strong> and designed following <strong>Apple Human Interface Guidelines (HIG)</strong>.
+  A lightweight, native cross-platform Apple app archive & desktop GUI for <a href="https://github.com/majd/ipatool"><code>ipatool</code></a>, built with <strong>Wails v2 (Go) + Vue 3</strong> and designed following <strong>Apple Human Interface Guidelines (HIG)</strong>.
 </p>
 
 <p align="center">
-  <a href="https://github.com/Anira-Dev/ipatool-gui/releases"><img src="https://img.shields.io/github/v/release/Anira-Dev/ipatool-gui?label=Release" alt="Release" /></a>
+  <a href="https://github.com/Anira-Dev/ipaVault/releases"><img src="https://img.shields.io/github/v/release/Anira-Dev/ipaVault?label=Release" alt="Release" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MITNC--1.0-orange.svg" alt="License: MITNC-1.0" /></a>
   <img src="https://img.shields.io/badge/Stack-Wails%20v2%20%2B%20Vue%203-007aff" alt="Wails v2 + Vue 3" />
   <img src="https://img.shields.io/badge/Platforms-macOS%20%7C%20Windows%20%7C%20Linux-34c759" alt="Platforms" />
@@ -71,11 +71,11 @@
 
 ## Installation
 
-Download the latest standalone binary from [**GitHub Releases**](https://github.com/Anira-Dev/ipatool-gui/releases) — no Go, Node.js, or external runtime required:
+Download the latest standalone binary from [**GitHub Releases**](https://github.com/Anira-Dev/ipaVault/releases) — no Go, Node.js, or external runtime required:
 
-- **Windows**: `ipatool-gui-setup-windows-amd64.exe` (NSIS installer, recommended) or `ipatool-gui-windows-amd64.zip` (portable; uses Windows 10/11 built-in WebView2; install Apple Devices or iTunes drivers for USB device installation)
-- **macOS (Untested)**: `ipatool-gui-macos-arm64.dmg` / `ipatool-gui-macos-amd64.dmg` (drag-to-Applications DMG) or `.zip`
-- **Linux (Untested)**: `ipatool-gui-linux-amd64.tar.gz` (requires GTK3 & WebKit2GTK)
+- **Windows**: `ipaVault-setup-windows-amd64.exe` (NSIS installer, recommended) or `ipaVault-windows-amd64.zip` (portable; uses Windows 10/11 built-in WebView2; install Apple Devices or iTunes drivers for USB device installation)
+- **macOS (Untested)**: `ipaVault-macos-arm64.dmg` / `ipaVault-macos-amd64.dmg` (drag-to-Applications DMG) or `.zip`
+- **Linux (Untested)**: `ipaVault-linux-amd64.tar.gz` (requires GTK3 & WebKit2GTK)
 
 ---
 
@@ -97,13 +97,13 @@ npm run build
 **Windows (PowerShell):**
 ```powershell
 cd gui
-go build -tags "desktop,production" -ldflags "-w -s -H windowsgui" -o build/bin/ipatool-gui.exe .
+go build -tags "desktop,production" -ldflags "-w -s -H windowsgui" -o build/bin/ipaVault.exe .
 ```
 
 **macOS / Linux:**
 ```bash
 cd gui
-go build -tags "desktop,production" -ldflags "-w -s" -o build/bin/ipatool-gui .
+go build -tags "desktop,production" -ldflags "-w -s" -o build/bin/ipaVault .
 ```
 
 ### Automated Releases (GitHub Actions)

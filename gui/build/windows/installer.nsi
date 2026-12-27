@@ -1,4 +1,4 @@
-; ipatool-gui Windows Installer (NSIS Unicode, per-user install, no admin required)
+; ipaVault Windows Installer (NSIS Unicode, per-user install, no admin required)
 Unicode True
 
 !include "MUI2.nsh"
@@ -8,15 +8,15 @@ Unicode True
   !define APP_VERSION "1.0.0"
 !endif
 
-!define APP_NAME "ipatool"
-!define APP_EXE "ipatool-gui.exe"
+!define APP_NAME "ipaVault"
+!define APP_EXE "ipaVault.exe"
 !define APP_PUBLISHER "Anira-Dev"
-!define APP_URL "https://github.com/Anira-Dev/ipatool-gui"
-!define UNINSTALL_REG_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\ipatool-gui"
+!define APP_URL "https://github.com/Anira-Dev/ipaVault"
+!define UNINSTALL_REG_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\ipaVault"
 
 Name "${APP_NAME} ${APP_VERSION}"
-OutFile "..\bin\ipatool-gui-setup-windows-amd64.exe"
-InstallDir "$LOCALAPPDATA\Programs\ipatool"
+OutFile "..\bin\ipaVault-setup-windows-amd64.exe"
+InstallDir "$LOCALAPPDATA\Programs\ipaVault"
 InstallDirRegKey HKCU "${UNINSTALL_REG_KEY}" "InstallLocation"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
@@ -40,6 +40,9 @@ SetCompressor /SOLID lzma
 Section "MainSection" SEC01
   ; Gracefully close any running instance before upgrading
   nsExec::ExecToStack 'taskkill /F /IM "${APP_EXE}"'
+  Pop $0
+  Pop $1
+  nsExec::ExecToStack 'taskkill /F /IM "ipatool-gui.exe"'
   Pop $0
   Pop $1
   Sleep 400

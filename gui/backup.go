@@ -80,7 +80,7 @@ func buildBackupPayload(cfg AppSettings, bookmarks []VersionBookmarkDTO) BackupF
 
 	return BackupFile{
 		SchemaVersion:       1,
-		App:                 "ipatool-gui",
+		App:                 "ipaVault",
 		ExportedAt:          time.Now().Format(time.RFC3339),
 		ContainsAccountData: false,
 		Settings: BackupSettingsDTO{
@@ -151,7 +151,7 @@ func (a *App) ExportBackup() (string, error) {
 	if a.ctx == nil {
 		return "", errors.New("application not initialized")
 	}
-	defaultName := fmt.Sprintf("ipatool-gui-backup-%s.json", time.Now().Format("20060102"))
+	defaultName := fmt.Sprintf("ipavault-backup-%s.json", time.Now().Format("20060102"))
 	dest, err := wailsRuntime.SaveFileDialog(a.ctx, wailsRuntime.SaveDialogOptions{
 		Title:           "Export Settings & Bookmarks Backup",
 		DefaultFilename: defaultName,
