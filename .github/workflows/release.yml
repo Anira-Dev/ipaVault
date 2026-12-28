@@ -21,8 +21,8 @@ jobs:
     name: Run tests
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version: "1.26.5"
           cache: true
@@ -33,8 +33,8 @@ jobs:
     runs-on: macos-latest
     needs: [get_version, test]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version: "1.26.5"
           cache: true
@@ -64,22 +64,22 @@ jobs:
           CGO_CFLAGS: -mmacosx-version-min=10.15
           CGO_LDFLAGS: -mmacosx-version-min=10.15
           CGO_ENABLED: 1
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ipatool-${{ needs.get_version.outputs.version }}-windows-arm64.exe
           path: ipatool-${{ needs.get_version.outputs.version }}-windows-arm64.exe
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ipatool-${{ needs.get_version.outputs.version }}-windows-amd64.exe
           path: ipatool-${{ needs.get_version.outputs.version }}-windows-amd64.exe
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ipatool-${{ needs.get_version.outputs.version }}-macos-arm64
           path: ipatool-${{ needs.get_version.outputs.version }}-macos-arm64
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ipatool-${{ needs.get_version.outputs.version }}-macos-amd64
           path: ipatool-${{ needs.get_version.outputs.version }}-macos-amd64
@@ -98,8 +98,8 @@ jobs:
             # Keep cgo's native toolchain on baseline x86-64.
             runner: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version: "1.26.5"
           cache: true
@@ -112,7 +112,7 @@ jobs:
         run: go test -count=1 -tags=release .
         env:
           IPATOOL_BINARY: ipatool-${{ needs.get_version.outputs.version }}-linux-amd64
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ipatool-${{ needs.get_version.outputs.version }}-linux-${{ matrix.arch }}
           path: ipatool-${{ needs.get_version.outputs.version }}-linux-${{ matrix.arch }}
@@ -122,8 +122,8 @@ jobs:
     runs-on: macos-latest
     needs: [get_version, test]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version: "1.26.5"
           cache: true
@@ -131,7 +131,7 @@ jobs:
       - run: ./tools/build-ios.sh "ipatool-$VERSION-ios-arm64"
         env:
           VERSION: ${{ needs.get_version.outputs.version }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ipatool-${{ needs.get_version.outputs.version }}-ios-arm64
           path: ipatool-${{ needs.get_version.outputs.version }}-ios-arm64
@@ -143,8 +143,8 @@ jobs:
       contents: write
     needs: [get_version, build_ios, release_windows]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: ipatool-${{ needs.get_version.outputs.version }}-ios-arm64
           path: bin
@@ -172,8 +172,8 @@ jobs:
       matrix:
         arch: [arm64, amd64]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: ipatool-${{ needs.get_version.outputs.version }}-windows-${{ matrix.arch }}.exe
           path: bin
@@ -201,8 +201,8 @@ jobs:
       matrix:
         arch: [arm64, amd64]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: ipatool-${{ needs.get_version.outputs.version }}-linux-${{ matrix.arch }}
           path: bin
@@ -226,17 +226,17 @@ jobs:
       contents: write
     needs: [get_version, build, build_linux, release_windows, release_linux]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: ./ipatool
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: ipatool-${{ needs.get_version.outputs.version }}-macos-arm64
           path: bin
       - run: chmod +x bin/$BIN && tar -czvf $BIN.tar.gz bin/$BIN && rm -rf bin/
         env:
           BIN: ipatool-${{ needs.get_version.outputs.version }}-macos-arm64
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: ipatool-${{ needs.get_version.outputs.version }}-macos-amd64
           path: bin
@@ -258,7 +258,7 @@ jobs:
           tag: ${{ github.ref }}
           overwrite: false
           file_glob: true
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: ${{ secrets.HOMEBREW_REPO }}
           ref: main
