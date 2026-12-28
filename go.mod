@@ -11,14 +11,14 @@ require (
 	github.com/byteness/keyring v1.16.5
 	github.com/deploymenttheory/go-macos-pkg v0.8.0
 	github.com/ebitengine/purego v0.11.3
-	github.com/go-compressions/lzfse v0.5.0
+	github.com/go-compressions/lzfse v0.6.0
 	github.com/godbus/dbus/v5 v5.2.4
 	github.com/juju/persistent-cookiejar v1.0.0
 	github.com/klauspost/compress v1.21.0
 	github.com/majd/go-apfs v1.0.29
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/onsi/ginkgo/v2 v2.40.2
-	github.com/onsi/gomega v1.47.2
+	github.com/onsi/gomega v1.47.4
 	github.com/rs/zerolog v1.35.1
 	github.com/schollz/progressbar/v3 v3.19.1
 	github.com/spf13/cobra v1.10.2
