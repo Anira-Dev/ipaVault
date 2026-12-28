@@ -131,8 +131,8 @@ go build -o ipatool .
 本项目的实现离不开以下优秀开源项目：
 
 - [**majd/ipatool**](https://github.com/majd/ipatool) — 提供强大的 App Store 认证、搜索、已购列表、历史版本查询以及 `.ipa` / macOS `.pkg` 原生解密下载核心；
-- [**wailsapp/wails**](https://github.com/wailsapp/wails) — 轻量优雅的 Go + Web 前端原生桌面应用框架；
 - [**danielpaulus/go-ios**](https://github.com/danielpaulus/go-ios) — 纯 Go 实现的 `usbmuxd` / AFC / `installation_proxy` 协议库，支撑跨平台直连 Apple 设备原生安装；
+- [**wailsapp/wails**](https://github.com/wailsapp/wails) — 轻量优雅的 Go + Web 前端原生桌面应用框架；
 - [**dickwu/apple-design-skill**](https://github.com/dickwu/apple-design-skill) — 提供 Apple Human Interface Guidelines 设计规范参考与 WCAG 对比度审计工具。
 
 ---
