@@ -16,7 +16,7 @@ import {
 import { wailsBridge } from '../bridge';
 import { useI18n } from '../i18n';
 import AppIcon from './AppIcon.vue';
-import { formatBytes, type PackageDetail } from '../types';
+import { formatBytes, maskEmailsInText, type PackageDetail } from '../types';
 
 const props = defineProps<{
   filePath: string;
@@ -177,7 +177,7 @@ watch(() => props.filePath, loadPackage);
               />
               <div style="min-width: 0; flex: 1">
                 <h3 style="margin: 0; font-size: var(--text-title-2); font-weight: 700">
-                  {{ detail.appName }}
+                  {{ maskEmailsInText(detail.appName, privacyMode) }}
                 </h3>
                 <div style="color: var(--label-2); font-size: var(--text-subhead); margin-top: 2px">
                   <span v-if="displayVersion">v{{ displayVersion }}</span>

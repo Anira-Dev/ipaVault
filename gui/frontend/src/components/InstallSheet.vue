@@ -3,13 +3,15 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { Check, RefreshCw, Smartphone, Tablet, X } from 'lucide-vue-next';
 import { wailsBridge } from '../bridge';
 import { useI18n } from '../i18n';
-import type { AppleDevice } from '../types';
+import { maskEmailsInText, type AppleDevice } from '../types';
 
 const props = defineProps<{
   ipaPath: string;
   appName: string;
   devices: AppleDevice[];
   loadingDevices: boolean;
+  privacyMode: boolean;
+  accountEmail?: string;
 }>();
 
 const emit = defineEmits<{
@@ -27,6 +29,22 @@ const updatesAlreadyBlocked = ref(false);
 
 const selectedDevice = computed(() =>
   props.devices.find((d) => d.udid === selectedUdid.value) || props.devices[0] || null,
+);
+
+const displayedAppName = computed(() =>
+  maskEmailsInText(
+    props.appName,
+    props.privacyMode,
+    props.accountEmail ? [props.accountEmail] : undefined,
+  ),
+);
+
+const displayedIpaPath = computed(() =>
+  maskEmailsInText(
+    props.ipaPath,
+    props.privacyMode,
+    props.accountEmail ? [props.accountEmail] : undefined,
+  ),
 );
 
 async function checkPackageMetadata() {
@@ -90,8 +108,8 @@ function handleConfirm() {
         <div class="list">
           <div class="list-row">
             <div class="list-row__main">
-              <div class="list-row__title">{{ appName }}</div>
-              <div class="list-row__subtitle mono">{{ ipaPath }}</div>
+              <div class="list-row__title">{{ displayedAppName }}</div>
+              <div class="list-row__subtitle mono">{{ displayedIpaPath }}</div>
             </div>
           </div>
         </div>

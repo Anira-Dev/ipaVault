@@ -59,6 +59,7 @@ import {
   formatPlatformLabel,
   formatPrice,
   formatSpeed,
+  maskEmailsInText,
   parseBookmarkTags,
   type AccountInfo,
   type AppInfo,
@@ -368,6 +369,14 @@ function displayAccountToastName(acc: AccountInfo): string {
     return formatCountryRegion(acc.country, locale.value);
   }
   return acc.name || acc.email;
+}
+
+function displayFileText(text?: string): string {
+  return maskEmailsInText(
+    text,
+    settings.value.privacyMode,
+    account.value?.email ? [account.value.email] : undefined,
+  );
 }
 
 const activeDownloadCount = computed(
@@ -743,7 +752,7 @@ async function handleDeleteLocalPackage(pkg: LocalPackage) {
   try {
     await wailsBridge.deleteLocalPackage(pkg.path);
     localPackages.value = localPackages.value.filter((p) => p.path !== pkg.path);
-    notify(t('downloads.deletedPackage', { name: pkg.fileName }));
+    notify(t('downloads.deletedPackage', { name: displayFileText(pkg.fileName) }));
   } catch (err) {
     notify(err instanceof Error ? err.message : t('downloads.failed'));
   }
@@ -826,7 +835,7 @@ async function handleConfirmInstall(payload: {
     });
     upsertInstall(task);
     activeTab.value = 'devices';
-    notify(t('devices.started', { device: payload.deviceName, name: appName }));
+    notify(t('devices.started', { device: payload.deviceName, name: displayFileText(appName) }));
   } catch (err) {
     notify(err instanceof Error ? err.message : t('downloads.failed'));
   }
@@ -1263,13 +1272,13 @@ onMounted(async () => {
     if (evt.ipaPath) {
       const name = evt.ipaName || evt.ipaPath.split(/[\\/]/).pop() || 'package.ipa';
       openInstallSheet(evt.ipaPath, name);
-      notify(t('drop.ipaOpened', { name }));
+      notify(t('drop.ipaOpened', { name: displayFileText(name) }));
       return;
     }
     if (evt.pkgPath) {
       const name = evt.pkgName || evt.pkgPath.split(/[\\/]/).pop() || 'package.pkg';
       inspectedPackagePath.value = evt.pkgPath;
-      notify(t('drop.pkgOpened', { name }));
+      notify(t('drop.pkgOpened', { name: displayFileText(name) }));
       return;
     }
     notify(t('drop.unsupported'));
@@ -2255,7 +2264,7 @@ watch(platform, () => {
                       <div class="list-row__subtitle" style="font-variant-numeric: tabular-nums">
                         {{ localizedDownloadStatus(task) }}
                         <span v-if="task.outputPath && task.status === 'completed'" class="mono">
-                          · {{ task.outputPath }}
+                          · {{ displayFileText(task.outputPath) }}
                         </span>
                       </div>
                       <div class="progress-track" aria-hidden="true">
@@ -2391,7 +2400,7 @@ watch(platform, () => {
                           </span>
                         </div>
                         <div class="list-row__subtitle">
-                          <span class="mono">{{ grp.packages[0].fileName }}</span>
+                          <span class="mono">{{ displayFileText(grp.packages[0].fileName) }}</span>
                           <span> · {{ formatDate(grp.packages[0].modifiedAt) }}</span>
                           <span v-if="grp.packages[0].bundleID" class="mono"> · {{ grp.packages[0].bundleID }}</span>
                         </div>
@@ -2466,7 +2475,7 @@ watch(platform, () => {
                               {{
                                 grp.packages
                                   .slice(0, 4)
-                                  .map((p) => (p.version ? `v${p.version}` : p.fileName))
+                                  .map((p) => (p.version ? `v${p.version}` : displayFileText(p.fileName)))
                                   .join(' · ')
                               }}
                             </span>
@@ -2501,7 +2510,7 @@ watch(platform, () => {
                             </span>
                           </div>
                           <div class="list-row__subtitle">
-                            <span class="mono">{{ pkg.fileName }}</span>
+                            <span class="mono">{{ displayFileText(pkg.fileName) }}</span>
                             <span> · {{ formatDate(pkg.modifiedAt) }}</span>
                           </div>
                         </div>
@@ -2582,7 +2591,7 @@ watch(platform, () => {
                         </span>
                       </div>
                       <div class="list-row__subtitle">
-                        <span class="mono">{{ pkg.fileName }}</span>
+                        <span class="mono">{{ displayFileText(pkg.fileName) }}</span>
                         <span> · {{ formatDate(pkg.modifiedAt) }}</span>
                         <span v-if="pkg.bundleID" class="mono"> · {{ pkg.bundleID }}</span>
                       </div>
@@ -2739,7 +2748,7 @@ watch(platform, () => {
               <div v-for="task in installs" :key="task.id" class="list-row">
                 <div class="list-row__main">
                   <div class="list-row__title" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
-                    <span>{{ task.appName }}</span>
+                    <span>{{ displayFileText(task.appName) }}</span>
                     <span class="status-pill">{{ task.deviceName }}</span>
                     <span class="status-pill">
                       {{ task.blockUpdates ? t('devices.blockUpdatesBadge') : t('devices.allowUpdatesBadge') }}
@@ -2894,6 +2903,8 @@ watch(platform, () => {
       :app-name="installTarget.appName"
       :devices="devices"
       :loading-devices="loadingDevices"
+      :privacy-mode="settings.privacyMode"
+      :account-email="account?.email"
       @close="installTarget = null"
       @refresh-devices="refreshDevices"
       @confirm="handleConfirmInstall"

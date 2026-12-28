@@ -663,6 +663,46 @@ export function maskEmail(email?: string): string {
   return local.length <= 2 ? `***@${domain}` : `${local.slice(0, 2)}***@${domain}`;
 }
 
+const PACKAGE_EXT_SUFFIX_RE = /\.(?:ipa|pkg|zip|dmg|app)$/i;
+const INLINE_EMAIL_RE = /(^|[\s/\\(_\[-])([a-z0-9.%+-]+)@([a-z0-9-]+(?:\.[a-z0-9-]+)+)/gi;
+
+function escapeRegexLiteral(raw: string): string {
+  return raw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+export function maskEmailsInText(
+  input: string | undefined,
+  enabled: boolean,
+  knownIdentifiers?: string[],
+): string {
+  let text = input || '';
+  if (!enabled || !text) return text;
+
+  if (knownIdentifiers) {
+    for (const rawId of knownIdentifiers) {
+      const id = rawId.trim();
+      if (!id || id.length < 3) continue;
+      const atIdx = id.indexOf('@');
+      const masked = atIdx >= 0 ? `***@${id.slice(atIdx + 1)}` : '***';
+      text = text.replace(new RegExp(escapeRegexLiteral(id), 'gi'), masked);
+    }
+  }
+
+  if (!text.includes('@')) return text;
+  return text.replace(
+    INLINE_EMAIL_RE,
+    (_match, prefix: string, _local: string, rawDomain: string) => {
+      const extMatch = rawDomain.match(PACKAGE_EXT_SUFFIX_RE);
+      const ext = extMatch ? extMatch[0] : '';
+      const domain = ext ? rawDomain.slice(0, -ext.length) : rawDomain;
+      if (!domain.includes('.')) {
+        return `${prefix}***@${rawDomain}`;
+      }
+      return `${prefix}***@${domain}${ext}`;
+    },
+  );
+}
+
 export function formatCountryRegion(country: string | undefined, locale: 'zh-CN' | 'en'): string {
   const code = (country || '').toUpperCase().trim();
   if (!code) return locale === 'zh-CN' ? '未知地区' : 'Unknown Region';
