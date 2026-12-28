@@ -139,6 +139,12 @@ func findMainAppIconFile(files []*zip.File, appDir string, iconPrefixes []string
 	return best
 }
 
+// ExtractIPAIconDataURI extracts and normalizes the primary app icon PNG from a local IPA's
+// Payload/<App>.app/ bundle (converting Apple CgBI / iDOT PNGs into standard browser PNGs).
+func ExtractIPAIconDataURI(zipReader *zip.Reader, infoPlistPath string, info map[string]interface{}) string {
+	return readVersionIconDataURI(nil, zipReader, infoPlistPath, info)
+}
+
 func readVersionIconDataURI(reader *httpRangeReaderAt, zipReader *zip.Reader, infoPlistPath string, info map[string]interface{}) string {
 	appDir := path.Dir(infoPlistPath)
 	prefixes := extractIconPrefixesFromInfoPlist(info)

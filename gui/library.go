@@ -483,8 +483,10 @@ func readIPAMetadataAndArtwork(ipaPath string) (ipaMetadataPlist, string, bool) 
 	var meta ipaMetadataPlist
 	var hasMeta bool
 	var hasInfo bool
+	var infoPlistPath string
+	var infoMap map[string]any
 	var infoShortVer, infoBuildVer, infoBundleID, infoAppName string
-	var artworkDataURI string
+	var itunesArtworkURI string
 
 	for _, f := range r.File {
 		normalized := strings.TrimPrefix(strings.ReplaceAll(f.Name, "\\", "/"), "/")
@@ -508,6 +510,8 @@ func readIPAMetadataAndArtwork(ipaPath string) (ipaMetadataPlist, string, bool) 
 					var info map[string]any
 					if _, uErr := plist.Unmarshal(data, &info); uErr == nil {
 						hasInfo = true
+						infoPlistPath = f.Name
+						infoMap = info
 						infoShortVer = plistString(info, "CFBundleShortVersionString")
 						infoBuildVer = plistString(info, "CFBundleVersion")
 						infoBundleID = plistString(info, "CFBundleIdentifier")
@@ -515,7 +519,7 @@ func readIPAMetadataAndArtwork(ipaPath string) (ipaMetadataPlist, string, bool) 
 					}
 				}
 			}
-		} else if artworkDataURI == "" && (strings.EqualFold(normalized, "iTunesArtwork") || strings.EqualFold(normalized, "iTunesArtwork@2x")) {
+		} else if itunesArtworkURI == "" && (strings.EqualFold(normalized, "iTunesArtwork") || strings.EqualFold(normalized, "iTunesArtwork@2x")) {
 			rc, err := f.Open()
 			if err == nil {
 				data, rErr := io.ReadAll(io.LimitReader(rc, 2*1024*1024))
@@ -523,14 +527,24 @@ func readIPAMetadataAndArtwork(ipaPath string) (ipaMetadataPlist, string, bool) 
 				if rErr == nil && len(data) > 0 {
 					mime := http.DetectContentType(data)
 					if strings.HasPrefix(mime, "image/") {
-						artworkDataURI = "data:" + mime + ";base64," + base64.StdEncoding.EncodeToString(data)
+						itunesArtworkURI = "data:" + mime + ";base64," + base64.StdEncoding.EncodeToString(data)
 					}
 				}
 			}
 		}
-		if hasMeta && hasInfo && artworkDataURI != "" {
+		if hasMeta && hasInfo && itunesArtworkURI != "" {
 			break
 		}
+	}
+
+	// Prefer the real AppIcon PNG baked inside Payload/<App>.app/ (matches the exact Home Screen icon
+	// of this IPA version rather than the latest App Store promotional artwork).
+	artworkDataURI := ""
+	if hasInfo && infoPlistPath != "" {
+		artworkDataURI = appstore.ExtractIPAIconDataURI(&r.Reader, infoPlistPath, infoMap)
+	}
+	if artworkDataURI == "" {
+		artworkDataURI = itunesArtworkURI
 	}
 
 	// Fill missing fields from Info.plist (also handles stripped no-update IPAs!)

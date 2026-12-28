@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/blacktop/go-macho/pkg/xar"
+	"github.com/majd/ipatool/v2/pkg/appstore"
 	"howett.net/plist"
 )
 
@@ -319,6 +320,9 @@ func populateIPADetail(dto *PackageDetailDTO, ipaPath string) error {
 	dto.Platform = "iphone"
 	dto.ClientLabel = "iOS"
 
+	var mainInfoPath string
+	var mainInfoMap map[string]any
+
 	entries := make([]PackageEntryDTO, 0, min(len(r.File), 600))
 	for _, f := range r.File {
 		normalized := strings.TrimPrefix(strings.ReplaceAll(f.Name, "\\", "/"), "/")
@@ -385,6 +389,8 @@ func populateIPADetail(dto *PackageDetailDTO, ipaPath string) error {
 				if rErr == nil {
 					var info map[string]any
 					if _, uErr := plist.Unmarshal(data, &info); uErr == nil {
+						mainInfoPath = f.Name
+						mainInfoMap = info
 						if dto.AppName == strings.TrimSuffix(dto.FileName, filepath.Ext(dto.FileName)) {
 							if v := plistString(info, "CFBundleDisplayName", "CFBundleName"); v != "" {
 								dto.AppName = v
@@ -445,6 +451,12 @@ func populateIPADetail(dto *PackageDetailDTO, ipaPath string) error {
 		}
 	}
 
+	if mainInfoPath != "" {
+		if bundleIcon := appstore.ExtractIPAIconDataURI(&r.Reader, mainInfoPath, mainInfoMap); bundleIcon != "" {
+			dto.ArtworkURL = bundleIcon
+		}
+	}
+
 	sort.Slice(entries, func(i, j int) bool {
 		return entries[i].Path < entries[j].Path
 	})
@@ -486,6 +498,7 @@ func populatePkgDetail(dto *PackageDetailDTO, pkgPath string) {
 			})
 		}
 	}
+
 	sort.Slice(entries, func(i, j int) bool {
 		return entries[i].Path < entries[j].Path
 	})

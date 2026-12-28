@@ -212,12 +212,23 @@ func TestPackageMetadataFormattersAndInspectIPA(t *testing.T) {
 	w3, _ := zw.Create("Payload/Weather.app/SC_Info/Weather.sinf")
 	_, _ = w3.Write([]byte("sinf"))
 
+	// Embed a real AppIcon60x60@2x.png inside Payload/Weather.app/
+	iconImg := image.NewNRGBA(image.Rect(0, 0, 16, 16))
+	iconImg.SetNRGBA(0, 0, color.NRGBA{R: 10, G: 132, B: 255, A: 255})
+	var iconBuf bytes.Buffer
+	_ = png.Encode(&iconBuf, iconImg)
+	w4, _ := zw.Create("Payload/Weather.app/AppIcon60x60@2x.png")
+	_, _ = w4.Write(iconBuf.Bytes())
+
 	_ = zw.Close()
 	_ = f.Close()
 
 	detail, err := inspectPackageFile(ipaPath)
 	if err != nil {
 		t.Fatalf("inspectPackageFile failed: %v", err)
+	}
+	if !strings.HasPrefix(detail.ArtworkURL, "data:image/png;base64,") {
+		t.Fatalf("expected embedded AppIcon60x60@2x.png data URI, got %q", detail.ArtworkURL)
 	}
 	if detail.AppName != "彩云天气Pro" || detail.BuildNumber != "10" || detail.ExternalVersionID != "896464267" {
 		t.Fatalf("unexpected detail: %+v", detail)
