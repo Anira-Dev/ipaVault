@@ -392,7 +392,7 @@ const messages = {
     'pkg.storeUpdatesNo': '已阻止更新 (已移除商店元数据)',
     'pkg.stripUpdatesBtn': '阻止 App Store 更新',
     'pkg.strippingUpdates': '处理中…',
-    'pkg.stripUpdatesWarning': '注意：阻止 App Store 更新为不可逆操作，会原地永久移除包内 iTunesMetadata.plist 且无法撤销（如需恢复仅能重新下载）。',
+    'pkg.stripUpdatesWarning': '注意：阻止 App Store 更新为不可逆操作，会永久移除包内 iTunesMetadata.plist 且无法撤销（如需恢复仅能重新下载）。',
     'pkg.stripUpdatesConfirmPrompt': '确认永久阻止此安装包的 App Store 更新吗？此操作无法撤销。',
     'pkg.stripUpdatesConfirmBtn': '确认阻止更新',
     'pkg.stripUpdatesSuccess': '已阻止 App Store 更新（保留官方签名）',
