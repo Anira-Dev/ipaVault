@@ -408,6 +408,29 @@ async function handleImportBackup() {
               />
             </div>
           </div>
+
+          <div class="list-row">
+            <div class="list-row__main">
+              <div class="list-row__title">{{ t('settings.closeToTray') }}</div>
+              <div class="list-row__subtitle">
+                {{ t('settings.closeToTrayDesc') }}
+              </div>
+            </div>
+            <div class="list-row__trailing">
+              <button
+                type="button"
+                role="switch"
+                class="switch"
+                :aria-checked="settings.closeToTray"
+                :aria-label="t('settings.closeToTray')"
+                @click="
+                  emit('updateSettings', {
+                    closeToTray: !settings.closeToTray,
+                  })
+                "
+              />
+            </div>
+          </div>
         </div>
 
         <div class="list-section-header">{{ t('settings.networkSection') }}</div>

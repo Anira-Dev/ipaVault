@@ -1,3 +1,4 @@
+import { Call, Events } from '@wailsio/runtime';
 import type {
   AccountInfo,
   AccountProfile,
@@ -9,6 +10,7 @@ import type {
   BatchDownloadItem,
   DownloadRequest,
   DownloadTask,
+  DroppedFilesEvent,
   InstallRequest,
   InstallTask,
   LocalPackage,
@@ -30,115 +32,31 @@ import type {
 } from './types';
 import { DEFAULT_VERSION_SOURCES } from './types';
 
-interface WailsAppBindings {
-  GetSystemInfo: () => Promise<{ platform: string; arch: string }>;
-  WindowMinimise: () => Promise<void>;
-  WindowToggleMaximise: () => Promise<void>;
-  WindowIsMaximised: () => Promise<boolean>;
-  WindowClose: () => Promise<void>;
-  GetSettings: () => Promise<AppSettings>;
-  UpdateSettings: (next: AppSettings) => Promise<AppSettings>;
-  SetKeychainPassphrase: (passphrase: string) => Promise<void>;
-  PickDownloadFolder: () => Promise<string>;
-  OpenDownloadsFolder: () => Promise<void>;
-  RevealFile: (filePath: string) => Promise<void>;
-  GetAccountInfo: () => Promise<AccountInfo | null>;
-  Login: (req: LoginPayload) => Promise<LoginResponse>;
-  Revoke: () => Promise<void>;
-  ListAccountProfiles: () => Promise<AccountProfile[]>;
-  SwitchAccountProfile: (profileID: string) => Promise<AccountInfo | null>;
-  AddAccountProfile: (req: AddProfileLoginPayload) => Promise<LoginResponse>;
-  UpdateAccountProfileLabel: (profileID: string, label: string) => Promise<AccountProfile[]>;
-  DeleteAccountProfile: (profileID: string) => Promise<AccountProfile[]>;
-  LookupApp: (appID: number, bundleID: string, platform: string) => Promise<AppInfo>;
-  Search: (term: string, platform: string, limit: number) => Promise<SearchResult>;
-  ListPurchases: (page: number, maxResults: number, platform: string) => Promise<PurchasesResult>;
-  SearchPurchases: (
-    query: string,
-    page: number,
-    maxResults: number,
-    platform: string,
-    forceRefresh: boolean,
-  ) => Promise<PurchasesResult>;
-  ListVersions: (appID: number, bundleID: string, platform: string) => Promise<VersionListResult>;
-  ListVersionsFromSource: (
-    appID: number,
-    bundleID: string,
-    platform: string,
-    sourceID: string,
-  ) => Promise<VersionListResult>;
-  CheckVersionSource: (src: VersionSourceConfig) => Promise<VersionSourceCheckResult>;
-  TestProxy: (proxyMode: string, proxyURL: string) => Promise<string>;
-  GetVersionMetadata: (
-    appID: number,
-    bundleID: string,
-    externalVersionID: string,
-    platform: string,
-  ) => Promise<VersionMetadata>;
-  ResolveVersionMetadataBatch: (
-    requestID: string,
-    appID: number,
-    bundleID: string,
-    versionIDs: string[],
-    platform: string,
-  ) => Promise<Record<string, VersionMetadata>>;
-  CancelVersionMetadataResolution: () => Promise<void>;
-  Purchase: (appID: number, bundleID: string, platform: string) => Promise<void>;
-  ListDownloads: () => Promise<DownloadTask[]>;
-  StartDownload: (req: DownloadRequest) => Promise<DownloadTask>;
-  StartBatchDownloads: (items: BatchDownloadItem[], defaultPlatform: string) => Promise<DownloadTask[]>;
-  CancelDownload: (taskID: string) => Promise<boolean>;
-  ClearFinishedDownloads: () => Promise<DownloadTask[]>;
-  ListLocalPackages: () => Promise<LocalPackage[]>;
-  InspectLocalPackage: (filePath: string) => Promise<PackageDetail>;
-  DeleteLocalPackage: (filePath: string) => Promise<void>;
-  ListConnectedDevices: () => Promise<AppleDevice[]>;
-  PickLocalIPA: () => Promise<string>;
-  ListInstalls: () => Promise<InstallTask[]>;
-  StartInstall: (req: InstallRequest) => Promise<InstallTask>;
-  ClearFinishedInstalls: () => Promise<InstallTask[]>;
-  ListBookmarks: () => Promise<VersionBookmark[]>;
-  SaveBookmark: (item: VersionBookmark) => Promise<VersionBookmark[]>;
-  DeleteBookmark: (id: string) => Promise<VersionBookmark[]>;
-  ExportBookmarks: () => Promise<string>;
-  ImportBookmarks: () => Promise<VersionBookmark[]>;
-  ExportBackup: () => Promise<string>;
-  ImportBackup: () => Promise<BackupImportResult>;
-  ListLogs: () => Promise<LogEntry[]>;
-  ClearLogs: () => Promise<LogEntry[]>;
-  ExportLogs: () => Promise<string>;
-  RevealLogFile: () => Promise<void>;
-  GetAppVersion: () => Promise<string>;
-  CheckForUpdates: () => Promise<UpdateCheckResult>;
-  ApplyUpdate: (assetURL: string, assetName: string) => Promise<void>;
-  OpenExternalURL: (url: string) => Promise<void>;
-}
-
-interface WailsRuntime {
-  EventsOn: (eventName: string, callback: (...data: unknown[]) => void) => () => void;
-}
-
-declare global {
-  interface Window {
-    go?: {
-      main?: {
-        App?: WailsAppBindings;
-      };
-    };
-    runtime?: WailsRuntime;
-  }
-}
+const SERVICE_PREFIX = 'main.App.';
 
 export function isWailsRuntime(): boolean {
-  return Boolean(window.go?.main?.App);
+  if (typeof window === 'undefined') return false;
+  const w = window as unknown as {
+    _wails?: { environment?: { OS?: string } };
+    chrome?: { webview?: unknown };
+    webkit?: { messageHandlers?: { external?: unknown } };
+  };
+  if (w._wails?.environment?.OS) return true;
+  if (w.chrome?.webview) return true;
+  if (w.webkit?.messageHandlers?.external) return true;
+  const { protocol, hostname } = window.location;
+  return (
+    protocol === 'wails:' ||
+    hostname === 'wails.localhost' ||
+    hostname.endsWith('.wails.localhost')
+  );
 }
 
-function getApp(): WailsAppBindings {
-  const app = window.go?.main?.App;
-  if (!app) {
-    throw new Error('Wails runtime is not available in browser preview mode.');
+function callApp<T>(method: string, ...args: unknown[]): Promise<T> {
+  if (!isWailsRuntime()) {
+    return Promise.reject(new Error('Wails v3 runtime is not available in browser preview mode.'));
   }
-  return app;
+  return Call.ByName(`${SERVICE_PREFIX}${method}`, ...args) as Promise<T>;
 }
 
 export const wailsBridge = {
@@ -152,27 +70,32 @@ export const wailsBridge = {
         arch: 'web-preview',
       };
     }
-    return getApp().GetSystemInfo();
+    return callApp<{ platform: string; arch: string }>('GetSystemInfo');
+  },
+
+  async setUILocale(locale: string): Promise<void> {
+    if (!isWailsRuntime()) return;
+    return callApp<void>('SetUILocale', locale);
   },
 
   async windowMinimise(): Promise<void> {
     if (!isWailsRuntime()) return;
-    return getApp().WindowMinimise();
+    return callApp<void>('WindowMinimise');
   },
 
   async windowToggleMaximise(): Promise<void> {
     if (!isWailsRuntime()) return;
-    return getApp().WindowToggleMaximise();
+    return callApp<void>('WindowToggleMaximise');
   },
 
   async windowIsMaximised(): Promise<boolean> {
     if (!isWailsRuntime()) return false;
-    return getApp().WindowIsMaximised();
+    return callApp<boolean>('WindowIsMaximised');
   },
 
   async windowClose(): Promise<void> {
     if (!isWailsRuntime()) return;
-    return getApp().WindowClose();
+    return callApp<void>('WindowClose');
   },
 
   async getSettings(): Promise<AppSettings> {
@@ -190,12 +113,13 @@ export const wailsBridge = {
         privacyMode: false,
         stripMetadataOnDownload: false,
         autoCheckUpdates: true,
+        closeToTray: true,
         proxyMode: 'direct',
         proxyUrl: '',
         versionSources: DEFAULT_VERSION_SOURCES,
       };
     }
-    const loaded = await getApp().GetSettings();
+    const loaded = await callApp<AppSettings>('GetSettings');
     return {
       ...loaded,
       language: loaded.language || 'auto',
@@ -205,6 +129,7 @@ export const wailsBridge = {
       privacyMode: Boolean(loaded.privacyMode),
       stripMetadataOnDownload: Boolean(loaded.stripMetadataOnDownload),
       autoCheckUpdates: loaded.autoCheckUpdates ?? true,
+      closeToTray: loaded.closeToTray ?? true,
       proxyMode: loaded.proxyMode || (loaded.proxyUrl ? 'custom' : 'direct'),
       proxyUrl: loaded.proxyUrl || '',
       versionSources:
@@ -216,74 +141,78 @@ export const wailsBridge = {
 
   async updateSettings(next: AppSettings): Promise<AppSettings> {
     if (!isWailsRuntime()) return next;
-    return getApp().UpdateSettings(next);
+    return callApp<AppSettings>('UpdateSettings', next);
   },
 
   async setKeychainPassphrase(passphrase: string): Promise<void> {
     if (!isWailsRuntime()) return;
-    return getApp().SetKeychainPassphrase(passphrase);
+    return callApp<void>('SetKeychainPassphrase', passphrase);
   },
 
   async pickDownloadFolder(): Promise<string | null> {
     if (!isWailsRuntime()) return null;
-    const picked = await getApp().PickDownloadFolder();
+    const picked = await callApp<string>('PickDownloadFolder');
     return picked || null;
   },
 
   async openDownloadsFolder(): Promise<void> {
     if (!isWailsRuntime()) return;
-    return getApp().OpenDownloadsFolder();
+    return callApp<void>('OpenDownloadsFolder');
   },
 
   async revealFile(filePath: string): Promise<void> {
     if (!isWailsRuntime()) return;
-    return getApp().RevealFile(filePath);
+    return callApp<void>('RevealFile', filePath);
   },
 
   async getAccountInfo(): Promise<AccountInfo | null> {
     if (!isWailsRuntime()) return null;
-    return getApp().GetAccountInfo();
+    return callApp<AccountInfo | null>('GetAccountInfo');
   },
 
   async login(payload: LoginPayload): Promise<LoginResponse> {
-    return getApp().Login(payload);
+    return callApp<LoginResponse>('Login', payload);
   },
 
   async revoke(): Promise<void> {
-    return getApp().Revoke();
+    return callApp<void>('Revoke');
   },
 
   async listAccountProfiles(): Promise<AccountProfile[]> {
     if (!isWailsRuntime()) return [];
-    return getApp().ListAccountProfiles();
+    return callApp<AccountProfile[]>('ListAccountProfiles');
   },
 
   async switchAccountProfile(profileID: string): Promise<AccountInfo | null> {
-    return getApp().SwitchAccountProfile(profileID);
+    return callApp<AccountInfo | null>('SwitchAccountProfile', profileID);
   },
 
   async addAccountProfile(req: AddProfileLoginPayload): Promise<LoginResponse> {
-    return getApp().AddAccountProfile(req);
+    return callApp<LoginResponse>('AddAccountProfile', req);
   },
 
   async updateAccountProfileLabel(profileID: string, label: string): Promise<AccountProfile[]> {
-    return getApp().UpdateAccountProfileLabel(profileID, label);
+    return callApp<AccountProfile[]>('UpdateAccountProfileLabel', profileID, label);
   },
 
   async deleteAccountProfile(profileID: string): Promise<AccountProfile[]> {
-    return getApp().DeleteAccountProfile(profileID);
+    return callApp<AccountProfile[]>('DeleteAccountProfile', profileID);
   },
 
   async lookupApp(appID: number, bundleID: string, platform: Platform): Promise<AppInfo> {
-    return getApp().LookupApp(appID, bundleID, platform);
+    return callApp<AppInfo>('LookupApp', appID, bundleID, platform);
   },
 
   async search(term: string, platform: Platform, limit: number): Promise<SearchResult> {
-    return getApp().Search(term, platform, limit);
+    return callApp<SearchResult>('Search', term, platform, limit);
   },
 
-  async listPurchases(page: number, maxResults: number, platform: Platform): Promise<PurchasesResult> {
-    return getApp().ListPurchases(page, maxResults, platform);
+  async listPurchases(
+    page: number,
+    maxResults: number,
+    platform: Platform,
+  ): Promise<PurchasesResult> {
+    return callApp<PurchasesResult>('ListPurchases', page, maxResults, platform);
   },
 
   async searchPurchases(
@@ -293,7 +222,14 @@ export const wailsBridge = {
     platform: Platform,
     forceRefresh = false,
   ): Promise<PurchasesResult> {
-    return getApp().SearchPurchases(query, page, maxResults, platform, forceRefresh);
+    return callApp<PurchasesResult>(
+      'SearchPurchases',
+      query,
+      page,
+      maxResults,
+      platform,
+      forceRefresh,
+    );
   },
 
   async listVersions(
@@ -301,19 +237,25 @@ export const wailsBridge = {
     platform: Platform,
     sourceID = '',
   ): Promise<VersionListResult> {
-    if (sourceID && getApp().ListVersionsFromSource) {
-      return getApp().ListVersionsFromSource(app.id, app.bundleID, platform, sourceID);
+    if (sourceID) {
+      return callApp<VersionListResult>(
+        'ListVersionsFromSource',
+        app.id,
+        app.bundleID,
+        platform,
+        sourceID,
+      );
     }
-    return getApp().ListVersions(app.id, app.bundleID, platform);
+    return callApp<VersionListResult>('ListVersions', app.id, app.bundleID, platform);
   },
 
   async checkVersionSource(src: VersionSourceConfig): Promise<VersionSourceCheckResult> {
-    return getApp().CheckVersionSource(src);
+    return callApp<VersionSourceCheckResult>('CheckVersionSource', src);
   },
 
   async testProxy(proxyMode: string, proxyURL: string): Promise<string> {
     if (!isWailsRuntime()) return '24 ms';
-    return getApp().TestProxy(proxyMode, proxyURL);
+    return callApp<string>('TestProxy', proxyMode, proxyURL);
   },
 
   async getVersionMetadata(
@@ -321,7 +263,13 @@ export const wailsBridge = {
     externalVersionID: string,
     platform: Platform,
   ): Promise<VersionMetadata> {
-    return getApp().GetVersionMetadata(app.id, app.bundleID, externalVersionID, platform);
+    return callApp<VersionMetadata>(
+      'GetVersionMetadata',
+      app.id,
+      app.bundleID,
+      externalVersionID,
+      platform,
+    );
   },
 
   async resolveVersionMetadataBatch(
@@ -331,118 +279,125 @@ export const wailsBridge = {
     platform: Platform,
   ): Promise<Record<string, VersionMetadata>> {
     if (!isWailsRuntime()) return {};
-    return getApp().ResolveVersionMetadataBatch(requestID, app.id, app.bundleID, versionIDs, platform);
+    return callApp<Record<string, VersionMetadata>>(
+      'ResolveVersionMetadataBatch',
+      requestID,
+      app.id,
+      app.bundleID,
+      versionIDs,
+      platform,
+    );
   },
 
   async cancelVersionMetadataResolution(): Promise<void> {
     if (!isWailsRuntime()) return;
-    return getApp().CancelVersionMetadataResolution();
+    return callApp<void>('CancelVersionMetadataResolution');
   },
 
   onVersionMetadata(cb: (evt: VersionMetadataEvent) => void): () => void {
-    if (!window.runtime?.EventsOn) return () => {};
-    return window.runtime.EventsOn('version:meta', (data) => {
-      cb(data as VersionMetadataEvent);
+    if (!isWailsRuntime()) return () => {};
+    return Events.On('version:meta', (ev) => {
+      cb(ev.data as VersionMetadataEvent);
     });
   },
 
   async purchase(app: Pick<AppInfo, 'id' | 'bundleID'>, platform: Platform): Promise<void> {
-    return getApp().Purchase(app.id, app.bundleID, platform);
+    return callApp<void>('Purchase', app.id, app.bundleID, platform);
   },
 
   async listDownloads(): Promise<DownloadTask[]> {
     if (!isWailsRuntime()) return [];
-    return getApp().ListDownloads();
+    return callApp<DownloadTask[]>('ListDownloads');
   },
 
   async startDownload(req: DownloadRequest): Promise<DownloadTask> {
-    return getApp().StartDownload(req);
+    return callApp<DownloadTask>('StartDownload', req);
   },
 
   async startBatchDownloads(
     items: BatchDownloadItem[],
     defaultPlatform: Platform,
   ): Promise<DownloadTask[]> {
-    return getApp().StartBatchDownloads(items, defaultPlatform);
+    return callApp<DownloadTask[]>('StartBatchDownloads', items, defaultPlatform);
   },
 
   async cancelDownload(taskID: string): Promise<boolean> {
     if (!isWailsRuntime()) return false;
-    return getApp().CancelDownload(taskID);
+    return callApp<boolean>('CancelDownload', taskID);
   },
 
   async clearFinishedDownloads(): Promise<DownloadTask[]> {
     if (!isWailsRuntime()) return [];
-    return getApp().ClearFinishedDownloads();
+    return callApp<DownloadTask[]>('ClearFinishedDownloads');
   },
 
   async listLocalPackages(): Promise<LocalPackage[]> {
     if (!isWailsRuntime()) return [];
-    return getApp().ListLocalPackages();
+    return callApp<LocalPackage[]>('ListLocalPackages');
   },
 
   async inspectLocalPackage(filePath: string): Promise<PackageDetail> {
-    return getApp().InspectLocalPackage(filePath);
+    return callApp<PackageDetail>('InspectLocalPackage', filePath);
   },
 
   async deleteLocalPackage(filePath: string): Promise<void> {
     if (!isWailsRuntime()) return;
-    return getApp().DeleteLocalPackage(filePath);
+    return callApp<void>('DeleteLocalPackage', filePath);
   },
 
   async listConnectedDevices(): Promise<AppleDevice[]> {
     if (!isWailsRuntime()) return [];
-    return getApp().ListConnectedDevices();
+    return callApp<AppleDevice[]>('ListConnectedDevices');
   },
 
   async pickLocalIPA(): Promise<string | null> {
     if (!isWailsRuntime()) return null;
-    const picked = await getApp().PickLocalIPA();
+    const picked = await callApp<string>('PickLocalIPA');
     return picked || null;
   },
 
   async listInstalls(): Promise<InstallTask[]> {
     if (!isWailsRuntime()) return [];
-    return getApp().ListInstalls();
+    return callApp<InstallTask[]>('ListInstalls');
   },
 
   async startInstall(req: InstallRequest): Promise<InstallTask> {
-    return getApp().StartInstall(req);
+    return callApp<InstallTask>('StartInstall', req);
   },
 
   async clearFinishedInstalls(): Promise<InstallTask[]> {
     if (!isWailsRuntime()) return [];
-    return getApp().ClearFinishedInstalls();
+    return callApp<InstallTask[]>('ClearFinishedInstalls');
   },
 
   async listBookmarks(): Promise<VersionBookmark[]> {
     if (!isWailsRuntime()) return [];
-    return getApp().ListBookmarks();
+    return callApp<VersionBookmark[]>('ListBookmarks');
   },
 
   async saveBookmark(item: VersionBookmark): Promise<VersionBookmark[]> {
     if (!isWailsRuntime()) return [item];
-    return getApp().SaveBookmark(item);
+    return callApp<VersionBookmark[]>('SaveBookmark', item);
   },
 
   async deleteBookmark(id: string): Promise<VersionBookmark[]> {
     if (!isWailsRuntime()) return [];
-    return getApp().DeleteBookmark(id);
+    return callApp<VersionBookmark[]>('DeleteBookmark', id);
   },
 
   async exportBookmarks(): Promise<string> {
     if (!isWailsRuntime()) return '';
-    return getApp().ExportBookmarks();
+    return callApp<string>('ExportBookmarks');
   },
 
   async importBookmarks(): Promise<VersionBookmark[]> {
     if (!isWailsRuntime()) return [];
-    return getApp().ImportBookmarks();
+    return callApp<VersionBookmark[]>('ImportBookmarks');
   },
 
   async exportBackup(): Promise<string> {
     if (!isWailsRuntime()) return '';
-    return getApp().ExportBackup();
+    return callApp<string>('ExportBackup');
   },
 
   async importBackup(): Promise<BackupImportResult> {
@@ -454,50 +409,50 @@ export const wailsBridge = {
         restored: false,
       };
     }
-    return getApp().ImportBackup();
+    return callApp<BackupImportResult>('ImportBackup');
   },
 
   async listLogs(): Promise<LogEntry[]> {
     if (!isWailsRuntime()) return [];
-    return getApp().ListLogs();
+    return callApp<LogEntry[]>('ListLogs');
   },
 
   async clearLogs(): Promise<LogEntry[]> {
     if (!isWailsRuntime()) return [];
-    return getApp().ClearLogs();
+    return callApp<LogEntry[]>('ClearLogs');
   },
 
   async exportLogs(): Promise<string> {
     if (!isWailsRuntime()) return '';
-    return getApp().ExportLogs();
+    return callApp<string>('ExportLogs');
   },
 
   async revealLogFile(): Promise<void> {
     if (!isWailsRuntime()) return;
-    return getApp().RevealLogFile();
+    return callApp<void>('RevealLogFile');
   },
 
   async getAppVersion(): Promise<string> {
-    if (!isWailsRuntime()) return '1.1.0';
-    return getApp().GetAppVersion();
+    if (!isWailsRuntime()) return '1.2.0';
+    return callApp<string>('GetAppVersion');
   },
 
   async checkForUpdates(): Promise<UpdateCheckResult> {
     if (!isWailsRuntime()) {
       return {
-        currentVersion: '1.1.0',
-        latestVersion: '1.1.0',
-        tagName: 'gui-v1.1.0',
+        currentVersion: '1.2.0',
+        latestVersion: '1.2.0',
+        tagName: 'gui-v1.2.0',
         hasUpdate: false,
         canAutoUpdate: false,
       };
     }
-    return getApp().CheckForUpdates();
+    return callApp<UpdateCheckResult>('CheckForUpdates');
   },
 
   async applyUpdate(assetURL: string, assetName: string): Promise<void> {
     if (!isWailsRuntime()) return;
-    return getApp().ApplyUpdate(assetURL, assetName);
+    return callApp<void>('ApplyUpdate', assetURL, assetName);
   },
 
   async openExternalURL(targetURL: string): Promise<void> {
@@ -505,41 +460,48 @@ export const wailsBridge = {
       window.open(targetURL, '_blank', 'noopener');
       return;
     }
-    return getApp().OpenExternalURL(targetURL);
+    return callApp<void>('OpenExternalURL', targetURL);
   },
 
   onUpdateProgress(cb: (progress: UpdateProgress) => void): () => void {
-    if (!window.runtime?.EventsOn) return () => {};
-    return window.runtime.EventsOn('update:progress', (data) => {
-      cb(data as UpdateProgress);
+    if (!isWailsRuntime()) return () => {};
+    return Events.On('update:progress', (ev) => {
+      cb(ev.data as UpdateProgress);
     });
   },
 
   onLogEntry(cb: (entry: LogEntry) => void): () => void {
-    if (!window.runtime?.EventsOn) return () => {};
-    return window.runtime.EventsOn('log:entry', (data) => {
-      cb(data as LogEntry);
+    if (!isWailsRuntime()) return () => {};
+    return Events.On('log:entry', (ev) => {
+      cb(ev.data as LogEntry);
     });
   },
 
   onDownloadUpdated(cb: (task: DownloadTask) => void): () => void {
-    if (!window.runtime?.EventsOn) return () => {};
-    return window.runtime.EventsOn('download:updated', (data) => {
-      cb(data as DownloadTask);
+    if (!isWailsRuntime()) return () => {};
+    return Events.On('download:updated', (ev) => {
+      cb(ev.data as DownloadTask);
     });
   },
 
   onInstallUpdated(cb: (task: InstallTask) => void): () => void {
-    if (!window.runtime?.EventsOn) return () => {};
-    return window.runtime.EventsOn('install:updated', (data) => {
-      cb(data as InstallTask);
+    if (!isWailsRuntime()) return () => {};
+    return Events.On('install:updated', (ev) => {
+      cb(ev.data as InstallTask);
     });
   },
 
   onMenuAction(cb: (action: string) => void): () => void {
-    if (!window.runtime?.EventsOn) return () => {};
-    return window.runtime.EventsOn('menu:action', (action) => {
-      cb(String(action));
+    if (!isWailsRuntime()) return () => {};
+    return Events.On('menu:action', (ev) => {
+      cb(String(ev.data));
+    });
+  },
+
+  onFilesDropped(cb: (evt: DroppedFilesEvent) => void): () => void {
+    if (!isWailsRuntime()) return () => {};
+    return Events.On('app:files-dropped', (ev) => {
+      cb(ev.data as DroppedFilesEvent);
     });
   },
 };

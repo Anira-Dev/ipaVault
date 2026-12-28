@@ -46,7 +46,7 @@ const messages = {
     // Banners
     'banner.previewTitle': '预览模式已开启',
     'banner.previewNativeDesc': '当前显示示例 App Store 数据。可在“设置”中关闭预览模式以使用真实 Apple 账户。',
-    'banner.previewWebDesc': '当前在浏览器中预览界面。使用 Wails v2 构建后将直连 Go 核心。',
+    'banner.previewWebDesc': '当前在浏览器中预览界面。使用 Wails v3 构建后将直连 Go 核心。',
     'banner.useLive': '切换到真实账户',
     'banner.signInRequiredTitle': '请先登录 Apple 账户',
     'banner.signInRequiredDesc': '登录后即可搜索 App Store、查看已购项目并下载 .ipa / .pkg 安装包。',
@@ -198,6 +198,8 @@ const messages = {
     'settings.maxConcurrentDesc': '限制同时进行的下载任务数量，其余任务自动排队等待（建议 1–3）',
     'settings.stripOnDownload': '下载时直接生成无更新 IPA',
     'settings.stripOnDownloadDesc': '下载完成后自动无损移除 iTunesMetadata.plist（保留官方签名），方便巨魔/侧载安装后不被 App Store 提示更新',
+    'settings.closeToTray': '关闭窗口时最小化到系统托盘',
+    'settings.closeToTrayDesc': '点按关闭按钮时隐藏至托盘继续后台下载；点按托盘图标恢复窗口，右键托盘菜单可完全退出',
     'settings.networkSection': '网络与代理',
     'settings.proxyModeDirect': '系统直连',
     'settings.proxyModeSystem': '跟随系统代理',
@@ -224,7 +226,7 @@ const messages = {
     'settings.keychainPlaceholder': '仅在使用文件钥匙串后端时需要填写',
     'settings.runtimeSection': '运行环境',
     'settings.engineMode': '运行模式',
-    'settings.engineNative': 'Wails v2 原生 Go 内核 (ipatool v2)',
+    'settings.engineNative': 'Wails v3 原生 Go 内核 (ipatool v2)',
     'settings.enginePreview': '浏览器界面预览模式',
     'settings.nativeBadge': '原生',
     'settings.previewBadge': '预览',
@@ -408,6 +410,13 @@ const messages = {
     'logs.emptyTitle': '暂无日志记录',
     'logs.emptyDesc': '进行账号登录、下载或设备安装操作后，详细日志会自动记录在这里。',
     'logs.exported': '日志已导出到 {path}',
+
+    // Native File Drop
+    'drop.title': '松开以原生安装 .ipa 到 Apple 设备',
+    'drop.subtitle': '支持拖入本地 .ipa 安装包直接安装，或拖入 .pkg 查看包体详情',
+    'drop.ipaOpened': '已识别本地安装包：{name}',
+    'drop.pkgOpened': '正在查看安装包详情：{name}',
+    'drop.unsupported': '请拖入 .ipa 或 .pkg 安装包文件',
   },
   en: {
     // Navigation & Shell
@@ -453,7 +462,7 @@ const messages = {
     'banner.previewNativeDesc':
       'Showing sample App Store apps. Turn off Preview Demo Data in Settings to use your live Apple Account.',
     'banner.previewWebDesc':
-      'Running in browser preview. Build with Wails v2 to connect directly to ipatool in Go.',
+      'Running in browser preview. Build with Wails v3 to connect directly to ipatool in Go.',
     'banner.useLive': 'Use Live Account',
     'banner.signInRequiredTitle': 'Sign In Required',
     'banner.signInRequiredDesc':
@@ -617,6 +626,9 @@ const messages = {
     'settings.stripOnDownload': 'Save No-Update IPA on Download',
     'settings.stripOnDownloadDesc':
       'Automatically strip iTunesMetadata.plist after downloading (preserving the official signature) so the App Store will not prompt updates',
+    'settings.closeToTray': 'Minimize to System Tray on Close',
+    'settings.closeToTrayDesc':
+      'Keep background downloads running in the system tray when closing the window; click the tray icon to restore or right-click to quit',
     'settings.networkSection': 'Network & Proxy',
     'settings.proxyModeDirect': 'Direct',
     'settings.proxyModeSystem': 'System Proxy',
@@ -644,7 +656,7 @@ const messages = {
     'settings.keychainPlaceholder': 'Only needed if using file-based keyring',
     'settings.runtimeSection': 'Runtime',
     'settings.engineMode': 'Engine Mode',
-    'settings.engineNative': 'Wails v2 Native Go Binding (ipatool v2)',
+    'settings.engineNative': 'Wails v3 Native Go Binding (ipatool v2)',
     'settings.enginePreview': 'Browser UI Preview Mode',
     'settings.nativeBadge': 'Native',
     'settings.previewBadge': 'Preview',
@@ -828,6 +840,13 @@ const messages = {
     'logs.emptyTitle': 'No Log Entries',
     'logs.emptyDesc': 'Sign-in, download, and installation events will appear here automatically.',
     'logs.exported': 'Logs exported to {path}',
+
+    // Native File Drop
+    'drop.title': 'Drop .ipa to Install to Apple Device',
+    'drop.subtitle': 'Drop a local .ipa package to install natively, or a .pkg file to inspect metadata',
+    'drop.ipaOpened': 'Ready to install: {name}',
+    'drop.pkgOpened': 'Inspecting package: {name}',
+    'drop.unsupported': 'Please drop a .ipa or .pkg package file.',
   },
 } as const;
 

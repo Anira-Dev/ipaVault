@@ -1,7 +1,6 @@
 package main
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -10,7 +9,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 const maxInMemoryLogs = 1000
@@ -135,9 +133,7 @@ func (a *App) addLog(level, category, message, detail string) {
 		}
 	}
 
-	if a.ctx != nil {
-		wailsRuntime.EventsEmit(a.ctx, "log:entry", entry)
-	}
+	a.emitEvent("log:entry", entry)
 }
 
 func (a *App) ListLogs() []LogEntryDTO {
@@ -157,17 +153,14 @@ func (a *App) ClearLogs() []LogEntryDTO {
 }
 
 func (a *App) ExportLogs() (string, error) {
-	if a.ctx == nil {
-		return "", errors.New("application not initialized")
-	}
-	dest, err := wailsRuntime.SaveFileDialog(a.ctx, wailsRuntime.SaveDialogOptions{
-		Title:           "Export Redacted Activity Logs",
-		DefaultFilename: fmt.Sprintf("ipavault-logs-%s.log", time.Now().Format("20060102-150405")),
-		Filters: []wailsRuntime.FileFilter{
-			{DisplayName: "Log Files (*.log)", Pattern: "*.log"},
-			{DisplayName: "Text Files (*.txt)", Pattern: "*.txt"},
+	dest, err := a.saveFileDialog(
+		"Export Redacted Activity Logs",
+		fmt.Sprintf("ipavault-logs-%s.log", time.Now().Format("20060102-150405")),
+		[][2]string{
+			{"Log Files (*.log)", "*.log"},
+			{"Text Files (*.txt)", "*.txt"},
 		},
-	})
+	)
 	if err != nil || dest == "" {
 		return "", err
 	}

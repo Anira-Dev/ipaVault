@@ -5,13 +5,13 @@
 <h1 align="center">ipaVault</h1>
 
 <p align="center">
-  A lightweight, native cross-platform Apple app archive & desktop GUI for <a href="https://github.com/majd/ipatool"><code>ipatool</code></a>, built with <strong>Wails v2 (Go) + Vue 3</strong> and designed following <strong>Apple Human Interface Guidelines (HIG)</strong>.
+  A lightweight, native cross-platform Apple app archive & desktop GUI for <a href="https://github.com/majd/ipatool"><code>ipatool</code></a>, built with <strong>Wails v3 (Go) + Vue 3</strong> and designed following <strong>Apple Human Interface Guidelines (HIG)</strong>.
 </p>
 
 <p align="center">
   <a href="https://github.com/Anira-Dev/ipaVault/releases"><img src="https://img.shields.io/github/v/release/Anira-Dev/ipaVault?label=Release" alt="Release" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MITNC--1.0-orange.svg" alt="License: MITNC-1.0" /></a>
-  <img src="https://img.shields.io/badge/Stack-Wails%20v2%20%2B%20Vue%203-007aff" alt="Wails v2 + Vue 3" />
+  <img src="https://img.shields.io/badge/Stack-Wails%20v3%20%2B%20Vue%203-007aff" alt="Wails v3 + Vue 3" />
   <img src="https://img.shields.io/badge/Platforms-macOS%20%7C%20Windows%20%7C%20Linux-34c759" alt="Platforms" />
 </p>
 
@@ -43,7 +43,8 @@
 ## Features
 
 - **Apple HIG Desktop UI**
-  - Powered by **Wails v2 + Vue 3 + TypeScript**, using the OS native WebView (`WKWebView` / `WebView2` / `WebKitGTK`) for a lightweight, low-memory standalone binary.
+  - Powered by **Wails v3 + Vue 3 + TypeScript**, using the OS native WebView (`WKWebView` / `WebView2` / `WebKitGTK`) for a lightweight, low-memory standalone binary.
+  - Native **System Tray background downloads** (minimize to tray on close, hover tooltip for active background downloads, click to restore, right-click tray menu to open Downloads/Devices or quit) and **native `.ipa` / `.pkg` drag-and-drop** directly onto the window to install to your Apple device or inspect package metadata.
   - Frameless integrated window chrome on Windows 11 (Mica) and native `TitleBarHiddenInset` vibrancy on macOS; automatic system Light/Dark Mode with WCAG AA (≥ 4.5:1) verified semantic colors.
   - Pixel-accurate transparent border trimming for crisp, uniformly aligned macOS and iOS App Store icons.
   - Built-in **i18n** (Follow System, Simplified Chinese, English).
@@ -97,17 +98,20 @@ npm run build
 **Windows (PowerShell):**
 ```powershell
 cd gui
-go build -tags "desktop,production" -ldflags "-w -s -H windowsgui" -o build/bin/ipaVault.exe .
+go build -tags "production" -ldflags "-w -s -H windowsgui" -o build/bin/ipaVault.exe .
 ```
 
 **macOS / Linux:**
 ```bash
 cd gui
-go build -tags "desktop,production" -ldflags "-w -s" -o build/bin/ipaVault .
+# macOS
+go build -tags "production" -ldflags "-w -s" -o build/bin/ipaVault .
+# Linux (GTK3 + WebKitGTK 4.1)
+go build -tags "production,gtk3" -ldflags "-w -s" -o build/bin/ipaVault .
 ```
 
 ### Automated Releases (GitHub Actions)
-Push a tag matching `gui-v*` (e.g. `git tag gui-v1.0.0 && git push origin gui-v1.0.0`) or trigger **Build & Release GUI (Wails v2 + Vue 3)** manually via `workflow_dispatch` to build and publish macOS (`arm64` / `amd64`), Windows (`amd64`), and Linux (`amd64`) packages automatically.
+Push a tag matching `gui-v*` (e.g. `git tag gui-v1.2.0 && git push origin gui-v1.2.0`) or trigger **Build & Release GUI (Wails v3 + Vue 3)** manually via `workflow_dispatch` to build and publish macOS (`arm64` / `amd64`), Windows (`amd64`), and Linux (`amd64`) packages automatically.
 
 ---
 

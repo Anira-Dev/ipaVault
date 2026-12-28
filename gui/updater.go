@@ -16,13 +16,11 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 // appVersion is overridden at release build time via:
-// -ldflags "-X main.appVersion=1.1.0"
-var appVersion = "1.1.1"
+// -ldflags "-X main.appVersion=1.2.0"
+var appVersion = "1.2.0"
 
 const (
 	githubRepoOwner = "Anira-Dev"
@@ -172,13 +170,11 @@ func isAllowedUpdateURL(raw string) bool {
 }
 
 func (a *App) emitUpdateProgress(stage string, progress float64, message string) {
-	if a.ctx != nil {
-		wailsRuntime.EventsEmit(a.ctx, "update:progress", UpdateProgressDTO{
-			Stage:    stage,
-			Progress: progress,
-			Message:  message,
-		})
-	}
+	a.emitEvent("update:progress", UpdateProgressDTO{
+		Stage:    stage,
+		Progress: progress,
+		Message:  message,
+	})
 }
 
 // newUpdaterHTTPClient creates an HTTP client for GitHub update checks and downloads.
@@ -333,9 +329,8 @@ func (a *App) OpenExternalURL(targetURL string) error {
 	if err != nil || (u.Scheme != "https" && u.Scheme != "http") {
 		return errors.New("invalid URL")
 	}
-	if a.ctx != nil {
-		wailsRuntime.BrowserOpenURL(a.ctx, u.String())
-		return nil
+	if a.wailsApp != nil {
+		return a.wailsApp.Browser.OpenURL(u.String())
 	}
 	return openPathInOS(u.String(), false)
 }
@@ -434,12 +429,10 @@ func (a *App) ApplyUpdate(assetURL string, assetName string) error {
 			return err
 		}
 		a.addLog("success", "system", "Launched installer for update", safeName)
-		if a.ctx != nil {
-			go func() {
-				time.Sleep(400 * time.Millisecond)
-				wailsRuntime.Quit(a.ctx)
-			}()
-		}
+		go func() {
+			time.Sleep(400 * time.Millisecond)
+			a.QuitApp()
+		}()
 		return nil
 	}
 
@@ -479,12 +472,10 @@ func (a *App) ApplyUpdate(assetURL string, assetName string) error {
 		}
 
 		a.addLog("success", "system", "Scheduled portable self-update and restart", safeName)
-		if a.ctx != nil {
-			go func() {
-				time.Sleep(350 * time.Millisecond)
-				wailsRuntime.Quit(a.ctx)
-			}()
-		}
+		go func() {
+			time.Sleep(350 * time.Millisecond)
+			a.QuitApp()
+		}()
 		return nil
 	}
 

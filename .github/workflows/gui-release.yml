@@ -1,4 +1,4 @@
-name: Build & Release GUI (Wails v2 + Vue 3)
+name: Build & Release GUI (Wails v3 + Vue 3)
 
 on:
   push:
@@ -86,7 +86,7 @@ jobs:
           Remove-Item -Force winres-ci.json
 
           New-Item -ItemType Directory -Force build/bin, ../release-assets | Out-Null
-          go build -tags "desktop,production" -ldflags "-w -s -H windowsgui -X main.appVersion=$version" -o build/bin/ipaVault.exe .
+          go build -tags "production" -ldflags "-w -s -H windowsgui -X main.appVersion=$version" -o build/bin/ipaVault.exe .
 
           # 1. Portable ZIP
           Compress-Archive -Path build/bin/ipaVault.exe -DestinationPath ../release-assets/ipaVault-windows-amd64.zip -Force
@@ -133,10 +133,10 @@ jobs:
           cache: 'npm'
           cache-dependency-path: gui/frontend/package-lock.json
 
-      - name: Install Linux WebKitGTK 4.1 dependencies (Ubuntu 24.04)
+      - name: Install Linux GTK3 & WebKitGTK 4.1 dependencies (Ubuntu 24.04)
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev pkg-config
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev libx11-dev pkg-config
 
       - name: Build Vue 3 frontend
         working-directory: gui/frontend
@@ -151,7 +151,7 @@ jobs:
           VERSION="${GITHUB_REF_NAME#gui-v}"
           if [ -z "$VERSION" ] || [ "$VERSION" = "main" ]; then VERSION="1.1.0"; fi
           mkdir -p build/bin ../release-assets
-          go build -tags "desktop,production,webkit2_41" -ldflags "-w -s -X main.appVersion=${VERSION}" -o build/bin/ipaVault .
+          go build -tags "production,gtk3" -ldflags "-w -s -X main.appVersion=${VERSION}" -o build/bin/ipaVault .
           tar -czf ../release-assets/ipaVault-linux-amd64.tar.gz -C build/bin ipaVault
 
       - name: Upload Linux artifacts
@@ -247,7 +247,7 @@ jobs:
             CGO_ENABLED=1 GOOS=darwin GOARCH="${ARCH}" \
               CGO_CFLAGS="-arch ${CLANG_ARCH}" \
               CGO_LDFLAGS="-arch ${CLANG_ARCH}" \
-              go build -tags "desktop,production" -ldflags "-w -s -X main.appVersion=${VERSION}" -o "${APP_DIR}/Contents/MacOS/ipaVault" .
+              go build -tags "production" -ldflags "-w -s -X main.appVersion=${VERSION}" -o "${APP_DIR}/Contents/MacOS/ipaVault" .
 
             cat << EOF > "${APP_DIR}/Contents/Info.plist"
           <?xml version="1.0" encoding="UTF-8"?>

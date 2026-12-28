@@ -191,9 +191,19 @@ export interface AppSettings {
   privacyMode: boolean;
   stripMetadataOnDownload: boolean;
   autoCheckUpdates: boolean;
+  closeToTray: boolean;
   proxyMode?: ProxyMode;
   proxyUrl?: string;
   versionSources?: VersionSourceConfig[];
+}
+
+export interface DroppedFilesEvent {
+  ipaPath?: string;
+  ipaName?: string;
+  pkgPath?: string;
+  pkgName?: string;
+  totalFiles: number;
+  unsupportedCount: number;
 }
 
 export interface UpdateCheckResult {

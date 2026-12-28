@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/majd/ipatool/v2/pkg/appstore"
-	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 const versionMetaWorkerCount = 8
@@ -187,13 +186,11 @@ func (a *App) ResolveVersionMetadataBatch(
 						return
 					}
 					if gErr != nil {
-						if a.ctx != nil {
-							wailsRuntime.EventsEmit(a.ctx, "version:meta", VersionMetadataEventDTO{
-								RequestID:         reqID,
-								ExternalVersionID: vid,
-								Error:             gErr.Error(),
-							})
-						}
+						a.emitEvent("version:meta", VersionMetadataEventDTO{
+							RequestID:         reqID,
+							ExternalVersionID: vid,
+							Error:             gErr.Error(),
+						})
 						continue
 					}
 
@@ -207,13 +204,11 @@ func (a *App) ResolveVersionMetadataBatch(
 					}
 					a.putCachedVersionMeta(appTarget.ID, appTarget.BundleID, string(plat), vid, dto)
 
-					if a.ctx != nil {
-						wailsRuntime.EventsEmit(a.ctx, "version:meta", VersionMetadataEventDTO{
-							RequestID:         reqID,
-							ExternalVersionID: vid,
-							Metadata:          dto,
-						})
-					}
+					a.emitEvent("version:meta", VersionMetadataEventDTO{
+						RequestID:         reqID,
+						ExternalVersionID: vid,
+						Metadata:          dto,
+					})
 				}
 			}()
 		}

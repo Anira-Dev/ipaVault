@@ -100,11 +100,12 @@ const settings = ref<AppSettings>({
   privacyMode: false,
   stripMetadataOnDownload: false,
   autoCheckUpdates: true,
+  closeToTray: true,
   proxyMode: 'direct',
   proxyUrl: '',
 });
 
-const appVersion = ref('1.1.0');
+const appVersion = ref('1.2.0');
 const updateInfo = ref<UpdateCheckResult | null>(null);
 const updateProgress = ref<UpdateProgress | null>(null);
 const checkingUpdate = ref(false);
@@ -1185,6 +1186,7 @@ let unsubInstalls = () => {};
 let unsubLogs = () => {};
 let unsubMenu = () => {};
 let unsubUpdateProgress = () => {};
+let unsubFilesDropped = () => {};
 let autoUpdateTimer: ReturnType<typeof setTimeout> | null = null;
 
 onMounted(async () => {
@@ -1207,6 +1209,7 @@ onMounted(async () => {
   settings.value = await wailsBridge.getSettings();
   appVersion.value = await wailsBridge.getAppVersion();
   setLanguagePreference(settings.value.language || 'auto');
+  void wailsBridge.setUILocale(locale.value);
   platform.value = settings.value.defaultPlatform || 'iphone';
   await refreshAccount();
   downloads.value = await wailsBridge.listDownloads();
@@ -1244,6 +1247,22 @@ onMounted(async () => {
   unsubLogs = wailsBridge.onLogEntry((entry) => {
     logs.value.unshift(entry);
     if (logs.value.length > 1000) logs.value.pop();
+  });
+
+  unsubFilesDropped = wailsBridge.onFilesDropped((evt) => {
+    if (evt.ipaPath) {
+      const name = evt.ipaName || evt.ipaPath.split(/[\\/]/).pop() || 'package.ipa';
+      openInstallSheet(evt.ipaPath, name);
+      notify(t('drop.ipaOpened', { name }));
+      return;
+    }
+    if (evt.pkgPath) {
+      const name = evt.pkgName || evt.pkgPath.split(/[\\/]/).pop() || 'package.pkg';
+      inspectedPackagePath.value = evt.pkgPath;
+      notify(t('drop.pkgOpened', { name }));
+      return;
+    }
+    notify(t('drop.unsupported'));
   });
 
   unsubMenu = wailsBridge.onMenuAction((action) => {
@@ -1305,6 +1324,11 @@ onBeforeUnmount(() => {
   unsubInstalls();
   unsubLogs();
   unsubMenu();
+  unsubFilesDropped();
+});
+
+watch(locale, (nextLocale) => {
+  void wailsBridge.setUILocale(nextLocale);
 });
 
 watch(activeTab, (next) => {
@@ -1330,6 +1354,7 @@ watch(platform, () => {
 <template>
   <div
     class="shell"
+    data-file-drop-target
     :class="[
       `platform-${hostPlatform}`,
       { 'shell--sidebar-hidden': !sidebarOpen },
@@ -2974,6 +2999,17 @@ watch(platform, () => {
       @open-release-page="handleOpenReleasePage"
       @notify="notify"
     />
+
+    <!-- Native Drag-and-Drop Overlay (Wails v3 EnableFileDrop) -->
+    <div class="drop-overlay" aria-hidden="true">
+      <div class="drop-overlay__card">
+        <div class="drop-overlay__icon">
+          <Upload :size="26" />
+        </div>
+        <h2 class="drop-overlay__title">{{ t('drop.title') }}</h2>
+        <p class="drop-overlay__subtitle">{{ t('drop.subtitle') }}</p>
+      </div>
+    </div>
 
     <!-- Non-intrusive Liquid Glass Toast -->
     <div v-if="toastMessage" class="toast glass" role="status" aria-live="polite">

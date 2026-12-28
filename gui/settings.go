@@ -21,6 +21,7 @@ type AppSettings struct {
 	PrivacyMode              bool                  `json:"privacyMode"`
 	StripMetadataOnDownload  bool                  `json:"stripMetadataOnDownload"`
 	AutoCheckUpdates         bool                  `json:"autoCheckUpdates"`
+	CloseToTray              bool                  `json:"closeToTray"`
 	ProxyMode                string                `json:"proxyMode,omitempty"`
 	ProxyURL                 string                `json:"proxyUrl,omitempty"`
 	VersionSources           []VersionSourceConfig `json:"versionSources,omitempty"`
@@ -40,6 +41,7 @@ func defaultSettings() AppSettings {
 		PrivacyMode:              false,
 		StripMetadataOnDownload:  false,
 		AutoCheckUpdates:         true,
+		CloseToTray:              true,
 		ProxyMode:                ProxyModeDirect,
 		ProxyURL:                 "",
 		VersionSources:           defaultVersionSources(),

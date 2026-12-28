@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 type VersionBookmarkDTO struct {
@@ -138,16 +137,11 @@ func (a *App) DeleteBookmark(id string) ([]VersionBookmarkDTO, error) {
 }
 
 func (a *App) ExportBookmarks() (string, error) {
-	if a.ctx == nil {
-		return "", errors.New("application not initialized")
-	}
-	dest, err := wailsRuntime.SaveFileDialog(a.ctx, wailsRuntime.SaveDialogOptions{
-		Title:           "Export Version Bookmarks",
-		DefaultFilename: "ipavault-bookmarks.json",
-		Filters: []wailsRuntime.FileFilter{
-			{DisplayName: "JSON Files (*.json)", Pattern: "*.json"},
-		},
-	})
+	dest, err := a.saveFileDialog(
+		"Export Version Bookmarks",
+		"ipavault-bookmarks.json",
+		[][2]string{{"JSON Files (*.json)", "*.json"}},
+	)
 	if err != nil || dest == "" {
 		return "", err
 	}
@@ -169,15 +163,12 @@ func (a *App) ExportBookmarks() (string, error) {
 }
 
 func (a *App) ImportBookmarks() ([]VersionBookmarkDTO, error) {
-	if a.ctx == nil {
-		return nil, errors.New("application not initialized")
-	}
-	src, err := wailsRuntime.OpenFileDialog(a.ctx, wailsRuntime.OpenDialogOptions{
-		Title: "Import Version Bookmarks",
-		Filters: []wailsRuntime.FileFilter{
-			{DisplayName: "JSON Files (*.json)", Pattern: "*.json"},
-		},
-	})
+	src, err := a.openFileDialog(
+		"Import Version Bookmarks",
+		"",
+		"JSON Files (*.json)",
+		"*.json",
+	)
 	if err != nil || src == "" {
 		return a.ListBookmarks(), err
 	}

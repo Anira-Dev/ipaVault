@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -703,5 +704,102 @@ func TestLegacyBackupCompatibilityAndLocalPkgCache(t *testing.T) {
 	}
 	if got := appstore.PreferReadableVersion("2", "200"); got != "2" {
 		t.Fatalf("bare integer build should not override bare short version, got %q", got)
+	}
+}
+
+func TestWailsV3ServicePkgPathAndDroppedFiles(t *testing.T) {
+	// In compiled `package main` binaries, reflect.TypeOf(App{}).PkgPath() is "main",
+	// so Wails v3 registers every exported method under "main.App.<MethodName>".
+	// (Under `go test`, the Go toolchain imports the package under its module path.)
+	appType := reflect.TypeOf(&App{})
+	if appType.Elem().Name() != "App" {
+		t.Fatalf("expected struct name 'App', got %q", appType.Elem().Name())
+	}
+	pkgPath := appType.Elem().PkgPath()
+	if pkgPath != "main" && pkgPath != "github.com/Anira-Dev/ipaVault/gui" {
+		t.Fatalf("unexpected App PkgPath %q", pkgPath)
+	}
+
+	// Verify every bound method referenced by gui/frontend/src/bridge.ts exists on *App.
+	requiredMethods := []string{
+		"GetSystemInfo", "SetUILocale",
+		"WindowMinimise", "WindowToggleMaximise", "WindowIsMaximised", "WindowClose",
+		"ShowMainWindow", "HideToTray", "QuitApp",
+		"GetSettings", "UpdateSettings", "SetKeychainPassphrase",
+		"PickDownloadFolder", "OpenDownloadsFolder", "RevealFile",
+		"GetAccountInfo", "Login", "Revoke",
+		"ListAccountProfiles", "SwitchAccountProfile", "AddAccountProfile",
+		"UpdateAccountProfileLabel", "DeleteAccountProfile",
+		"LookupApp", "Search", "ListPurchases", "SearchPurchases",
+		"ListVersions", "ListVersionsFromSource", "CheckVersionSource", "TestProxy",
+		"GetVersionMetadata", "ResolveVersionMetadataBatch", "CancelVersionMetadataResolution",
+		"Purchase", "ListDownloads", "StartDownload", "StartBatchDownloads",
+		"CancelDownload", "ClearFinishedDownloads",
+		"ListLocalPackages", "InspectLocalPackage", "DeleteLocalPackage",
+		"ListConnectedDevices", "PickLocalIPA", "ListInstalls", "StartInstall", "ClearFinishedInstalls",
+		"ListBookmarks", "SaveBookmark", "DeleteBookmark", "ExportBookmarks", "ImportBookmarks",
+		"ExportBackup", "ImportBackup",
+		"ListLogs", "ClearLogs", "ExportLogs", "RevealLogFile",
+		"GetAppVersion", "CheckForUpdates", "ApplyUpdate", "OpenExternalURL",
+	}
+	for _, m := range requiredMethods {
+		if _, ok := appType.MethodByName(m); !ok {
+			t.Fatalf("bound method %q referenced by bridge.ts does not exist on *App", m)
+		}
+	}
+
+	tmp := t.TempDir()
+	ipaFile := filepath.Join(tmp, "WeChat_8.0.80.ipa")
+	pkgFile := filepath.Join(tmp, "WeChat_4.0.3.pkg")
+	txtFile := filepath.Join(tmp, "readme.txt")
+	subDir := filepath.Join(tmp, "folder.ipa")
+	_ = os.WriteFile(ipaFile, []byte("zip"), 0o644)
+	_ = os.WriteFile(pkgFile, []byte("xar"), 0o644)
+	_ = os.WriteFile(txtFile, []byte("hi"), 0o644)
+	_ = os.MkdirAll(subDir, 0o755)
+
+	// 1. Mixed drop with directory + unsupported + .ipa + .pkg
+	res := classifyDroppedFiles([]string{subDir, txtFile, ipaFile, pkgFile, filepath.Join(tmp, "missing.ipa")})
+	if res.IPAPath != ipaFile || res.IPAName != "WeChat_8.0.80.ipa" {
+		t.Fatalf("expected first valid .ipa, got %+v", res)
+	}
+	if res.PKGPath != pkgFile || res.PKGName != "WeChat_4.0.3.pkg" {
+		t.Fatalf("expected first valid .pkg, got %+v", res)
+	}
+	if res.UnsupportedCount != 3 || res.TotalFiles != 5 {
+		t.Fatalf("expected 3 unsupported of 5 total, got %+v", res)
+	}
+
+	// 2. Unsupported-only drop
+	res2 := classifyDroppedFiles([]string{txtFile})
+	if res2.IPAPath != "" || res2.PKGPath != "" || res2.UnsupportedCount != 1 {
+		t.Fatalf("expected unsupported-only result, got %+v", res2)
+	}
+
+	// 3. CloseToTray backup round-trip and legacy default preservation
+	cfg := defaultSettings()
+	if !cfg.CloseToTray {
+		t.Fatalf("expected CloseToTray default true")
+	}
+	cfg.CloseToTray = false
+	payload := buildBackupPayload(cfg, nil)
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	restored, _, err := parseBackupPayload(raw, defaultSettings())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if restored.CloseToTray {
+		t.Fatalf("expected restored CloseToTray=false")
+	}
+	legacyNoTray := `{"schemaVersion":2,"app":"ipaVault","settings":{"defaultPlatform":"iphone","language":"zh-CN"}}`
+	restoredLegacy, _, err := parseBackupPayload([]byte(legacyNoTray), defaultSettings())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !restoredLegacy.CloseToTray {
+		t.Fatalf("expected backup without closeToTray field to preserve current default true")
 	}
 }

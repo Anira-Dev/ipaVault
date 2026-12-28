@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 var backupURLUserinfoRe = regexp.MustCompile(`(?i)(https?://)[^/\s@]+@`)
@@ -29,6 +28,7 @@ type BackupSettingsDTO struct {
 	PrivacyMode              bool                  `json:"privacyMode"`
 	StripMetadataOnDownload  bool                  `json:"stripMetadataOnDownload"`
 	AutoCheckUpdates         bool                  `json:"autoCheckUpdates"`
+	CloseToTray              bool                  `json:"closeToTray"`
 	ProxyMode                string                `json:"proxyMode,omitempty"`
 	ProxyURL                 string                `json:"proxyUrl,omitempty"`
 	VersionSources           []VersionSourceConfig `json:"versionSources,omitempty"`
@@ -99,6 +99,7 @@ func buildBackupPayload(cfg AppSettings, bookmarks []VersionBookmarkDTO) BackupF
 			PrivacyMode:              cfg.PrivacyMode,
 			StripMetadataOnDownload:  cfg.StripMetadataOnDownload,
 			AutoCheckUpdates:         cfg.AutoCheckUpdates,
+			CloseToTray:              cfg.CloseToTray,
 			ProxyMode:                normalizeProxyMode(cfg.ProxyMode, cfg.ProxyURL),
 			ProxyURL:                 backupURLUserinfoRe.ReplaceAllString(strings.TrimSpace(cfg.ProxyURL), "$1"),
 			VersionSources:           sanitizeVersionSourcesForBackup(cfg.VersionSources),
@@ -120,6 +121,7 @@ func parseBackupPayload(raw []byte, current AppSettings) (AppSettings, []Version
 		PrivacyMode              *bool                 `json:"privacyMode,omitempty"`
 		StripMetadataOnDownload  *bool                 `json:"stripMetadataOnDownload,omitempty"`
 		AutoCheckUpdates         *bool                 `json:"autoCheckUpdates,omitempty"`
+		CloseToTray              *bool                 `json:"closeToTray,omitempty"`
 		ProxyMode                string                `json:"proxyMode,omitempty"`
 		ProxyURL                 string                `json:"proxyUrl,omitempty"`
 		VersionSources           []VersionSourceConfig `json:"versionSources,omitempty"`
@@ -171,6 +173,9 @@ func parseBackupPayload(raw []byte, current AppSettings) (AppSettings, []Version
 		if s.AutoCheckUpdates != nil {
 			next.AutoCheckUpdates = *s.AutoCheckUpdates
 		}
+		if s.CloseToTray != nil {
+			next.CloseToTray = *s.CloseToTray
+		}
 		if strings.TrimSpace(s.ProxyURL) == "" {
 			next.ProxyURL = ""
 		} else if _, pErr := validateProxyURL(s.ProxyURL); pErr == nil {
@@ -197,17 +202,12 @@ func parseBackupPayload(raw []byte, current AppSettings) (AppSettings, []Version
 }
 
 func (a *App) ExportBackup() (string, error) {
-	if a.ctx == nil {
-		return "", errors.New("application not initialized")
-	}
 	defaultName := fmt.Sprintf("ipavault-backup-%s.json", time.Now().Format("20060102"))
-	dest, err := wailsRuntime.SaveFileDialog(a.ctx, wailsRuntime.SaveDialogOptions{
-		Title:           "Export Settings & Bookmarks Backup",
-		DefaultFilename: defaultName,
-		Filters: []wailsRuntime.FileFilter{
-			{DisplayName: "JSON Files (*.json)", Pattern: "*.json"},
-		},
-	})
+	dest, err := a.saveFileDialog(
+		"Export Settings & Bookmarks Backup",
+		defaultName,
+		[][2]string{{"JSON Files (*.json)", "*.json"}},
+	)
 	if err != nil || dest == "" {
 		return "", err
 	}
@@ -225,15 +225,12 @@ func (a *App) ExportBackup() (string, error) {
 }
 
 func (a *App) ImportBackup() (*BackupImportResultDTO, error) {
-	if a.ctx == nil {
-		return nil, errors.New("application not initialized")
-	}
-	src, err := wailsRuntime.OpenFileDialog(a.ctx, wailsRuntime.OpenDialogOptions{
-		Title: "Import Settings & Bookmarks Backup",
-		Filters: []wailsRuntime.FileFilter{
-			{DisplayName: "JSON Files (*.json)", Pattern: "*.json"},
-		},
-	})
+	src, err := a.openFileDialog(
+		"Import Settings & Bookmarks Backup",
+		"",
+		"JSON Files (*.json)",
+		"*.json",
+	)
 	if err != nil || src == "" {
 		return &BackupImportResultDTO{
 			Settings:  a.GetSettings(),

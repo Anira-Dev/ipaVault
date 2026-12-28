@@ -1,83 +1,96 @@
 package main
 
 import (
-	"context"
 	"embed"
 	"log"
+	"net/http"
 	"runtime"
 
-	"github.com/wailsapp/wails/v2"
-	"github.com/wailsapp/wails/v2/pkg/menu"
-	"github.com/wailsapp/wails/v2/pkg/menu/keys"
-	"github.com/wailsapp/wails/v2/pkg/options"
-	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
-	"github.com/wailsapp/wails/v2/pkg/options/mac"
-	"github.com/wailsapp/wails/v2/pkg/options/windows"
+	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 )
 
 //go:embed all:frontend/dist
 var assets embed.FS
 
-func buildAppMenu(app *App) *menu.Menu {
-	appMenu := menu.NewMenu()
+//go:embed build/appicon.png
+var appIconPNG []byte
+
+//go:embed build/windows/icon.ico
+var appIconICO []byte
+
+func iconProxyMiddleware(iconHandler http.Handler) application.Middleware {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/_icon" {
+				iconHandler.ServeHTTP(w, r)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+func buildAppMenu(wailsApp *application.App, app *App) *application.Menu {
+	appMenu := wailsApp.NewMenu()
 
 	if runtime.GOOS == "darwin" {
-		appMenu.Append(menu.AppMenu())
+		appMenu.AddRole(application.AppMenu)
 	}
 
 	fileMenu := appMenu.AddSubmenu("File")
-	fileMenu.AddText("Find App…", keys.CmdOrCtrl("k"), func(_ *menu.CallbackData) {
+	fileMenu.Add("Find App…").SetAccelerator("CmdOrCtrl+k").OnClick(func(_ *application.Context) {
 		app.emitMenuAction("focus-search")
 	})
-	fileMenu.AddText("Open Downloads Folder", keys.Combo("o", keys.CmdOrCtrlKey, keys.ShiftKey), func(_ *menu.CallbackData) {
+	fileMenu.Add("Open Downloads Folder").SetAccelerator("CmdOrCtrl+Shift+o").OnClick(func(_ *application.Context) {
 		_ = app.OpenDownloadsFolder()
 	})
 	fileMenu.AddSeparator()
-	fileMenu.AddText("Settings…", keys.CmdOrCtrl(","), func(_ *menu.CallbackData) {
+	fileMenu.Add("Settings…").SetAccelerator("CmdOrCtrl+,").OnClick(func(_ *application.Context) {
 		app.emitMenuAction("open-settings")
 	})
 
 	if runtime.GOOS == "darwin" {
-		appMenu.Append(menu.EditMenu())
+		appMenu.AddRole(application.EditMenu)
 	}
 
 	viewMenu := appMenu.AddSubmenu("View")
-	viewMenu.AddText("Search", keys.CmdOrCtrl("1"), func(_ *menu.CallbackData) {
+	viewMenu.Add("Search").SetAccelerator("CmdOrCtrl+1").OnClick(func(_ *application.Context) {
 		app.emitMenuAction("nav-search")
 	})
-	viewMenu.AddText("Purchases", keys.CmdOrCtrl("2"), func(_ *menu.CallbackData) {
+	viewMenu.Add("Purchases").SetAccelerator("CmdOrCtrl+2").OnClick(func(_ *application.Context) {
 		app.emitMenuAction("nav-purchases")
 	})
-	viewMenu.AddText("Bookmarks", keys.CmdOrCtrl("3"), func(_ *menu.CallbackData) {
+	viewMenu.Add("Bookmarks").SetAccelerator("CmdOrCtrl+3").OnClick(func(_ *application.Context) {
 		app.emitMenuAction("nav-bookmarks")
 	})
-	viewMenu.AddText("Downloads", keys.CmdOrCtrl("4"), func(_ *menu.CallbackData) {
+	viewMenu.Add("Downloads").SetAccelerator("CmdOrCtrl+4").OnClick(func(_ *application.Context) {
 		app.emitMenuAction("nav-downloads")
 	})
-	viewMenu.AddText("Devices", keys.CmdOrCtrl("5"), func(_ *menu.CallbackData) {
+	viewMenu.Add("Devices").SetAccelerator("CmdOrCtrl+5").OnClick(func(_ *application.Context) {
 		app.emitMenuAction("nav-devices")
 	})
-	viewMenu.AddText("Logs", keys.CmdOrCtrl("6"), func(_ *menu.CallbackData) {
+	viewMenu.Add("Logs").SetAccelerator("CmdOrCtrl+6").OnClick(func(_ *application.Context) {
 		app.emitMenuAction("nav-logs")
 	})
 	viewMenu.AddSeparator()
-	viewMenu.AddText("Toggle Sidebar", keys.Combo("s", keys.CmdOrCtrlKey, keys.ShiftKey), func(_ *menu.CallbackData) {
+	viewMenu.Add("Toggle Sidebar").SetAccelerator("CmdOrCtrl+Shift+s").OnClick(func(_ *application.Context) {
 		app.emitMenuAction("toggle-sidebar")
 	})
-	viewMenu.AddText("Refresh", keys.CmdOrCtrl("r"), func(_ *menu.CallbackData) {
+	viewMenu.Add("Refresh").SetAccelerator("CmdOrCtrl+r").OnClick(func(_ *application.Context) {
 		app.emitMenuAction("refresh")
 	})
 
 	accountMenu := appMenu.AddSubmenu("Account")
-	accountMenu.AddText("Sign In…", nil, func(_ *menu.CallbackData) {
+	accountMenu.Add("Sign In…").OnClick(func(_ *application.Context) {
 		app.emitMenuAction("open-signin")
 	})
-	accountMenu.AddText("Refresh Account Info", nil, func(_ *menu.CallbackData) {
+	accountMenu.Add("Refresh Account Info").OnClick(func(_ *application.Context) {
 		app.emitMenuAction("refresh-account")
 	})
 
 	if runtime.GOOS == "darwin" {
-		appMenu.Append(menu.WindowMenu())
+		appMenu.AddRole(application.WindowMenu)
 	}
 
 	return appMenu
@@ -87,50 +100,85 @@ func main() {
 	app := NewApp()
 	isWin := runtime.GOOS == "windows"
 
-	var appMenu *menu.Menu
+	wailsApp := application.New(application.Options{
+		Name:        "ipaVault",
+		Description: "Native App Store package vault for iOS, iPadOS, macOS, tvOS, watchOS, and visionOS.",
+		Icon:        appIconPNG,
+		Services: []application.Service{
+			application.NewService(app),
+		},
+		Assets: application.AssetOptions{
+			Handler:        application.AssetFileServerFS(assets),
+			Middleware:     iconProxyMiddleware(newIconHandler()),
+			DisableLogging: true,
+		},
+		Mac: application.MacOptions{
+			ApplicationShouldTerminateAfterLastWindowClosed: false,
+		},
+		Windows: application.WindowsOptions{
+			DisableQuitOnLastWindowClosed: true,
+		},
+		OnShutdown: app.shutdown,
+	})
+
 	if !isWin {
-		appMenu = buildAppMenu(app)
+		wailsApp.Menu.Set(buildAppMenu(wailsApp, app))
 	}
 
-	err := wails.Run(&options.App{
-		Title:            "ipaVault",
-		Width:            1140,
-		Height:           760,
-		MinWidth:         760,
-		MinHeight:        540,
-		Frameless:        isWin,
-		BackgroundColour: &options.RGBA{R: 242, G: 242, B: 247, A: 0},
-		AssetServer: &assetserver.Options{
-			Assets:  assets,
-			Handler: newIconHandler(),
+	mainWindow := wailsApp.Window.NewWithOptions(application.WebviewWindowOptions{
+		Name:               "main",
+		Title:              "ipaVault",
+		Width:              1140,
+		Height:             760,
+		MinWidth:           760,
+		MinHeight:          540,
+		Frameless:          isWin,
+		EnableFileDrop:     true,
+		ZoomControlEnabled: false,
+		BackgroundType:     application.BackgroundTypeTranslucent,
+		BackgroundColour:   application.NewRGBA(242, 242, 247, 0),
+		Mac: application.MacWindow{
+			TitleBar: application.MacTitleBarHiddenInset,
+			Backdrop: application.MacBackdropTranslucent,
 		},
-		Menu:      appMenu,
-		OnStartup: app.startup,
-		OnShutdown: func(_ context.Context) {
-			app.shutdown()
-		},
-		Bind: []interface{}{
-			app,
-		},
-		Mac: &mac.Options{
-			TitleBar:             mac.TitleBarHiddenInset(),
-			Appearance:           mac.DefaultAppearance,
-			WebviewIsTransparent: true,
-			WindowIsTranslucent:  true,
-			About: &mac.AboutInfo{
-				Title:   "ipaVault",
-				Message: "Native App Store package vault for iOS, iPadOS, macOS, tvOS, watchOS, and visionOS.",
-			},
-		},
-		Windows: &windows.Options{
-			WebviewIsTransparent: true,
-			WindowIsTranslucent:  true,
-			DisablePinchZoom:     true,
-			BackdropType:         windows.Mica,
-			Theme:                windows.SystemDefault,
+		Windows: application.WindowsWindow{
+			BackdropType:        application.Mica,
+			Theme:               application.SystemDefault,
+			DisableMenu:         true,
+			EnableSwipeGestures: false,
 		},
 	})
-	if err != nil {
+
+	trayIcon := appIconPNG
+	if isWin && len(appIconICO) > 0 {
+		trayIcon = appIconICO
+	}
+	tray := app.setupSystemTray(wailsApp, trayIcon)
+	app.attachWails(wailsApp, mainWindow, tray)
+
+	// Minimize to system tray on window close when CloseToTray is enabled.
+	mainWindow.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
+		if !app.quitting.Load() && app.GetSettings().CloseToTray {
+			e.Cancel()
+			mainWindow.Hide()
+			app.addLog("info", "system", "Minimized to system tray", "Background downloads continue running")
+			return
+		}
+		e.Cancel()
+		app.quitting.Store(true)
+		go wailsApp.Quit()
+	})
+
+	// Native OS file drop handler (.ipa -> InstallSheet, .pkg -> Package Inspector).
+	mainWindow.OnWindowEvent(events.Common.WindowFilesDropped, func(e *application.WindowEvent) {
+		if ctx := e.Context(); ctx != nil {
+			app.handleDroppedFiles(ctx.DroppedFiles())
+		}
+	})
+
+	app.startup()
+
+	if err := wailsApp.Run(); err != nil {
 		log.Fatal(err)
 	}
 }

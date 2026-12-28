@@ -14,7 +14,6 @@ import (
 	"github.com/danielpaulus/go-ios/ios"
 	"github.com/danielpaulus/go-ios/ios/afc"
 	"github.com/google/uuid"
-	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
 	"howett.net/plist"
 )
 
@@ -99,16 +98,12 @@ func (a *App) ListConnectedDevices() ([]AppleDeviceDTO, error) {
 }
 
 func (a *App) PickLocalIPA() (string, error) {
-	if a.ctx == nil {
-		return "", errors.New("application not initialized")
-	}
-	return wailsRuntime.OpenFileDialog(a.ctx, wailsRuntime.OpenDialogOptions{
-		Title:            "Select IPA Package",
-		DefaultDirectory: a.GetSettings().DownloadDir,
-		Filters: []wailsRuntime.FileFilter{
-			{DisplayName: "iOS App Package (*.ipa)", Pattern: "*.ipa"},
-		},
-	})
+	return a.openFileDialog(
+		"Select IPA Package",
+		a.GetSettings().DownloadDir,
+		"iOS App Package (*.ipa)",
+		"*.ipa",
+	)
 }
 
 func (a *App) ListInstalls() []InstallTaskDTO {
@@ -144,9 +139,7 @@ func (a *App) updateInstall(taskID string, mutate func(t *InstallTaskDTO)) {
 		mutate(task)
 		snapshot := *task
 		a.installsMu.Unlock()
-		if a.ctx != nil {
-			wailsRuntime.EventsEmit(a.ctx, "install:updated", snapshot)
-		}
+		a.emitEvent("install:updated", snapshot)
 		return
 	}
 	a.installsMu.Unlock()
@@ -191,9 +184,7 @@ func (a *App) StartInstall(req InstallRequestDTO) (InstallTaskDTO, error) {
 	a.installs[taskID] = task
 	a.installsMu.Unlock()
 
-	if a.ctx != nil {
-		wailsRuntime.EventsEmit(a.ctx, "install:updated", *task)
-	}
+	a.emitEvent("install:updated", *task)
 
 	mode := "allow-updates"
 	if req.BlockUpdates {

@@ -12,13 +12,14 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/avast/retry-go"
 	"github.com/google/uuid"
 	"github.com/majd/ipatool/v2/pkg/appstore"
 	"github.com/schollz/progressbar/v3"
-	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
+	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 const (
@@ -150,6 +151,12 @@ type queuedDownloadJob struct {
 
 type App struct {
 	ctx                context.Context
+	ctxCancel          context.CancelFunc
+	wailsApp           *application.App
+	mainWin            *application.WebviewWindow
+	tray               *application.SystemTray
+	quitting           atomic.Bool
+	uiLocale           string
 	mu                 sync.Mutex
 	store              appstore.AppStore
 	keychainPassphrase string
@@ -214,26 +221,121 @@ func NewApp() *App {
 	}
 }
 
-func (a *App) startup(ctx context.Context) {
+func (a *App) attachWails(wailsApp *application.App, mainWin *application.WebviewWindow, tray *application.SystemTray) {
+	a.mu.Lock()
+	a.wailsApp = wailsApp
+	a.mainWin = mainWin
+	a.tray = tray
+	a.mu.Unlock()
+}
+
+func (a *App) startup() {
+	ctx, cancel := context.WithCancel(context.Background())
 	a.ctx = ctx
-	a.addLog("info", "system", "Application started", fmt.Sprintf("%s/%s", runtime.GOOS, runtime.GOARCH))
+	a.ctxCancel = cancel
+	a.addLog("info", "system", "Application started", fmt.Sprintf("%s/%s (Wails v3)", runtime.GOOS, runtime.GOARCH))
 	_, _ = a.ensureStore()
 	a.prefetchPurchasesAsync()
 }
 
 func (a *App) shutdown() {
+	a.quitting.Store(true)
 	a.CancelVersionMetadataResolution()
 	a.downloadsMu.Lock()
 	for _, cancel := range a.cancels {
 		cancel()
 	}
 	a.downloadsMu.Unlock()
+	if a.ctxCancel != nil {
+		a.ctxCancel()
+	}
+}
+
+func (a *App) emitEvent(name string, data any) {
+	if a.wailsApp != nil {
+		a.wailsApp.Event.Emit(name, data)
+	}
 }
 
 func (a *App) emitMenuAction(action string) {
-	if a.ctx != nil {
-		wailsRuntime.EventsEmit(a.ctx, "menu:action", action)
+	a.emitEvent("menu:action", action)
+}
+
+func isDialogCancelledErr(err error) bool {
+	if err == nil {
+		return false
 	}
+	lower := strings.ToLower(err.Error())
+	return strings.Contains(lower, "cancel")
+}
+
+func (a *App) openFileDialog(title, defaultDir, filterName, filterPattern string) (string, error) {
+	if a.wailsApp == nil {
+		return "", errors.New("application not initialized")
+	}
+	dlg := a.wailsApp.Dialog.OpenFile().
+		SetTitle(title).
+		CanChooseFiles(true).
+		CanChooseDirectories(false)
+	if defaultDir != "" {
+		dlg.SetDirectory(defaultDir)
+	}
+	if filterName != "" && filterPattern != "" {
+		dlg.AddFilter(filterName, filterPattern)
+	}
+	if a.mainWin != nil {
+		dlg.AttachToWindow(a.mainWin)
+	}
+	picked, err := dlg.PromptForSingleSelection()
+	if isDialogCancelledErr(err) {
+		return "", nil
+	}
+	return picked, err
+}
+
+func (a *App) openDirDialog(title, defaultDir string) (string, error) {
+	if a.wailsApp == nil {
+		return "", errors.New("application not initialized")
+	}
+	dlg := a.wailsApp.Dialog.OpenFile().
+		SetTitle(title).
+		CanChooseFiles(false).
+		CanChooseDirectories(true).
+		CanCreateDirectories(true)
+	if defaultDir != "" {
+		dlg.SetDirectory(defaultDir)
+	}
+	if a.mainWin != nil {
+		dlg.AttachToWindow(a.mainWin)
+	}
+	picked, err := dlg.PromptForSingleSelection()
+	if isDialogCancelledErr(err) {
+		return "", nil
+	}
+	return picked, err
+}
+
+func (a *App) saveFileDialog(title, defaultFilename string, filters [][2]string) (string, error) {
+	if a.wailsApp == nil {
+		return "", errors.New("application not initialized")
+	}
+	dlg := a.wailsApp.Dialog.SaveFile().
+		SetMessage(title).
+		SetFilename(defaultFilename).
+		CanCreateDirectories(true)
+	for _, f := range filters {
+		if f[0] != "" && f[1] != "" {
+			dlg.AddFilter(f[0], f[1])
+		}
+	}
+	if a.mainWin != nil {
+		dlg.AttachToWindow(a.mainWin)
+	}
+	dest, err := dlg.PromptForSingleSelection()
+	if isDialogCancelledErr(err) {
+		return "", nil
+	}
+	return dest, err
 }
 
 func (a *App) ensureStore() (appstore.AppStore, error) {
@@ -272,27 +374,65 @@ func (a *App) GetSystemInfo() SystemInfoDTO {
 }
 
 func (a *App) WindowMinimise() {
-	if a.ctx != nil {
-		wailsRuntime.WindowMinimise(a.ctx)
+	if a.mainWin != nil {
+		a.mainWin.Minimise()
 	}
 }
 
 func (a *App) WindowToggleMaximise() {
-	if a.ctx != nil {
-		wailsRuntime.WindowToggleMaximise(a.ctx)
+	if a.mainWin != nil {
+		a.mainWin.ToggleMaximise()
 	}
 }
 
 func (a *App) WindowIsMaximised() bool {
-	if a.ctx != nil {
-		return wailsRuntime.WindowIsMaximised(a.ctx)
+	if a.mainWin != nil {
+		return a.mainWin.IsMaximised()
 	}
 	return false
 }
 
+func (a *App) ShowMainWindow() {
+	if a.mainWin == nil {
+		return
+	}
+	if a.mainWin.IsMinimised() {
+		a.mainWin.UnMinimise()
+	}
+	a.mainWin.Show()
+	a.mainWin.Focus()
+}
+
+func (a *App) HideToTray() {
+	if a.mainWin != nil {
+		a.mainWin.Hide()
+	}
+}
+
+func (a *App) QuitApp() {
+	a.quitting.Store(true)
+	if a.wailsApp != nil {
+		a.wailsApp.Quit()
+	}
+}
+
 func (a *App) WindowClose() {
-	if a.ctx != nil {
-		wailsRuntime.Quit(a.ctx)
+	if !a.quitting.Load() && a.GetSettings().CloseToTray && a.mainWin != nil && a.tray != nil {
+		a.mainWin.Hide()
+		a.addLog("info", "system", "Minimized to system tray", "Background downloads continue running")
+		return
+	}
+	a.QuitApp()
+}
+
+func (a *App) SetUILocale(loc string) {
+	a.mu.Lock()
+	changed := a.uiLocale != loc
+	a.uiLocale = loc
+	a.mu.Unlock()
+	if changed {
+		a.refreshTrayMenu()
+		a.refreshTrayTooltip()
 	}
 }
 
@@ -316,11 +456,16 @@ func (a *App) UpdateSettings(next AppSettings) (AppSettings, error) {
 	}
 
 	a.mu.Lock()
+	prevLang := a.settings.Language
 	a.settings = next
 	a.mu.Unlock()
 
 	if err := saveSettings(next); err != nil {
 		return next, err
+	}
+	if next.Language != prevLang {
+		a.refreshTrayMenu()
+		a.refreshTrayTooltip()
 	}
 	a.dispatchDownloadQueue()
 	return next, nil
@@ -333,14 +478,7 @@ func (a *App) SetKeychainPassphrase(passphrase string) {
 }
 
 func (a *App) PickDownloadFolder() (string, error) {
-	if a.ctx == nil {
-		return "", errors.New("application not initialized")
-	}
-	return wailsRuntime.OpenDirectoryDialog(a.ctx, wailsRuntime.OpenDialogOptions{
-		Title:                "Choose Download Folder",
-		DefaultDirectory:     a.settings.DownloadDir,
-		CanCreateDirectories: true,
-	})
+	return a.openDirDialog("Choose Download Folder", a.GetSettings().DownloadDir)
 }
 
 func (a *App) OpenDownloadsFolder() error {
@@ -941,9 +1079,8 @@ func (a *App) CancelDownload(taskID string) bool {
 				task.StatusMessage = "Cancelled"
 				snapshot := *task
 				a.downloadsMu.Unlock()
-				if a.ctx != nil {
-					wailsRuntime.EventsEmit(a.ctx, "download:updated", snapshot)
-				}
+				a.emitEvent("download:updated", snapshot)
+				a.refreshTrayTooltip()
 				a.addLog("warn", "download", "Cancelled queued download", snapshot.App.Name)
 				return true
 			}
@@ -980,11 +1117,14 @@ func (a *App) updateDownload(taskID string, mutate func(t *DownloadTaskDTO)) {
 	a.downloadsMu.Lock()
 	task, ok := a.downloads[taskID]
 	if ok {
+		prevStatus := task.Status
 		mutate(task)
 		snapshot := *task
+		statusChanged := snapshot.Status != prevStatus
 		a.downloadsMu.Unlock()
-		if a.ctx != nil {
-			wailsRuntime.EventsEmit(a.ctx, "download:updated", snapshot)
+		a.emitEvent("download:updated", snapshot)
+		if statusChanged {
+			a.refreshTrayTooltip()
 		}
 		return
 	}
@@ -1067,9 +1207,8 @@ func (a *App) StartDownload(req DownloadRequestDTO) (DownloadTaskDTO, error) {
 	})
 	a.downloadsMu.Unlock()
 
-	if a.ctx != nil {
-		wailsRuntime.EventsEmit(a.ctx, "download:updated", *task)
-	}
+	a.emitEvent("download:updated", *task)
+	a.refreshTrayTooltip()
 
 	a.addLog("info", "download", "Download queued", fmt.Sprintf("%s (%s) [%s] -> %s", req.App.Name, verSuffix, req.Platform, outputFile))
 	a.dispatchDownloadQueue()

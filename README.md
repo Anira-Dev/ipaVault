@@ -5,13 +5,13 @@
 <h1 align="center">ipaVault</h1>
 
 <p align="center">
-  基于 <a href="https://github.com/majd/ipatool"><code>ipatool</code></a> 的原生跨平台 Apple 应用归档与桌面客户端，采用 <strong>Wails v2 (Go) + 纯 Vue 3</strong> 构建，参考 <strong>Apple Human Interface Guidelines（HIG）</strong> 设计规范打造。
+  基于 <a href="https://github.com/majd/ipatool"><code>ipatool</code></a> 的原生跨平台 Apple 应用归档与桌面客户端，采用 <strong>Wails v3 (Go) + 纯 Vue 3</strong> 构建，参考 <strong>Apple Human Interface Guidelines（HIG）</strong> 设计规范打造。
 </p>
 
 <p align="center">
   <a href="https://github.com/Anira-Dev/ipaVault/releases"><img src="https://img.shields.io/github/v/release/Anira-Dev/ipaVault?label=Release" alt="Release" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MITNC--1.0-orange.svg" alt="License: MITNC-1.0" /></a>
-  <img src="https://img.shields.io/badge/Stack-Wails%20v2%20%2B%20Vue%203-007aff" alt="Wails v2 + Vue 3" />
+  <img src="https://img.shields.io/badge/Stack-Wails%20v3%20%2B%20Vue%203-007aff" alt="Wails v3 + Vue 3" />
   <img src="https://img.shields.io/badge/Platforms-macOS%20%7C%20Windows%20%7C%20Linux-34c759" alt="Platforms" />
 </p>
 
@@ -43,7 +43,8 @@
 ## 核心特性
 
 - **苹果风格桌面体验**
-  - 基于 **Wails v2 + 纯 Vue 3 + TypeScript**，直接复用系统原生 WebView（macOS `WKWebView` / Windows `WebView2` / Linux `WebKitGTK`），轻量低内存、单文件分发。
+  - 基于 **Wails v3 + 纯 Vue 3 + TypeScript**，直接复用系统原生 WebView（macOS `WKWebView` / Windows `WebView2` / Linux `WebKitGTK`），轻量低内存、单文件分发。
+  - 原生 **系统托盘后台下载**（关闭窗口可最小化至托盘继续下载、悬停查看后台任务数、点击恢复、右键菜单一键跳转下载或退出）与 **全窗口原生拖放安装**（直接将本地 `.ipa` 拖入窗口即刻弹出设备安装弹窗，拖入 `.pkg` 自动打开安装包详情解析）。
   - Windows 11 无边框一体化窗口 + Mica 材质，macOS 原生 `TitleBarHiddenInset` 透明毛玻璃；自动跟随系统浅色 / 深色模式，全部配色通过 WCAG AA（≥ 4.5:1）对比度检验。
   - Go 侧像素级自动裁剪 macOS PNG 图标透明留白，全平台图标视觉尺寸统一对齐。
   - 内置中英文国际化（跟随系统 / 简体中文 / English）。
@@ -97,17 +98,20 @@ npm run build
 **Windows（PowerShell）：**
 ```powershell
 cd gui
-go build -tags "desktop,production" -ldflags "-w -s -H windowsgui" -o build/bin/ipaVault.exe .
+go build -tags "production" -ldflags "-w -s -H windowsgui" -o build/bin/ipaVault.exe .
 ```
 
 **macOS / Linux：**
 ```bash
 cd gui
-go build -tags "desktop,production" -ldflags "-w -s" -o build/bin/ipaVault .
+# macOS
+go build -tags "production" -ldflags "-w -s" -o build/bin/ipaVault .
+# Linux (GTK3 + WebKitGTK 4.1)
+go build -tags "production,gtk3" -ldflags "-w -s" -o build/bin/ipaVault .
 ```
 
 ### GitHub Actions 自动跨平台发版
-推送形如 `gui-v*` 的标签（例如 `git tag gui-v1.0.0 && git push origin gui-v1.0.0`），或在仓库 Actions 中手动触发 **Build & Release GUI (Wails v2 + Vue 3)**，即可自动编译并发布 macOS（`arm64` / `amd64`）、Windows（`amd64`）与 Linux（`amd64`）安装包。
+推送形如 `gui-v*` 的标签（例如 `git tag gui-v1.2.0 && git push origin gui-v1.2.0`），或在仓库 Actions 中手动触发 **Build & Release GUI (Wails v3 + Vue 3)**，即可自动编译并发布 macOS（`arm64` / `amd64`）、Windows（`amd64`）与 Linux（`amd64`）安装包。
 
 ---
 
