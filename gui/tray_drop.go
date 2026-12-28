@@ -92,7 +92,27 @@ func (a *App) isChineseTrayUI() bool {
 	return true
 }
 
-func (a *App) setupSystemTray(wailsApp *application.App, iconBytes []byte) *application.SystemTray {
+func (a *App) syncTrayState(enabled bool) {
+	a.mu.Lock()
+	wailsApp := a.wailsApp
+	existing := a.tray
+	iconBytes := a.trayIcon
+	if !enabled {
+		a.tray = nil
+	}
+	a.mu.Unlock()
+
+	if !enabled {
+		if existing != nil {
+			existing.Destroy()
+		}
+		return
+	}
+
+	if wailsApp == nil || existing != nil {
+		return
+	}
+
 	tray := wailsApp.SystemTray.New()
 	if len(iconBytes) > 0 {
 		tray.SetIcon(iconBytes)
@@ -106,12 +126,11 @@ func (a *App) setupSystemTray(wailsApp *application.App, iconBytes []byte) *appl
 	})
 
 	a.mu.Lock()
-	a.wailsApp = wailsApp
 	a.tray = tray
 	a.mu.Unlock()
 
 	a.refreshTrayMenu()
-	return tray
+	a.refreshTrayTooltip()
 }
 
 func (a *App) refreshTrayMenu() {

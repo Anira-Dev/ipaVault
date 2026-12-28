@@ -113,7 +113,7 @@ export const wailsBridge = {
         privacyMode: false,
         stripMetadataOnDownload: false,
         autoCheckUpdates: true,
-        closeToTray: true,
+        closeToTray: false,
         proxyMode: 'direct',
         proxyUrl: '',
         versionSources: DEFAULT_VERSION_SOURCES,
@@ -129,7 +129,7 @@ export const wailsBridge = {
       privacyMode: Boolean(loaded.privacyMode),
       stripMetadataOnDownload: Boolean(loaded.stripMetadataOnDownload),
       autoCheckUpdates: loaded.autoCheckUpdates ?? true,
-      closeToTray: loaded.closeToTray ?? true,
+      closeToTray: Boolean(loaded.closeToTray),
       proxyMode: loaded.proxyMode || (loaded.proxyUrl ? 'custom' : 'direct'),
       proxyUrl: loaded.proxyUrl || '',
       versionSources:

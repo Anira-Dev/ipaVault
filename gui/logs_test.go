@@ -776,12 +776,12 @@ func TestWailsV3ServicePkgPathAndDroppedFiles(t *testing.T) {
 		t.Fatalf("expected unsupported-only result, got %+v", res2)
 	}
 
-	// 3. CloseToTray backup round-trip and legacy default preservation
+	// 3. CloseToTray backup round-trip and default-off preservation
 	cfg := defaultSettings()
-	if !cfg.CloseToTray {
-		t.Fatalf("expected CloseToTray default true")
+	if cfg.CloseToTray {
+		t.Fatalf("expected CloseToTray default false")
 	}
-	cfg.CloseToTray = false
+	cfg.CloseToTray = true
 	payload := buildBackupPayload(cfg, nil)
 	raw, err := json.Marshal(payload)
 	if err != nil {
@@ -791,15 +791,15 @@ func TestWailsV3ServicePkgPathAndDroppedFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if restored.CloseToTray {
-		t.Fatalf("expected restored CloseToTray=false")
+	if !restored.CloseToTray {
+		t.Fatalf("expected restored CloseToTray=true")
 	}
 	legacyNoTray := `{"schemaVersion":2,"app":"ipaVault","settings":{"defaultPlatform":"iphone","language":"zh-CN"}}`
 	restoredLegacy, _, err := parseBackupPayload([]byte(legacyNoTray), defaultSettings())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !restoredLegacy.CloseToTray {
-		t.Fatalf("expected backup without closeToTray field to preserve current default true")
+	if restoredLegacy.CloseToTray {
+		t.Fatalf("expected backup without closeToTray field to preserve current default false")
 	}
 }

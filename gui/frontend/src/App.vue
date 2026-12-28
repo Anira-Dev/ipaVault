@@ -100,7 +100,7 @@ const settings = ref<AppSettings>({
   privacyMode: false,
   stripMetadataOnDownload: false,
   autoCheckUpdates: true,
-  closeToTray: true,
+  closeToTray: false,
   proxyMode: 'direct',
   proxyUrl: '',
 });

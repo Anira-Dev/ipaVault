@@ -153,8 +153,10 @@ func main() {
 	if isWin && len(appIconICO) > 0 {
 		trayIcon = appIconICO
 	}
-	tray := app.setupSystemTray(wailsApp, trayIcon)
-	app.attachWails(wailsApp, mainWindow, tray)
+	app.attachWails(wailsApp, mainWindow, trayIcon)
+	if app.GetSettings().CloseToTray {
+		app.syncTrayState(true)
+	}
 
 	// Minimize to system tray on window close when CloseToTray is enabled.
 	mainWindow.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {

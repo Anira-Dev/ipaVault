@@ -155,6 +155,7 @@ type App struct {
 	wailsApp           *application.App
 	mainWin            *application.WebviewWindow
 	tray               *application.SystemTray
+	trayIcon           []byte
 	quitting           atomic.Bool
 	uiLocale           string
 	mu                 sync.Mutex
@@ -221,11 +222,11 @@ func NewApp() *App {
 	}
 }
 
-func (a *App) attachWails(wailsApp *application.App, mainWin *application.WebviewWindow, tray *application.SystemTray) {
+func (a *App) attachWails(wailsApp *application.App, mainWin *application.WebviewWindow, trayIcon []byte) {
 	a.mu.Lock()
 	a.wailsApp = wailsApp
 	a.mainWin = mainWin
-	a.tray = tray
+	a.trayIcon = trayIcon
 	a.mu.Unlock()
 }
 
@@ -457,13 +458,16 @@ func (a *App) UpdateSettings(next AppSettings) (AppSettings, error) {
 
 	a.mu.Lock()
 	prevLang := a.settings.Language
+	prevCloseToTray := a.settings.CloseToTray
 	a.settings = next
 	a.mu.Unlock()
 
 	if err := saveSettings(next); err != nil {
 		return next, err
 	}
-	if next.Language != prevLang {
+	if next.CloseToTray != prevCloseToTray {
+		a.syncTrayState(next.CloseToTray)
+	} else if next.Language != prevLang {
 		a.refreshTrayMenu()
 		a.refreshTrayTooltip()
 	}

@@ -41,7 +41,7 @@ func defaultSettings() AppSettings {
 		PrivacyMode:              false,
 		StripMetadataOnDownload:  false,
 		AutoCheckUpdates:         true,
-		CloseToTray:              true,
+		CloseToTray:              false,
 		ProxyMode:                ProxyModeDirect,
 		ProxyURL:                 "",
 		VersionSources:           defaultVersionSources(),

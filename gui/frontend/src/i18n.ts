@@ -198,8 +198,8 @@ const messages = {
     'settings.maxConcurrentDesc': '限制同时进行的下载任务数量，其余任务自动排队等待（建议 1–3）',
     'settings.stripOnDownload': '下载时直接生成无更新 IPA',
     'settings.stripOnDownloadDesc': '下载完成后自动无损移除 iTunesMetadata.plist（保留官方签名），方便巨魔/侧载安装后不被 App Store 提示更新',
-    'settings.closeToTray': '关闭窗口时最小化到系统托盘',
-    'settings.closeToTrayDesc': '点按关闭按钮时隐藏至托盘继续后台下载；点按托盘图标恢复窗口，右键托盘菜单可完全退出',
+    'settings.closeToTray': '开启系统托盘（关闭时最小化到托盘）',
+    'settings.closeToTrayDesc': '默认关闭；开启后在托盘常驻图标，点按关闭按钮时隐藏至托盘继续后台下载，右键托盘菜单可完全退出',
     'settings.networkSection': '网络与代理',
     'settings.proxyModeDirect': '系统直连',
     'settings.proxyModeSystem': '跟随系统代理',
@@ -626,9 +626,9 @@ const messages = {
     'settings.stripOnDownload': 'Save No-Update IPA on Download',
     'settings.stripOnDownloadDesc':
       'Automatically strip iTunesMetadata.plist after downloading (preserving the official signature) so the App Store will not prompt updates',
-    'settings.closeToTray': 'Minimize to System Tray on Close',
+    'settings.closeToTray': 'Enable System Tray (Minimize on Close)',
     'settings.closeToTrayDesc':
-      'Keep background downloads running in the system tray when closing the window; click the tray icon to restore or right-click to quit',
+      'Off by default; when enabled, shows a tray icon and keeps background downloads running on close (right-click tray menu to quit)',
     'settings.networkSection': 'Network & Proxy',
     'settings.proxyModeDirect': 'Direct',
     'settings.proxyModeSystem': 'System Proxy',
