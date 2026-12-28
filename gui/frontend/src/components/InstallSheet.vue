@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { Check, RefreshCw, Smartphone, Tablet, X } from 'lucide-vue-next';
+import { wailsBridge } from '../bridge';
 import { useI18n } from '../i18n';
 import type { AppleDevice } from '../types';
 
@@ -22,10 +23,25 @@ const backdropDown = ref(false);
 
 const selectedUdid = ref('');
 const blockUpdates = ref(false);
+const updatesAlreadyBlocked = ref(false);
 
 const selectedDevice = computed(() =>
   props.devices.find((d) => d.udid === selectedUdid.value) || props.devices[0] || null,
 );
+
+async function checkPackageMetadata() {
+  updatesAlreadyBlocked.value = false;
+  if (!wailsBridge.isNative() || !props.ipaPath) return;
+  try {
+    const info = await wailsBridge.inspectLocalPackage(props.ipaPath);
+    if (info.ext === '.ipa' && !info.hasStoreMetadata) {
+      updatesAlreadyBlocked.value = true;
+      blockUpdates.value = true;
+    }
+  } catch {
+    // Non-fatal: keep toggle editable if pre-check fails
+  }
+}
 
 onMounted(() => {
   if (props.devices.length > 0) {
@@ -33,6 +49,12 @@ onMounted(() => {
   } else {
     emit('refreshDevices');
   }
+  void checkPackageMetadata();
+});
+
+watch(() => props.ipaPath, () => {
+  blockUpdates.value = false;
+  void checkPackageMetadata();
 });
 
 function handleConfirm() {
@@ -41,7 +63,7 @@ function handleConfirm() {
   emit('confirm', {
     udid: target.udid,
     deviceName: target.name,
-    blockUpdates: blockUpdates.value,
+    blockUpdates: updatesAlreadyBlocked.value ? true : blockUpdates.value,
   });
 }
 </script>
@@ -120,11 +142,17 @@ function handleConfirm() {
 
         <div class="list-section-header">App Store</div>
         <div class="list">
-          <div class="list-row">
+          <div class="list-row" :class="{ 'list-row--locked': updatesAlreadyBlocked }">
             <div class="list-row__main">
               <div class="list-row__title">{{ t('install.blockUpdatesTitle') }}</div>
               <div class="list-row__subtitle">
-                {{ blockUpdates ? t('install.blockUpdatesOnDesc') : t('install.blockUpdatesOffDesc') }}
+                {{
+                  updatesAlreadyBlocked
+                    ? t('install.blockUpdatesLockedDesc')
+                    : blockUpdates
+                      ? t('install.blockUpdatesOnDesc')
+                      : t('install.blockUpdatesOffDesc')
+                }}
               </div>
             </div>
             <div class="list-row__trailing">
@@ -132,9 +160,10 @@ function handleConfirm() {
                 type="button"
                 role="switch"
                 class="switch"
+                :disabled="updatesAlreadyBlocked"
                 :aria-checked="blockUpdates"
                 :aria-label="t('install.blockUpdatesTitle')"
-                @click="blockUpdates = !blockUpdates"
+                @click="!updatesAlreadyBlocked && (blockUpdates = !blockUpdates)"
               />
             </div>
           </div>

@@ -1156,6 +1156,16 @@ input[type="search"]::-webkit-search-results-decoration {
   transform: translateX(18px);
 }
 
+.switch:disabled {
+  background: var(--fill);
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.list-row--locked .list-row__title {
+  color: var(--label-2);
+}
+
 /* ---------- Form Fields ---------- */
 .field-group {
   display: flex;

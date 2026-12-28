@@ -36,6 +36,7 @@ const backdropDown = ref(false);
 
 const loading = ref(true);
 const stripping = ref(false);
+const confirmingStrip = ref(false);
 const error = ref('');
 const detail = ref<PackageDetail | null>(null);
 const showContents = ref(false);
@@ -43,6 +44,7 @@ const entrySearch = ref('');
 
 async function loadPackage() {
   loading.value = true;
+  confirmingStrip.value = false;
   error.value = '';
   detail.value = null;
   showContents.value = false;
@@ -116,6 +118,7 @@ async function handleStripUpdates() {
   stripping.value = true;
   try {
     detail.value = await wailsBridge.stripLocalPackageMetadata(detail.value.path);
+    confirmingStrip.value = false;
     emit('updated');
     emit('notify', t('pkg.stripUpdatesSuccess'));
   } catch (err) {
@@ -344,24 +347,76 @@ watch(() => props.filePath, loadPackage);
                 {{ detail.hasFairPlaySinf ? t('pkg.encryptedFairPlay') : t('pkg.unencrypted') }}
               </span>
             </div>
-            <div v-if="detail.ext === '.ipa'" class="kv-row">
-              <span class="kv-row__label">{{ t('pkg.storeUpdates') }}</span>
-              <span class="kv-row__value kv-row__value--copy" style="gap: 10px; flex-wrap: wrap; justify-content: flex-end">
-                <span>
-                  {{ detail.hasStoreMetadata ? t('pkg.storeUpdatesYes') : t('pkg.storeUpdatesNo') }}
+            <div
+              v-if="detail.ext === '.ipa'"
+              class="kv-row"
+              style="flex-direction: column; align-items: stretch; gap: 8px"
+            >
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 16px">
+                <span class="kv-row__label">{{ t('pkg.storeUpdates') }}</span>
+                <span class="kv-row__value kv-row__value--copy" style="gap: 10px; flex-wrap: wrap; justify-content: flex-end">
+                  <span>
+                    {{ detail.hasStoreMetadata ? t('pkg.storeUpdatesYes') : t('pkg.storeUpdatesNo') }}
+                  </span>
+                  <button
+                    v-if="detail.hasStoreMetadata && !confirmingStrip"
+                    type="button"
+                    class="btn btn--tinted"
+                    style="min-height: 28px; padding: 4px 12px; font-size: var(--text-caption)"
+                    :disabled="stripping"
+                    @click="confirmingStrip = true"
+                  >
+                    {{ t('pkg.stripUpdatesBtn') }}
+                  </button>
                 </span>
-                <button
-                  v-if="detail.hasStoreMetadata"
-                  type="button"
-                  class="btn btn--tinted"
-                  style="min-height: 28px; padding: 4px 12px; font-size: var(--text-caption)"
-                  :disabled="stripping"
-                  @click="handleStripUpdates"
-                >
-                  <Loader2 v-if="stripping" :size="12" class="spin" />
-                  {{ stripping ? t('pkg.strippingUpdates') : t('pkg.stripUpdatesBtn') }}
-                </button>
-              </span>
+              </div>
+
+              <div
+                v-if="detail.hasStoreMetadata"
+                style="font-size: var(--text-caption); color: var(--label-2); line-height: 1.45"
+              >
+                {{ t('pkg.stripUpdatesWarning') }}
+              </div>
+
+              <div
+                v-if="detail.hasStoreMetadata && confirmingStrip"
+                style="
+                  display: flex;
+                  align-items: center;
+                  justify-content: space-between;
+                  gap: 10px;
+                  flex-wrap: wrap;
+                  padding: 8px 12px;
+                  border-radius: var(--radius-sm);
+                  background: var(--fill-2);
+                  border: 0.5px solid var(--separator);
+                "
+              >
+                <span style="font-size: var(--text-caption); font-weight: 500; color: var(--label)">
+                  {{ t('pkg.stripUpdatesConfirmPrompt') }}
+                </span>
+                <div style="display: flex; gap: 8px; flex-shrink: 0">
+                  <button
+                    type="button"
+                    class="btn btn--plain"
+                    style="min-height: 28px; padding: 4px 10px; font-size: var(--text-caption)"
+                    :disabled="stripping"
+                    @click="confirmingStrip = false"
+                  >
+                    {{ t('signin.cancel') }}
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn--destructive"
+                    style="min-height: 28px; padding: 4px 12px; font-size: var(--text-caption)"
+                    :disabled="stripping"
+                    @click="handleStripUpdates"
+                  >
+                    <Loader2 v-if="stripping" :size="12" class="spin" />
+                    {{ stripping ? t('pkg.strippingUpdates') : t('pkg.stripUpdatesConfirmBtn') }}
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
 

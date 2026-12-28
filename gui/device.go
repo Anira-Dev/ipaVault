@@ -215,20 +215,24 @@ func (a *App) runInstall(req InstallRequestDTO, taskID string) {
 
 	uploadPath := req.IPAPath
 	if req.BlockUpdates {
-		a.addLog("info", "install", "Stripping iTunesMetadata.plist to block App Store updates", req.IPAPath)
-		a.updateInstall(taskID, func(t *InstallTaskDTO) {
-			t.Status = "preparing"
-			t.Stage = "stripping-metadata"
-			t.Progress = 6
-			t.StatusMessage = "Stripping iTunesMetadata.plist to block App Store updates…"
-		})
-		strippedPath, sErr := stripITunesMetadataFromIPA(req.IPAPath)
-		if sErr != nil {
-			fail(fmt.Errorf("failed to prepare update-blocked IPA: %w", sErr))
-			return
+		if !ipaHasStoreMetadata(req.IPAPath) {
+			a.addLog("info", "install", "IPA already has iTunesMetadata.plist removed; uploading directly", filepath.Base(req.IPAPath))
+		} else {
+			a.addLog("info", "install", "Stripping iTunesMetadata.plist to block App Store updates", req.IPAPath)
+			a.updateInstall(taskID, func(t *InstallTaskDTO) {
+				t.Status = "preparing"
+				t.Stage = "stripping-metadata"
+				t.Progress = 6
+				t.StatusMessage = "Stripping iTunesMetadata.plist to block App Store updates…"
+			})
+			strippedPath, sErr := stripITunesMetadataFromIPA(req.IPAPath)
+			if sErr != nil {
+				fail(fmt.Errorf("failed to prepare update-blocked IPA: %w", sErr))
+				return
+			}
+			defer os.Remove(strippedPath)
+			uploadPath = strippedPath
 		}
-		defer os.Remove(strippedPath)
-		uploadPath = strippedPath
 	}
 
 	afcClient, err := afc.New(device)
@@ -348,6 +352,21 @@ func findDeviceByUDID(udid string) (ios.DeviceEntry, error) {
 		}
 	}
 	return ios.DeviceEntry{}, errors.New("selected Apple device is no longer connected")
+}
+
+func ipaHasStoreMetadata(ipaPath string) bool {
+	r, err := zip.OpenReader(ipaPath)
+	if err != nil {
+		return false
+	}
+	defer r.Close()
+	for _, f := range r.File {
+		normalized := strings.TrimPrefix(strings.ReplaceAll(f.Name, "\\", "/"), "/")
+		if strings.EqualFold(normalized, "iTunesMetadata.plist") {
+			return true
+		}
+	}
+	return false
 }
 
 // stripITunesMetadataFromIPA copies the IPA zip byte-for-byte without iTunesMetadata.plist.
