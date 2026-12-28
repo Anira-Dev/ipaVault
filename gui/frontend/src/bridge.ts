@@ -340,6 +340,10 @@ export const wailsBridge = {
     return callApp<PackageDetail>('InspectLocalPackage', filePath);
   },
 
+  async stripLocalPackageMetadata(filePath: string): Promise<PackageDetail> {
+    return callApp<PackageDetail>('StripLocalPackageMetadata', filePath);
+  },
+
   async deleteLocalPackage(filePath: string): Promise<void> {
     if (!isWailsRuntime()) return;
     return callApp<void>('DeleteLocalPackage', filePath);

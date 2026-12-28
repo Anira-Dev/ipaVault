@@ -27,6 +27,7 @@ const emit = defineEmits<{
   close: [];
   install: [payload: { ipaPath: string; appName: string }];
   viewApp: [payload: { appId?: number; bundleID?: string; platform?: string }];
+  updated: [];
   notify: [message: string];
 }>();
 
@@ -34,6 +35,7 @@ const { t, locale } = useI18n();
 const backdropDown = ref(false);
 
 const loading = ref(true);
+const stripping = ref(false);
 const error = ref('');
 const detail = ref<PackageDetail | null>(null);
 const showContents = ref(false);
@@ -106,6 +108,20 @@ async function copyValue(label: string, value?: string) {
     emit('notify', t('detail.copied', { label }));
   } catch {
     emit('notify', t('detail.copyFailed', { label }));
+  }
+}
+
+async function handleStripUpdates() {
+  if (!detail.value || stripping.value || !detail.value.hasStoreMetadata) return;
+  stripping.value = true;
+  try {
+    detail.value = await wailsBridge.stripLocalPackageMetadata(detail.value.path);
+    emit('updated');
+    emit('notify', t('pkg.stripUpdatesSuccess'));
+  } catch (err) {
+    emit('notify', err instanceof Error ? err.message : t('downloads.failed'));
+  } finally {
+    stripping.value = false;
   }
 }
 
@@ -330,8 +346,21 @@ watch(() => props.filePath, loadPackage);
             </div>
             <div v-if="detail.ext === '.ipa'" class="kv-row">
               <span class="kv-row__label">{{ t('pkg.storeUpdates') }}</span>
-              <span class="kv-row__value">
-                {{ detail.hasStoreMetadata ? t('pkg.storeUpdatesYes') : t('pkg.storeUpdatesNo') }}
+              <span class="kv-row__value kv-row__value--copy" style="gap: 10px; flex-wrap: wrap; justify-content: flex-end">
+                <span>
+                  {{ detail.hasStoreMetadata ? t('pkg.storeUpdatesYes') : t('pkg.storeUpdatesNo') }}
+                </span>
+                <button
+                  v-if="detail.hasStoreMetadata"
+                  type="button"
+                  class="btn btn--tinted"
+                  style="min-height: 28px; padding: 4px 12px; font-size: var(--text-caption)"
+                  :disabled="stripping"
+                  @click="handleStripUpdates"
+                >
+                  <Loader2 v-if="stripping" :size="12" class="spin" />
+                  {{ stripping ? t('pkg.strippingUpdates') : t('pkg.stripUpdatesBtn') }}
+                </button>
               </span>
             </div>
           </div>

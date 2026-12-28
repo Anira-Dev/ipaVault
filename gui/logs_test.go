@@ -735,7 +735,7 @@ func TestWailsV3ServicePkgPathAndDroppedFiles(t *testing.T) {
 		"GetVersionMetadata", "ResolveVersionMetadataBatch", "CancelVersionMetadataResolution",
 		"Purchase", "ListDownloads", "StartDownload", "StartBatchDownloads",
 		"CancelDownload", "ClearFinishedDownloads",
-		"ListLocalPackages", "InspectLocalPackage", "DeleteLocalPackage",
+		"ListLocalPackages", "InspectLocalPackage", "StripLocalPackageMetadata", "DeleteLocalPackage",
 		"ListConnectedDevices", "PickLocalIPA", "ListInstalls", "StartInstall", "ClearFinishedInstalls",
 		"ListBookmarks", "SaveBookmark", "DeleteBookmark", "ExportBookmarks", "ImportBookmarks",
 		"ExportBackup", "ImportBackup",
@@ -801,5 +801,54 @@ func TestWailsV3ServicePkgPathAndDroppedFiles(t *testing.T) {
 	}
 	if restoredLegacy.CloseToTray {
 		t.Fatalf("expected backup without closeToTray field to preserve current default false")
+	}
+
+	// 4. StripLocalPackageMetadata removes iTunesMetadata.plist in-place while preserving signature
+	cfgTmp := t.TempDir()
+	t.Setenv("APPDATA", cfgTmp)
+	t.Setenv("XDG_CONFIG_HOME", cfgTmp)
+	stripIPA := filepath.Join(tmp, "UpdateTest.ipa")
+	sf, err := os.Create(stripIPA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	szw := zip.NewWriter(sf)
+	mBytes, _ := plist.Marshal(map[string]any{
+		"itemName":                 "UniClipboard",
+		"softwareVersionBundleId":  "app.uniclipboard.UniClipboard",
+		"bundleShortVersionString": "3.8.0",
+		"itemId":                   int64(6770294629),
+	}, plist.XMLFormat)
+	mw, _ := szw.Create("iTunesMetadata.plist")
+	_, _ = mw.Write(mBytes)
+	iw, _ := szw.Create("Payload/UniClipboard.app/Info.plist")
+	iBytes, _ := plist.Marshal(map[string]any{
+		"CFBundleIdentifier":         "app.uniclipboard.UniClipboard",
+		"CFBundleShortVersionString": "3.8.0",
+		"CFBundleVersion":            "264",
+	}, plist.XMLFormat)
+	_, _ = iw.Write(iBytes)
+	sw, _ := szw.Create("Payload/UniClipboard.app/SC_Info/UniClipboard.sinf")
+	_, _ = sw.Write([]byte("sinf-bytes"))
+	_ = szw.Close()
+	_ = sf.Close()
+
+	app := &App{
+		settings:      AppSettings{DownloadDir: tmp},
+		localPkgCache: make(map[string]cachedLocalPackage),
+		pkgMeta:       make(map[string]savedPackageMeta),
+	}
+	updatedDetail, err := app.StripLocalPackageMetadata(stripIPA)
+	if err != nil {
+		t.Fatalf("StripLocalPackageMetadata failed: %v", err)
+	}
+	if updatedDetail.HasStoreMetadata {
+		t.Fatalf("expected HasStoreMetadata=false after strip")
+	}
+	if !updatedDetail.HasFairPlaySinf {
+		t.Fatalf("expected FairPlay SINF signature to remain intact")
+	}
+	if updatedDetail.AppID != 6770294629 {
+		t.Fatalf("expected AppID 6770294629 to be preserved via package-meta cache, got %d", updatedDetail.AppID)
 	}
 }

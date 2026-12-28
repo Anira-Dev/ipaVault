@@ -2975,6 +2975,7 @@ watch(platform, () => {
         }
       "
       @view-app="handleViewAppFromPackage"
+      @updated="refreshLocalPackages"
       @notify="notify"
     />
 

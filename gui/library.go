@@ -416,6 +416,63 @@ func (a *App) DeleteLocalPackage(filePath string) error {
 	return nil
 }
 
+// StripLocalPackageMetadata removes iTunesMetadata.plist from an existing local .ipa in-place
+// while preserving the official App Store signature and FairPlay SINF, then returns the refreshed
+// package details so the UI updates immediately.
+func (a *App) StripLocalPackageMetadata(filePath string) (PackageDetailDTO, error) {
+	target := filepath.Clean(strings.TrimSpace(filePath))
+	if target == "" {
+		return PackageDetailDTO{}, errors.New("file path is required")
+	}
+	if !strings.EqualFold(filepath.Ext(target), ".ipa") {
+		return PackageDetailDTO{}, errors.New("only .ipa packages support removing App Store update metadata")
+	}
+	info, err := os.Stat(target)
+	if err != nil {
+		return PackageDetailDTO{}, err
+	}
+	if info.IsDir() {
+		return PackageDetailDTO{}, errors.New("path is a directory")
+	}
+
+	before, err := a.InspectLocalPackage(target)
+	if err != nil {
+		return PackageDetailDTO{}, err
+	}
+	if !before.HasStoreMetadata {
+		return before, nil
+	}
+
+	// Preserve App Store ID, localized name, and artwork in package-meta.json before stripping
+	// so the local Downloads list and Package Inspector keep full store links afterward.
+	ver := before.BundleVersion
+	if ver == "" {
+		ver = before.StoreVersion
+	}
+	a.recordDownloadedPackageMeta(target, AppInfoDTO{
+		ID:         before.AppID,
+		BundleID:   before.BundleID,
+		Name:       before.AppName,
+		ArtworkURL: before.ArtworkURL,
+	}, ver, before.Platform)
+
+	strippedPath, err := stripITunesMetadataFromIPA(target)
+	if err != nil {
+		return PackageDetailDTO{}, err
+	}
+	if err := replaceFileAcrossVolumes(strippedPath, target); err != nil {
+		_ = os.Remove(strippedPath)
+		return PackageDetailDTO{}, err
+	}
+
+	a.localPkgMu.Lock()
+	delete(a.localPkgCache, strings.ToLower(target))
+	a.localPkgMu.Unlock()
+
+	a.addLog("success", "download", "Removed iTunesMetadata.plist (no-update IPA)", filepath.Base(target))
+	return a.InspectLocalPackage(target)
+}
+
 func readIPAMetadataAndArtwork(ipaPath string) (ipaMetadataPlist, string, bool) {
 	r, err := zip.OpenReader(ipaPath)
 	if err != nil {
