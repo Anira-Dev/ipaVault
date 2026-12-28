@@ -44,7 +44,7 @@
 
 - **Apple HIG Desktop UI**
   - Powered by **Wails v3 + Vue 3 + TypeScript**, using the OS native WebView (`WKWebView` / `WebView2` / `WebKitGTK`) for a lightweight, low-memory standalone binary.
-  - Optional **System Tray background downloads** (off by default, toggleable in Settings; when enabled, minimizes to tray on close, shows active background downloads on hover, click to restore, right-click menu to open Downloads/Devices or quit) and **native `.ipa` / `.pkg` drag-and-drop** directly onto the window to install to your Apple device or inspect package metadata.
+  - Optional **System Tray background downloads** (off by default, toggleable in Settings), **native `.ipa` / `.pkg` drag-and-drop** directly onto the window, and **`.ipa` file association** (registered automatically by the Windows NSIS installer and macOS `Info.plist`, with a no-admin 1-click toggle in Settings for Windows portable builds; double-clicking any `.ipa` opens Package Details in the single running ipaVault instance).
   - Frameless integrated window chrome on Windows 11 (Mica) and native `TitleBarHiddenInset` vibrancy on macOS; automatic system Light/Dark Mode with WCAG AA (≥ 4.5:1) verified semantic colors.
   - Pixel-accurate transparent border trimming for crisp, uniformly aligned macOS and iOS App Store icons.
   - Built-in **i18n** (Follow System, Simplified Chinese, English).

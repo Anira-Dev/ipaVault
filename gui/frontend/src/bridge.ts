@@ -11,6 +11,7 @@ import type {
   DownloadRequest,
   DownloadTask,
   DroppedFilesEvent,
+  FileAssociationStatus,
   InstallRequest,
   InstallTask,
   LocalPackage,
@@ -507,5 +508,20 @@ export const wailsBridge = {
     return Events.On('app:files-dropped', (ev) => {
       cb(ev.data as DroppedFilesEvent);
     });
+  },
+
+  async consumePendingFiles(): Promise<DroppedFilesEvent | null> {
+    if (!isWailsRuntime()) return null;
+    return callApp<DroppedFilesEvent | null>('ConsumePendingFiles');
+  },
+
+  async getIPAFileAssociation(): Promise<FileAssociationStatus> {
+    if (!isWailsRuntime()) return { supported: false, associated: false };
+    return callApp<FileAssociationStatus>('GetIPAFileAssociation');
+  },
+
+  async setIPAFileAssociation(enabled: boolean): Promise<FileAssociationStatus> {
+    if (!isWailsRuntime()) return { supported: false, associated: false };
+    return callApp<FileAssociationStatus>('SetIPAFileAssociation', enabled);
   },
 };

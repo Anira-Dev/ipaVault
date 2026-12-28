@@ -4,6 +4,7 @@ import (
 	"embed"
 	"log"
 	"net/http"
+	"os"
 	"runtime"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -106,9 +107,16 @@ func main() {
 	}
 
 	wailsApp := application.New(application.Options{
-		Name:        "ipaVault",
-		Description: "Native App Store package vault for iOS, iPadOS, macOS, tvOS, watchOS, and visionOS.",
-		Icon:        appIcon,
+		Name:             "ipaVault",
+		Description:      "Native App Store package vault for iOS, iPadOS, macOS, tvOS, watchOS, and visionOS.",
+		Icon:             appIcon,
+		FileAssociations: []string{".ipa"},
+		SingleInstance: &application.SingleInstanceOptions{
+			UniqueID: "com.aniradev.ipavault",
+			OnSecondInstanceLaunch: func(data application.SecondInstanceData) {
+				app.handleSecondInstance(data.Args)
+			},
+		},
 		Services: []application.Service{
 			application.NewService(app),
 		},
@@ -179,7 +187,23 @@ func main() {
 		}
 	})
 
+	// OS file association open handler (macOS Finder / Windows Explorer / Linux desktop).
+	wailsApp.Event.OnApplicationEvent(events.Common.ApplicationOpenedWithFile, func(e *application.ApplicationEvent) {
+		if ctx := e.Context(); ctx != nil {
+			if files := ctx.OpenedFiles(); len(files) > 0 {
+				app.handleOpenedFiles(files)
+			} else if fn := ctx.Filename(); fn != "" {
+				app.handleOpenedFiles([]string{fn})
+			}
+		}
+	})
+
 	app.startup()
+
+	// Capture any .ipa/.pkg file passed on command line during cold launch (Windows/Linux).
+	if len(os.Args) > 1 {
+		app.handleOpenedFiles(os.Args[1:])
+	}
 
 	if err := wailsApp.Run(); err != nil {
 		log.Fatal(err)

@@ -68,6 +68,7 @@ import {
   type BackupImportResult,
   type BatchDownloadItem,
   type DownloadTask,
+  type DroppedFilesEvent,
   type InstallTask,
   type LocalPackage,
   type LogCategory,
@@ -1268,11 +1269,16 @@ onMounted(async () => {
     if (logs.value.length > 1000) logs.value.pop();
   });
 
-  unsubFilesDropped = wailsBridge.onFilesDropped((evt) => {
+  const handleIncomingPackageFiles = (evt: DroppedFilesEvent) => {
     if (evt.ipaPath) {
       const name = evt.ipaName || evt.ipaPath.split(/[\\/]/).pop() || 'package.ipa';
-      openInstallSheet(evt.ipaPath, name);
-      notify(t('drop.ipaOpened', { name: displayFileText(name) }));
+      if (evt.source === 'open') {
+        inspectedPackagePath.value = evt.ipaPath;
+        notify(t('drop.ipaOpenedDetail', { name: displayFileText(name) }));
+      } else {
+        openInstallSheet(evt.ipaPath, name);
+        notify(t('drop.ipaOpened', { name: displayFileText(name) }));
+      }
       return;
     }
     if (evt.pkgPath) {
@@ -1281,8 +1287,19 @@ onMounted(async () => {
       notify(t('drop.pkgOpened', { name: displayFileText(name) }));
       return;
     }
-    notify(t('drop.unsupported'));
-  });
+    if (evt.source !== 'open') {
+      notify(t('drop.unsupported'));
+    }
+  };
+
+  unsubFilesDropped = wailsBridge.onFilesDropped(handleIncomingPackageFiles);
+
+  if (isNative) {
+    const pending = await wailsBridge.consumePendingFiles();
+    if (pending) {
+      handleIncomingPackageFiles(pending);
+    }
+  }
 
   unsubMenu = wailsBridge.onMenuAction((action) => {
     switch (action) {
@@ -2400,9 +2417,12 @@ watch(platform, () => {
                           </span>
                         </div>
                         <div class="list-row__subtitle">
-                          <span class="mono">{{ displayFileText(grp.packages[0].fileName) }}</span>
-                          <span> · {{ formatDate(grp.packages[0].modifiedAt) }}</span>
-                          <span v-if="grp.packages[0].bundleID" class="mono"> · {{ grp.packages[0].bundleID }}</span>
+                          <div class="mono">{{ displayFileText(grp.packages[0].fileName) }}</div>
+                          <div style="margin-top: 2px">
+                            <span v-if="grp.packages[0].bundleID" class="mono">{{ grp.packages[0].bundleID }}</span>
+                            <span v-if="grp.packages[0].bundleID"> · </span>
+                            <span>{{ formatDate(grp.packages[0].modifiedAt) }}</span>
+                          </div>
                         </div>
                       </div>
                       <div class="list-row__trailing">
@@ -2471,15 +2491,15 @@ watch(platform, () => {
                             <span class="status-pill">{{ formatBytes(grp.totalSizeBytes) }}</span>
                           </div>
                           <div class="list-row__subtitle">
-                            <span>
+                            <div>
                               {{
                                 grp.packages
                                   .slice(0, 4)
                                   .map((p) => (p.version ? `v${p.version}` : displayFileText(p.fileName)))
                                   .join(' · ')
                               }}
-                            </span>
-                            <span v-if="grp.bundleID" class="mono"> · {{ grp.bundleID }}</span>
+                            </div>
+                            <div v-if="grp.bundleID" class="mono" style="margin-top: 2px">{{ grp.bundleID }}</div>
                           </div>
                         </div>
                         <div class="list-row__trailing">
@@ -2591,9 +2611,12 @@ watch(platform, () => {
                         </span>
                       </div>
                       <div class="list-row__subtitle">
-                        <span class="mono">{{ displayFileText(pkg.fileName) }}</span>
-                        <span> · {{ formatDate(pkg.modifiedAt) }}</span>
-                        <span v-if="pkg.bundleID" class="mono"> · {{ pkg.bundleID }}</span>
+                        <div class="mono">{{ displayFileText(pkg.fileName) }}</div>
+                        <div style="margin-top: 2px">
+                          <span v-if="pkg.bundleID" class="mono">{{ pkg.bundleID }}</span>
+                          <span v-if="pkg.bundleID"> · </span>
+                          <span>{{ formatDate(pkg.modifiedAt) }}</span>
+                        </div>
                       </div>
                     </div>
                     <div class="list-row__trailing">

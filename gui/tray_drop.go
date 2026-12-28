@@ -10,6 +10,7 @@ import (
 )
 
 type DroppedFilesEventDTO struct {
+	Source           string `json:"source,omitempty"` // "drop" | "open"
 	IPAPath          string `json:"ipaPath,omitempty"`
 	IPAName          string `json:"ipaName,omitempty"`
 	PKGPath          string `json:"pkgPath,omitempty"`
@@ -61,13 +62,70 @@ func (a *App) handleDroppedFiles(paths []string) {
 		return
 	}
 	classified := classifyDroppedFiles(paths)
+	classified.Source = "drop"
 	a.ShowMainWindow()
 	if classified.IPAPath != "" {
 		a.addLog("info", "install", "Dropped local .ipa onto window", classified.IPAName)
 	} else if classified.PKGPath != "" {
 		a.addLog("info", "system", "Dropped local .pkg onto window", classified.PKGName)
 	}
-	a.emitEvent("app:files-dropped", classified)
+	a.dispatchPackageFilesEvent(classified)
+}
+
+func (a *App) handleOpenedFiles(paths []string) {
+	if len(paths) == 0 {
+		return
+	}
+	classified := classifyDroppedFiles(paths)
+	if classified.IPAPath == "" && classified.PKGPath == "" {
+		return
+	}
+	classified.Source = "open"
+	if classified.IPAPath != "" {
+		a.addLog("info", "system", "Opened .ipa via file association", classified.IPAName)
+	} else if classified.PKGPath != "" {
+		a.addLog("info", "system", "Opened .pkg via file association", classified.PKGName)
+	}
+	a.dispatchPackageFilesEvent(classified)
+}
+
+func (a *App) handleSecondInstance(args []string) {
+	a.ShowMainWindow()
+	var fileArgs []string
+	for _, arg := range args {
+		trimmed := strings.TrimSpace(arg)
+		if trimmed == "" || strings.HasPrefix(trimmed, "-") {
+			continue
+		}
+		fileArgs = append(fileArgs, trimmed)
+	}
+	if len(fileArgs) > 0 {
+		a.handleOpenedFiles(fileArgs)
+	}
+}
+
+func (a *App) dispatchPackageFilesEvent(evt DroppedFilesEventDTO) {
+	a.pendingFilesMu.Lock()
+	if !a.frontendReady {
+		copyEvt := evt
+		a.pendingFiles = &copyEvt
+		a.pendingFilesMu.Unlock()
+		return
+	}
+	a.pendingFilesMu.Unlock()
+	a.ShowMainWindow()
+	a.emitEvent("app:files-dropped", evt)
+}
+
+// ConsumePendingFiles marks the Vue frontend as ready to receive live file-open/drop events
+// and returns any .ipa/.pkg file queued during cold startup via OS file association.
+func (a *App) ConsumePendingFiles() *DroppedFilesEventDTO {
+	a.pendingFilesMu.Lock()
+	a.frontendReady = true
+	evt := a.pendingFiles
+	a.pendingFiles = nil
+	a.pendingFilesMu.Unlock()
+	return evt
 }
 
 func (a *App) isChineseTrayUI() bool {

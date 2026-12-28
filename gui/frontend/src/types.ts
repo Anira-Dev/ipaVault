@@ -198,12 +198,18 @@ export interface AppSettings {
 }
 
 export interface DroppedFilesEvent {
+  source?: 'drop' | 'open';
   ipaPath?: string;
   ipaName?: string;
   pkgPath?: string;
   pkgName?: string;
   totalFiles: number;
   unsupportedCount: number;
+}
+
+export interface FileAssociationStatus {
+  supported: boolean;
+  associated: boolean;
 }
 
 export interface UpdateCheckResult {

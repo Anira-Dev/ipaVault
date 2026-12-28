@@ -13,6 +13,9 @@ Unicode True
 !define APP_PUBLISHER "Anira-Dev"
 !define APP_URL "https://github.com/Anira-Dev/ipaVault"
 !define UNINSTALL_REG_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\ipaVault"
+!define IPA_EXT_REG_KEY "Software\Classes\.ipa"
+!define IPA_PROG_ID "ipaVault.ipa"
+!define IPA_PROG_REG_KEY "Software\Classes\ipaVault.ipa"
 
 Name "${APP_NAME} ${APP_VERSION}"
 OutFile "..\bin\ipaVault-setup-windows-amd64.exe"
@@ -72,6 +75,14 @@ Section "MainSection" SEC01
   ${GetSize} "$INSTDIR" "/S=0K" $0 $1 $2
   IntFmt $0 "0x%08X" $0
   WriteRegDWORD HKCU "${UNINSTALL_REG_KEY}" "EstimatedSize" "$0"
+
+  ; Per-user .ipa file association (no admin required)
+  WriteRegStr HKCU "${IPA_EXT_REG_KEY}" "" "${IPA_PROG_ID}"
+  WriteRegStr HKCU "${IPA_EXT_REG_KEY}\OpenWithProgids" "${IPA_PROG_ID}" ""
+  WriteRegStr HKCU "${IPA_PROG_REG_KEY}" "" "iOS App Package (.ipa)"
+  WriteRegStr HKCU "${IPA_PROG_REG_KEY}\DefaultIcon" "" '"$INSTDIR\${APP_EXE}",0'
+  WriteRegStr HKCU "${IPA_PROG_REG_KEY}\shell\open\command" "" '"$INSTDIR\${APP_EXE}" "%1"'
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 SectionEnd
 
 Section "Uninstall"
@@ -79,6 +90,14 @@ Section "Uninstall"
   Pop $0
   Pop $1
   Sleep 400
+
+  ; Clean up .ipa file association if it still points to ipaVault
+  ReadRegStr $0 HKCU "${IPA_EXT_REG_KEY}" ""
+  StrCmp $0 "${IPA_PROG_ID}" 0 +2
+    DeleteRegValue HKCU "${IPA_EXT_REG_KEY}" ""
+  DeleteRegValue HKCU "${IPA_EXT_REG_KEY}\OpenWithProgids" "${IPA_PROG_ID}"
+  DeleteRegKey HKCU "${IPA_PROG_REG_KEY}"
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 
   Delete "$DESKTOP\${APP_NAME}.lnk"
   Delete "$SMPROGRAMS\${APP_NAME}\${APP_NAME}.lnk"

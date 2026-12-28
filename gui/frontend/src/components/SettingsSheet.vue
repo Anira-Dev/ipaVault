@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { ArrowDown, ArrowUp, Download, FolderOpen, Loader2, Plus, RefreshCw, RotateCcw, Trash2, Upload, X } from 'lucide-vue-next';
 import { wailsBridge } from '../bridge';
 import { useI18n } from '../i18n';
@@ -9,6 +9,7 @@ import {
   formatBytes,
   type AppSettings,
   type BackupImportResult,
+  type FileAssociationStatus,
   type LanguagePreference,
   type Platform,
   type ProxyMode,
@@ -54,7 +55,38 @@ const checkResults = reactive<Record<string, VersionSourceCheckResult>>({});
 const checkingAll = ref(false);
 const exportingBackup = ref(false);
 const importingBackup = ref(false);
+const fileAssoc = ref<FileAssociationStatus>({ supported: false, associated: false });
+const togglingFileAssoc = ref(false);
 const showAddSource = ref(false);
+
+onMounted(async () => {
+  if (props.isNative) {
+    try {
+      fileAssoc.value = await wailsBridge.getIPAFileAssociation();
+    } catch {
+      fileAssoc.value = { supported: false, associated: false };
+    }
+  }
+});
+
+async function handleToggleFileAssoc() {
+  if (!props.isNative || togglingFileAssoc.value) return;
+  togglingFileAssoc.value = true;
+  try {
+    const next = !fileAssoc.value.associated;
+    fileAssoc.value = await wailsBridge.setIPAFileAssociation(next);
+    emit(
+      'notify',
+      fileAssoc.value.associated
+        ? t('settings.ipaFileAssocEnabled')
+        : t('settings.ipaFileAssocDisabled'),
+    );
+  } catch (err) {
+    emit('notify', err instanceof Error ? err.message : String(err));
+  } finally {
+    togglingFileAssoc.value = false;
+  }
+}
 const newSourceName = ref('');
 const newSourceUrl = ref('');
 
@@ -428,6 +460,26 @@ async function handleImportBackup() {
                     closeToTray: !settings.closeToTray,
                   })
                 "
+              />
+            </div>
+          </div>
+
+          <div v-if="isNative && fileAssoc.supported" class="list-row">
+            <div class="list-row__main">
+              <div class="list-row__title">{{ t('settings.ipaFileAssoc') }}</div>
+              <div class="list-row__subtitle">
+                {{ t('settings.ipaFileAssocDesc') }}
+              </div>
+            </div>
+            <div class="list-row__trailing">
+              <button
+                type="button"
+                role="switch"
+                class="switch"
+                :disabled="togglingFileAssoc"
+                :aria-checked="fileAssoc.associated"
+                :aria-label="t('settings.ipaFileAssoc')"
+                @click="handleToggleFileAssoc"
               />
             </div>
           </div>

@@ -740,6 +740,7 @@ func TestWailsV3ServicePkgPathAndDroppedFiles(t *testing.T) {
 		"ListBookmarks", "SaveBookmark", "DeleteBookmark", "ExportBookmarks", "ImportBookmarks",
 		"ExportBackup", "ImportBackup",
 		"ListLogs", "ClearLogs", "ExportLogs", "RevealLogFile",
+		"ConsumePendingFiles", "GetIPAFileAssociation", "SetIPAFileAssociation",
 		"GetAppVersion", "CheckForUpdates", "ApplyUpdate", "OpenExternalURL",
 	}
 	for _, m := range requiredMethods {
@@ -850,5 +851,15 @@ func TestWailsV3ServicePkgPathAndDroppedFiles(t *testing.T) {
 	}
 	if updatedDetail.AppID != 6770294629 {
 		t.Fatalf("expected AppID 6770294629 to be preserved via package-meta cache, got %d", updatedDetail.AppID)
+	}
+
+	// 5. Cold-start file association queue: queued before frontendReady, consumed once
+	app.handleOpenedFiles([]string{ipaFile})
+	pending := app.ConsumePendingFiles()
+	if pending == nil || pending.Source != "open" || pending.IPAPath != ipaFile {
+		t.Fatalf("expected queued cold-start .ipa open event, got %+v", pending)
+	}
+	if second := app.ConsumePendingFiles(); second != nil {
+		t.Fatalf("expected pending open event to be cleared after consumption, got %+v", second)
 	}
 }

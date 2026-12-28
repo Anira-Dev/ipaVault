@@ -158,6 +158,9 @@ type App struct {
 	trayIcon           []byte
 	quitting           atomic.Bool
 	uiLocale           string
+	pendingFilesMu     sync.Mutex
+	pendingFiles       *DroppedFilesEventDTO
+	frontendReady      bool
 	mu                 sync.Mutex
 	store              appstore.AppStore
 	keychainPassphrase string
