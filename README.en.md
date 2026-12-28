@@ -126,6 +126,75 @@ go build -o ipatool .
 
 ---
 
+## Changelog
+
+### `v1.1.4` (2026-12-28) — Wails v3 Stable Upgrade
+- **Upgraded to Wails v3.2.0**: Migrated Go backend and Vue 3 frontend (`@wailsio/runtime`), disabled OS swipe-back gestures, and restored rounded squircle Windows taskbar icon.
+- **Opt-in System Tray background downloads**: Added *Enable System Tray (Minimize on Close)* toggle (**off by default**) with live toggle, dynamic bilingual tray menu, and active download count tooltip.
+- **Native window drag-and-drop**: Drop a `.ipa` anywhere on the window to open the **Install to Apple Device** sheet, or drop a `.pkg` to open **Package Details**.
+- **In-place Block App Store Updates**: Added a 1-click button in Package Details to strip `iTunesMetadata.plist` (with irreversible warning and confirmation); InstallSheet locks the toggle on for pre-stripped `.ipa` files.
+- **Privacy Mode & Sidebar Badge**: Masks Apple IDs inside package filenames and paths under Privacy Mode; shows an active download count badge on the sidebar Downloads item.
+
+<details>
+<summary>View earlier releases (v1.0.0 – v1.1.3)</summary>
+
+#### `v1.1.3` (2026-12-28)
+- Added real-time download speed (EWMA smoothed), transferred/total bytes, and ETA to the Downloads view.
+
+#### `v1.1.2` (2026-12-28)
+- Added inline editing of saved Apple Account profile labels.
+- Automated version injection from git tags in GitHub Actions (including Windows PE resources, NSIS installer, and macOS `Info.plist`).
+
+#### `v1.1.1` (2026-12-28) — Go Concurrency & Polish
+- **Faster version history**: Added 8-goroutine worker pool streaming, HTTP Keep-Alive pool tuning, immutable cache, and parallel third-party metadata prefetch.
+- **Faster Purchases & Search**: Added hashed disk cache, background pre-warming, singleflight deduplication, next-page artwork prefetch, and 5-min search TTL + negative cache.
+- **Parallel local package scan**: 6-goroutine scan cached by `(path, size, modTime)`.
+- **UX fixes**: Synced bookmark tags/notes into App Details, unified Apple platform casing, handled swapped short-version/build-number apps (`PreferReadableVersion`), and tightened `.list-section-bar` spacing and CSS tokens.
+
+#### `v1.1.0` (2026-12-28)
+- **In-app update checker & Windows 1-click auto-updater**: Prefers system proxy automatically with direct fallback; supports both NSIS installer and portable ZIP (UTF-8 path safe).
+- **3-mode Network & Proxy selector**: Direct (default) / System Proxy / Custom (HTTP/HTTPS/SOCKS5) with 1-click connectivity test.
+- **Productivity features**: App Store URL/ID paste-to-open in Search, built-in `Agzy` source (5 total) + per-app source switcher, stepped license retry backoff, collapsible **Group by App** download library, and **Block App Store Updates on Download**.
+- **Privacy & UI**: Masked device UDIDs under Privacy Mode, responsive wider search input, and automatic seeding of `Agzy` for legacy configs.
+
+#### `v1.0.8` (2026-12-28)
+- Renamed app and repository to **`ipaVault`**, with centralized `%APPDATA%\ipaVault\` config directory and seamless migration from `ipatool-gui`.
+
+#### `v1.0.7` (2026-12-28)
+- Defaulted download folder to the OS system Downloads directory.
+- Added sanitized 1-click **Settings & Bookmarks Backup/Restore** (strictly excludes Apple Account IDs, emails, and credentials).
+- Defaulted `README.md` to Simplified Chinese with English as `README.en.md`.
+
+#### `v1.0.6` (2026-12-28)
+- Redesigned app icon in a clean single-layer Apple App Store squircle style.
+
+#### `v1.0.5` (2026-12-28)
+- Added multi-source historical version fallback and custom priority order (Apple official first, falling back to Bilin / Timbrd / iosdump) with enable toggles, custom sources, and speed tests.
+
+#### `v1.0.4` (2026-12-28)
+- Bypassed upstream `Configurator/2.21` UA in catalog search (fixing missing apps like Mi Home).
+- Added pure-Go Apple `iDOT` multi-stream `CgBI` PNG decoding and a notice when historical icons are packed inside `Assets.car`.
+
+#### `v1.0.3` (2026-12-27)
+- Added low-bandwidth per-version real IPA icon previews, multi-select bookmark tag filters, and a *Clean Icon* preset.
+- Disabled mouse side-button/swipe-back navigation, restricted focus rings to `Tab` keyboard navigation, and fixed accidental modal backdrop dismiss.
+- Added weekly upstream `majd/ipatool` sync check workflow (`upstream-sync.yml`).
+
+#### `v1.0.2` (2026-12-27)
+- Added **Local Package Inspector** and searchable **Archive Contents Browser**.
+- Added region-unavailable notice with 1-click account switching, storefront-accurate currency/prices, full i18n, privacy redaction hardening, and non-blocking CI releases.
+
+#### `v1.0.1` (2026-12-27)
+- Added Windows NSIS installer (`.exe`) and macOS `.dmg` packaging to GitHub Actions; updated bilingual README and acknowledgments.
+
+#### `v1.0.0` (2026-12-27) — Initial Release
+- First cross-platform desktop client based on `majd/ipatool` + **Wails v2 (Go) + Vue 3** (`MITNC-1.0`).
+- Supported Apple Account sign-in/switching (with 2FA), full-platform search, purchases, historical versions, `.ipa` / macOS `.pkg` native decryption, USB device install (`go-ios`), and version bookmarks.
+
+</details>
+
+---
+
 ## Acknowledgments
 
 This project would not be possible without these upstream open-source projects:
