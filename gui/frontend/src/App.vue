@@ -370,6 +370,16 @@ function displayAccountToastName(acc: AccountInfo): string {
   return acc.name || acc.email;
 }
 
+const activeDownloadCount = computed(
+  () =>
+    downloads.value.filter(
+      (task) =>
+        task.status === 'queued' ||
+        task.status === 'acquiring-license' ||
+        task.status === 'downloading',
+    ).length,
+);
+
 const finishedDownloadCount = computed(
   () =>
     downloads.value.filter(
@@ -1420,6 +1430,9 @@ watch(platform, () => {
             <span class="sidebar__item-left">
               <Download :size="16" />
               <span>{{ t('nav.downloads') }}</span>
+            </span>
+            <span v-if="activeDownloadCount > 0" class="sidebar__badge">
+              {{ activeDownloadCount }}
             </span>
           </button>
 
