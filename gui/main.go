@@ -13,7 +13,7 @@ import (
 //go:embed all:frontend/dist
 var assets embed.FS
 
-//go:embed build/appicon.png
+//go:embed build/windows/icon.png
 var appIconPNG []byte
 
 //go:embed build/windows/icon.ico
@@ -100,10 +100,15 @@ func main() {
 	app := NewApp()
 	isWin := runtime.GOOS == "windows"
 
+	appIcon := appIconPNG
+	if isWin && len(appIconICO) > 0 {
+		appIcon = appIconICO
+	}
+
 	wailsApp := application.New(application.Options{
 		Name:        "ipaVault",
 		Description: "Native App Store package vault for iOS, iPadOS, macOS, tvOS, watchOS, and visionOS.",
-		Icon:        appIconPNG,
+		Icon:        appIcon,
 		Services: []application.Service{
 			application.NewService(app),
 		},
@@ -149,11 +154,7 @@ func main() {
 		},
 	})
 
-	trayIcon := appIconPNG
-	if isWin && len(appIconICO) > 0 {
-		trayIcon = appIconICO
-	}
-	app.attachWails(wailsApp, mainWindow, trayIcon)
+	app.attachWails(wailsApp, mainWindow, appIcon)
 	if app.GetSettings().CloseToTray {
 		app.syncTrayState(true)
 	}
