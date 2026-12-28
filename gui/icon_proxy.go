@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"image"
 	"image/draw"
 	_ "image/jpeg"
@@ -9,10 +10,16 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
 )
+
+// allowedIconURLPattern is a strict allowlist for Apple's artwork CDN. It is
+// intentionally anchored so userinfo, ports, look-alike hosts and whitespace
+// cannot be smuggled in before the validated hostname is checked below.
+const allowedIconURLPattern = `(?i)^https://(?:[a-z0-9-]+\.)*mzstatic\.com(?:/[^\s]*)?$`
 
 type cachedIcon struct {
 	data        []byte
@@ -28,7 +35,22 @@ type iconProxyHandler struct {
 func newIconHandler() http.Handler {
 	return &iconProxyHandler{
 		cache:  make(map[string]cachedIcon),
-		client: &http.Client{Timeout: 8 * time.Second},
+		client: newIconHTTPClient(),
+	}
+}
+
+func newIconHTTPClient() *http.Client {
+	return &http.Client{
+		Timeout: 8 * time.Second,
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if len(via) >= 5 {
+				return errors.New("too many redirects")
+			}
+			if req.URL.Scheme != "https" || !isAllowedIconHost(req.URL.Hostname()) {
+				return errors.New("redirect to untrusted host")
+			}
+			return nil
+		},
 	}
 }
 
@@ -39,8 +61,12 @@ func (h *iconProxyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	rawURL := strings.TrimSpace(r.URL.Query().Get("u"))
+	if matched, err := regexp.MatchString(allowedIconURLPattern, rawURL); err != nil || !matched {
+		http.Error(w, "invalid icon url", http.StatusBadRequest)
+		return
+	}
 	parsed, err := url.Parse(rawURL)
-	if err != nil || parsed.Scheme != "https" || !isAllowedIconHost(parsed.Hostname()) {
+	if err != nil || parsed.Scheme != "https" || parsed.User != nil || !isAllowedIconHost(parsed.Hostname()) {
 		http.Error(w, "invalid icon url", http.StatusBadRequest)
 		return
 	}

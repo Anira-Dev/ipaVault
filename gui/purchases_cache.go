@@ -1,10 +1,13 @@
 package main
 
 import (
+	"crypto/pbkdf2"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -29,19 +32,70 @@ type purchasesFlight struct {
 	err   error
 }
 
-var purchasesDiskMu sync.Mutex
+const (
+	purchasesCacheKeyIterations = 100_000
+	purchasesCacheKeyLength     = 16
+	purchasesCacheSaltLength    = 32
+)
+
+var (
+	purchasesDiskMu   sync.Mutex
+	purchasesSaltOnce sync.Once
+	purchasesSalt     []byte
+)
 
 func purchasesCacheFilePath() string {
 	return filepath.Join(appConfigDir(), "purchases-cache.json")
 }
 
+func purchasesCacheSaltFilePath() string {
+	return filepath.Join(appConfigDir(), "purchases-cache.salt")
+}
+
+// loadOrCreatePurchasesSalt returns a persistent random per-installation salt.
+// A local secret makes the cache key resistant to precomputed dictionary
+// attacks, unlike an unsalted hash of an email address.
+func loadOrCreatePurchasesSalt() []byte {
+	purchasesSaltOnce.Do(func() {
+		path := purchasesCacheSaltFilePath()
+		if raw, err := os.ReadFile(path); err == nil {
+			if decoded, err := hex.DecodeString(strings.TrimSpace(string(raw))); err == nil && len(decoded) == purchasesCacheSaltLength {
+				purchasesSalt = decoded
+				return
+			}
+		}
+
+		salt := make([]byte, purchasesCacheSaltLength)
+		if _, err := rand.Read(salt); err != nil {
+			// crypto/rand failure is extremely rare; fall back to a process-local value.
+			digest := sha256.Sum256([]byte(fmt.Sprintf("%d:%d:%s", time.Now().UnixNano(), os.Getpid(), path)))
+			copy(salt, digest[:])
+		}
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err == nil {
+			_ = os.WriteFile(path, []byte(hex.EncodeToString(salt)), 0o600)
+		}
+		purchasesSalt = salt
+	})
+	return purchasesSalt
+}
+
+// hashAccountKey derives a cache key for an account email using PBKDF2-HMAC-SHA256
+// with a per-installation random salt so plaintext emails never touch disk.
 func hashAccountKey(email string) string {
-	sum := sha256.Sum256([]byte(strings.ToLower(strings.TrimSpace(email))))
-	return hex.EncodeToString(sum[:12])
+	normalized := strings.ToLower(strings.TrimSpace(email))
+	key, err := pbkdf2.Key(sha256.New, normalized, loadOrCreatePurchasesSalt(), purchasesCacheKeyIterations, purchasesCacheKeyLength)
+	if err != nil || len(key) == 0 {
+		return ""
+	}
+	return hex.EncodeToString(key)
 }
 
 func loadPurchasesDiskCache(email string) ([]AppInfoDTO, time.Time, bool) {
 	if strings.TrimSpace(email) == "" {
+		return nil, time.Time{}, false
+	}
+	entryKey := hashAccountKey(email)
+	if entryKey == "" {
 		return nil, time.Time{}, false
 	}
 	purchasesDiskMu.Lock()
@@ -54,7 +108,7 @@ func loadPurchasesDiskCache(email string) ([]AppInfoDTO, time.Time, bool) {
 	if err := json.Unmarshal(data, &store); err != nil {
 		return nil, time.Time{}, false
 	}
-	entry, ok := store[hashAccountKey(email)]
+	entry, ok := store[entryKey]
 	if !ok || len(entry.Apps) == 0 {
 		return nil, time.Time{}, false
 	}
@@ -66,6 +120,10 @@ func savePurchasesDiskCache(email string, apps []AppInfoDTO) {
 	if strings.TrimSpace(email) == "" || len(apps) == 0 {
 		return
 	}
+	entryKey := hashAccountKey(email)
+	if entryKey == "" {
+		return
+	}
 	purchasesDiskMu.Lock()
 	defer purchasesDiskMu.Unlock()
 
@@ -74,7 +132,7 @@ func savePurchasesDiskCache(email string, apps []AppInfoDTO) {
 	if raw, err := os.ReadFile(path); err == nil {
 		_ = json.Unmarshal(raw, &store)
 	}
-	store[hashAccountKey(email)] = cachedPurchasesDiskEntry{
+	store[entryKey] = cachedPurchasesDiskEntry{
 		UpdatedAt: time.Now().UTC().Format(time.RFC3339),
 		Apps:      apps,
 	}

@@ -27,15 +27,20 @@ watch(
   },
 );
 
+function isAllowedArtworkUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw);
+    const host = parsed.hostname.toLowerCase();
+    return parsed.protocol === 'https:' && (host === 'mzstatic.com' || host.endsWith('.mzstatic.com'));
+  } catch {
+    return false;
+  }
+}
+
 const resolvedSrc = computed(() => {
   const url = props.artworkUrl;
   if (!url) return '';
-  if (
-    !useDirectFallback.value &&
-    wailsBridge.isNative() &&
-    url.startsWith('https://') &&
-    url.includes('mzstatic.com')
-  ) {
+  if (!useDirectFallback.value && wailsBridge.isNative() && isAllowedArtworkUrl(url)) {
     return `/_icon?u=${encodeURIComponent(url)}`;
   }
   return url;
