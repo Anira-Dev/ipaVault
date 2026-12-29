@@ -404,6 +404,7 @@ func TestBackupExportExcludesAccountDataAndRestores(t *testing.T) {
 			Platform:          "iphone",
 			ExternalVersionID: "893607403",
 			DisplayVersion:    "8.0.80",
+			SizeBytes:         998750208,
 			Tag:               "养老版, 纯净图标",
 		},
 	}
@@ -436,7 +437,7 @@ func TestBackupExportExcludesAccountDataAndRestores(t *testing.T) {
 	if restored.DefaultPlatform != "macos" || restored.MaxConcurrentDownloads != 4 || !restored.PrivacyMode || restored.Language != "zh-CN" {
 		t.Fatalf("unexpected restored settings: %+v", restored)
 	}
-	if len(restoredBms) != 1 || restoredBms[0].BundleID != "com.tencent.xin" || restoredBms[0].Tag != "养老版, 纯净图标" {
+	if len(restoredBms) != 1 || restoredBms[0].BundleID != "com.tencent.xin" || restoredBms[0].Tag != "养老版, 纯净图标" || restoredBms[0].SizeBytes != 998750208 {
 		t.Fatalf("unexpected restored bookmarks: %+v", restoredBms)
 	}
 }
@@ -748,7 +749,7 @@ func TestWailsV3ServicePkgPathAndDroppedFiles(t *testing.T) {
 		"CancelDownload", "ClearFinishedDownloads",
 		"ListLocalPackages", "InspectLocalPackage", "StripLocalPackageMetadata", "DeleteLocalPackage",
 		"ListConnectedDevices", "PickLocalIPA", "ListInstalls", "StartInstall", "ClearFinishedInstalls",
-		"ListBookmarks", "SaveBookmark", "DeleteBookmark", "ExportBookmarks", "ImportBookmarks",
+		"ListBookmarks", "SaveBookmark", "DeleteBookmark", "ExportBookmarks", "ImportBookmarks", "HydrateBookmarkSizes",
 		"ExportBackup", "ImportBackup",
 		"ListLogs", "ClearLogs", "ExportLogs", "RevealLogFile",
 		"ConsumePendingFiles", "GetIPAFileAssociation", "SetIPAFileAssociation",

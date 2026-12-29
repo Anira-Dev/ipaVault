@@ -16,10 +16,10 @@ import (
 	"time"
 )
 
-// allowedIconURLPattern is a strict allowlist for Apple's artwork CDN. It is
+// allowedIconURLRe is a strict allowlist for Apple's artwork CDN. It is
 // intentionally anchored so userinfo, ports, look-alike hosts and whitespace
 // cannot be smuggled in before the validated hostname is checked below.
-const allowedIconURLPattern = `(?i)^https://(?:[a-z0-9-]+\.)*mzstatic\.com(?:/[^\s]*)?$`
+var allowedIconURLRe = regexp.MustCompile(`(?i)^https://(?:[a-z0-9-]+\.)*mzstatic\.com(?:/[^\s]*)?$`)
 
 type cachedIcon struct {
 	data        []byte
@@ -61,7 +61,7 @@ func (h *iconProxyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	rawURL := strings.TrimSpace(r.URL.Query().Get("u"))
-	if matched, err := regexp.MatchString(allowedIconURLPattern, rawURL); err != nil || !matched {
+	if !allowedIconURLRe.MatchString(rawURL) {
 		http.Error(w, "invalid icon url", http.StatusBadRequest)
 		return
 	}

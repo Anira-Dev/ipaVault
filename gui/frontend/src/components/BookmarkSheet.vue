@@ -60,6 +60,7 @@ function handleSubmit() {
     platform: platform.value,
     externalVersionID: externalVersionID.value.trim() || undefined,
     displayVersion: displayVersion.value.trim() || 'latest',
+    sizeBytes: props.initial?.sizeBytes,
     tag: normalizedTag || undefined,
     note: note.value.trim() || undefined,
     createdAt: props.initial?.createdAt ?? '',

@@ -76,6 +76,7 @@ func buildBackupPayload(cfg AppSettings, bookmarks []VersionBookmarkDTO) BackupF
 			Platform:          b.Platform,
 			ExternalVersionID: b.ExternalVersionID,
 			DisplayVersion:    b.DisplayVersion,
+			SizeBytes:         b.SizeBytes,
 			Tag:               b.Tag,
 			Note:              b.Note,
 			CreatedAt:         b.CreatedAt,

@@ -2,20 +2,19 @@
 
 ## Supported Versions
 
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
+Only the latest `1.1.x` release of **ipaVault** receives security updates and fixes:
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 5.1.x   | :white_check_mark: |
-| 5.0.x   | :x:                |
-| 4.0.x   | :white_check_mark: |
-| < 4.0   | :x:                |
+| 1.1.x   | :white_check_mark: |
+| < 1.1.0 | :x:                |
 
 ## Reporting a Vulnerability
 
-Use this section to tell people how to report a vulnerability.
+If you discover a security vulnerability in **ipaVault** (such as credential handling, local IPC/asset server exposure, or updater integrity):
 
-Tell them where to go, how often they can expect to get an update on a
-reported vulnerability, what to expect if the vulnerability is accepted or
-declined, etc.
+1. Please **do not** open a public issue containing exploit details or personal Apple Account credentials.
+2. Report it privately via [GitHub Security Advisories](https://github.com/Anira-Dev/ipaVault/security/advisories/new).
+3. Include reproduction steps, affected OS/version, and redacted logs if applicable.
+
+> Note: This project is maintained on a best-effort basis by an individual student developer. Valid reports will be reviewed and patched as soon as time permits. For vulnerabilities in the upstream App Store CLI core, please also consider reporting to [`majd/ipatool`](https://github.com/majd/ipatool).

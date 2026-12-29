@@ -1,24 +1,12 @@
 version: 2
 updates:
-  # Root module (upstream ipatool core)
-  - package-ecosystem: "gomod"
-    directory: "/"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-    open-pull-requests-limit: 5
-    groups:
-      go-dependencies:
-        patterns:
-          - "*"
-
-  # GUI module (Wails v3 desktop client)
+  # GUI module (Wails v3 desktop client) — monthly to keep maintenance low-noise
+  # Note: Root "/" is intentionally excluded to avoid diverging from upstream majd/ipatool.
   - package-ecosystem: "gomod"
     directory: "/gui"
     schedule:
-      interval: "weekly"
-      day: "monday"
-    open-pull-requests-limit: 5
+      interval: "monthly"
+    open-pull-requests-limit: 3
     groups:
       go-dependencies:
         patterns:
@@ -28,9 +16,8 @@ updates:
   - package-ecosystem: "npm"
     directory: "/gui/frontend"
     schedule:
-      interval: "weekly"
-      day: "monday"
-    open-pull-requests-limit: 5
+      interval: "monthly"
+    open-pull-requests-limit: 3
     ignore:
       # vue-tsc 3.x is not compatible with TypeScript 7 yet (ERR_PACKAGE_PATH_NOT_EXPORTED).
       - dependency-name: "typescript"
@@ -45,7 +32,7 @@ updates:
     directory: "/"
     schedule:
       interval: "monthly"
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 3
     groups:
       github-actions:
         patterns:

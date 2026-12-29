@@ -128,13 +128,17 @@ go build -o ipatool .
 
 ## Changelog
 
-### `v1.1.5` (2026-12-28) — `.ipa` File Association & Real Local Bundle Icons
+### `v1.1.6` (2026-12-29) — Bookmark Package Size & Security Hardening
+- **Package size in Version Bookmarks**: Bookmarks now record and display exact package sizes (e.g. `240 MB`) alongside the platform badge, and existing bookmarks automatically backfill missing sizes concurrently in the background (persisted and included in backups).
+- **Security hardening & dependency updates**: Resolved CodeQL alerts (strict anchored pre-compiled allowlist + redirect validation for `/_icon`, hostname parsing in `AppIcon`, per-installation salted PBKDF2-HMAC-SHA256 cache keys), upgraded frontend build to Vite 8 (`0` prod npm vulnerabilities), updated `SECURITY.md`, and tuned Dependabot to monthly low-noise updates.
+
+<details>
+<summary>View earlier releases (v1.0.0 – v1.1.5)</summary>
+
+#### `v1.1.5` (2026-12-28) — `.ipa` File Association & Real Local Bundle Icons
 - **`.ipa` file association (Single Instance)**: Registered automatically by the Windows NSIS installer (cleaned up on uninstall) and macOS `Info.plist`, plus a no-admin 1-click toggle in Settings for Windows portable builds. Double-clicking any `.ipa` opens **Package Details** in the single running ipaVault instance.
 - **Real embedded bundle icons for local `.ipa` files**: Downloads list and Package Details now extract the actual `Payload/<App>.app/` icon PNG (including Apple `CgBI`/`iDOT` decoding) instead of showing the latest promotional App Store icon.
 - **Cleaner Downloads row layout**: Placed `Bundle ID · Saved Date` on its own line below the filename to prevent awkward mid-word wraps.
-
-<details>
-<summary>View earlier releases (v1.0.0 – v1.1.4)</summary>
 
 #### `v1.1.4` (2026-12-28) — Wails v3 Stable Upgrade
 - **Upgraded to Wails v3.2.0**: Migrated Go backend and Vue 3 frontend (`@wailsio/runtime`), disabled OS swipe-back gestures, and restored rounded squircle Windows taskbar icon.

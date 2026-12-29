@@ -1,14 +1,17 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/majd/ipatool/v2/pkg/appstore"
 )
 
 type VersionBookmarkDTO struct {
@@ -21,6 +24,7 @@ type VersionBookmarkDTO struct {
 	Platform          string `json:"platform"`
 	ExternalVersionID string `json:"externalVersionID,omitempty"`
 	DisplayVersion    string `json:"displayVersion"`
+	SizeBytes         int64  `json:"sizeBytes,omitempty"`
 	Tag               string `json:"tag,omitempty"`
 	Note              string `json:"note,omitempty"`
 	CreatedAt         string `json:"createdAt"`
@@ -222,4 +226,133 @@ func (a *App) ImportBookmarks() ([]VersionBookmarkDTO, error) {
 	}
 	a.addLog("success", "bookmark", "Imported version bookmarks", src)
 	return out, nil
+}
+
+// HydrateBookmarkSizes concurrently backfills missing SizeBytes for existing saved bookmarks
+// using (1) in-memory version metadata cache, (2) fast third-party version archives, or
+// (3) Apple App Store metadata if signed in, persisting resolved sizes to bookmarks.json.
+func (a *App) HydrateBookmarkSizes() []VersionBookmarkDTO {
+	a.bookmarksMu.RLock()
+	var missing []VersionBookmarkDTO
+	for _, b := range a.bookmarks {
+		if b.SizeBytes <= 0 && strings.TrimSpace(b.ExternalVersionID) != "" && (b.AppID > 0 || strings.TrimSpace(b.BundleID) != "") {
+			missing = append(missing, b)
+		}
+	}
+	a.bookmarksMu.RUnlock()
+
+	if len(missing) == 0 {
+		return a.ListBookmarks()
+	}
+
+	sources := normalizeVersionSources(a.GetSettings().VersionSources)
+	parent := a.ctx
+	if parent == nil {
+		parent = context.Background()
+	}
+
+	var (
+		store   appstore.AppStore
+		acc     appstore.Account
+		hasAuth bool
+	)
+	if s, err := a.ensureStore(); err == nil {
+		if info, aErr := s.AccountInfo(); aErr == nil {
+			store = s
+			acc = info.Account
+			hasAuth = true
+		}
+	}
+
+	type sizeResult struct {
+		id        string
+		sizeBytes int64
+	}
+	resCh := make(chan sizeResult, len(missing))
+	jobCh := make(chan VersionBookmarkDTO, len(missing))
+	for _, item := range missing {
+		jobCh <- item
+	}
+	close(jobCh)
+
+	workers := 6
+	if len(missing) < workers {
+		workers = len(missing)
+	}
+	var wg sync.WaitGroup
+	wg.Add(workers)
+	for i := 0; i < workers; i++ {
+		go func() {
+			defer wg.Done()
+			for bm := range jobCh {
+				plat := bm.Platform
+				if plat == "" {
+					plat = "iphone"
+				}
+				// 1. Check in-memory version metadata cache first (instant)
+				if cached, ok := a.getCachedVersionMeta(bm.AppID, bm.BundleID, plat, bm.ExternalVersionID); ok && cached.SizeBytes > 0 {
+					resCh <- sizeResult{id: bm.ID, sizeBytes: cached.SizeBytes}
+					continue
+				}
+
+				// 2. Try fast third-party archive metadata for non-macOS apps with AppID
+				if bm.AppID > 0 && plat != "macos" {
+					if fast := prefetchFastThirdPartyMetadata(parent, sources, bm.AppID); len(fast) > 0 {
+						if m, ok := fast[bm.ExternalVersionID]; ok && m.SizeBytes > 0 {
+							resCh <- sizeResult{id: bm.ID, sizeBytes: m.SizeBytes}
+							continue
+						}
+					}
+				}
+
+				// 3. Fall back to Apple official GetVersionMetadata when signed in
+				if hasAuth {
+					parsedPlat, pErr := appstore.ParsePlatform(plat)
+					if pErr != nil {
+						continue
+					}
+					itemCtx, cancel := context.WithTimeout(parent, 10*time.Second)
+					out, gErr := store.GetVersionMetadata(appstore.GetVersionMetadataInput{
+						Context:   itemCtx,
+						Account:   acc,
+						App:       appstore.App{ID: bm.AppID, BundleID: bm.BundleID},
+						VersionID: bm.ExternalVersionID,
+						Platform:  parsedPlat,
+					})
+					cancel()
+					if gErr == nil && out.SizeBytes > 0 {
+						resCh <- sizeResult{id: bm.ID, sizeBytes: out.SizeBytes}
+					}
+				}
+			}
+		}()
+	}
+	wg.Wait()
+	close(resCh)
+
+	resolved := make(map[string]int64)
+	for r := range resCh {
+		if r.sizeBytes > 0 {
+			resolved[r.id] = r.sizeBytes
+		}
+	}
+	if len(resolved) == 0 {
+		return a.ListBookmarks()
+	}
+
+	a.bookmarksMu.Lock()
+	changed := false
+	for i := range a.bookmarks {
+		if sz, ok := resolved[a.bookmarks[i].ID]; ok && a.bookmarks[i].SizeBytes <= 0 {
+			a.bookmarks[i].SizeBytes = sz
+			changed = true
+		}
+	}
+	if changed {
+		_ = saveBookmarksToDisk(a.bookmarks)
+	}
+	out := make([]VersionBookmarkDTO, len(a.bookmarks))
+	copy(out, a.bookmarks)
+	a.bookmarksMu.Unlock()
+	return out
 }

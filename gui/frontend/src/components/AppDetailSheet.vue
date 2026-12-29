@@ -49,6 +49,7 @@ const emit = defineEmits<{
       app: AppInfo;
       externalVersionID?: string;
       displayVersion?: string;
+      sizeBytes?: number;
       artworkUrl?: string;
       existing?: VersionBookmark;
     },
@@ -418,6 +419,7 @@ watch(
                 app,
                 externalVersionID: versionIds[0] || undefined,
                 displayVersion: metadataMap[versionIds[0]]?.displayVersion || app.version,
+                sizeBytes: metadataMap[versionIds[0]]?.sizeBytes || app.fileSizeBytes || undefined,
                 artworkUrl: metadataMap[versionIds[0]]?.artworkUrl || app.artworkUrl,
                 existing: topBookmark,
               })
@@ -632,6 +634,7 @@ watch(
                       app,
                       externalVersionID: vid,
                       displayVersion: metadataMap[vid]?.displayVersion || vid,
+                      sizeBytes: metadataMap[vid]?.sizeBytes || undefined,
                       artworkUrl: metadataMap[vid]?.artworkUrl || app.artworkUrl,
                       existing: bookmarkForVersion(vid),
                     })

@@ -400,6 +400,11 @@ export const wailsBridge = {
     return callApp<VersionBookmark[]>('ImportBookmarks');
   },
 
+  async hydrateBookmarkSizes(): Promise<VersionBookmark[]> {
+    if (!isWailsRuntime()) return [];
+    return callApp<VersionBookmark[]>('HydrateBookmarkSizes');
+  },
+
   async exportBackup(): Promise<string> {
     if (!isWailsRuntime()) return '';
     return callApp<string>('ExportBackup');

@@ -855,12 +855,14 @@ function handleBookmarkFromDetail(payload: {
   app: AppInfo;
   externalVersionID?: string;
   displayVersion?: string;
+  sizeBytes?: number;
   artworkUrl?: string;
   existing?: VersionBookmark;
 }) {
   if (payload.existing) {
     openAddBookmark({
       ...payload.existing,
+      sizeBytes: payload.sizeBytes || payload.existing.sizeBytes,
       artworkUrl: payload.artworkUrl || payload.existing.artworkUrl || payload.app.artworkUrl,
     });
     return;
@@ -874,7 +876,25 @@ function handleBookmarkFromDetail(payload: {
     platform: platform.value,
     externalVersionID: payload.externalVersionID,
     displayVersion: payload.displayVersion || payload.app.version || '',
+    sizeBytes: payload.sizeBytes,
   });
+}
+
+let hydratingBookmarkSizes = false;
+async function hydrateBookmarkSizesIfNeeded() {
+  if (!isNative || hydratingBookmarkSizes) return;
+  const needsSize = bookmarks.value.some(
+    (b) => (!b.sizeBytes || b.sizeBytes <= 0) && Boolean(b.externalVersionID),
+  );
+  if (!needsSize) return;
+  hydratingBookmarkSizes = true;
+  try {
+    bookmarks.value = await wailsBridge.hydrateBookmarkSizes();
+  } catch {
+    // Non-fatal background enrichment
+  } finally {
+    hydratingBookmarkSizes = false;
+  }
 }
 
 async function handleSaveBookmark(item: VersionBookmark) {
@@ -906,6 +926,7 @@ async function handleImportBookmarks() {
   try {
     bookmarks.value = await wailsBridge.importBookmarks();
     notify(t('bookmarks.imported'));
+    void hydrateBookmarkSizesIfNeeded();
   } catch (err) {
     notify(err instanceof Error ? err.message : t('downloads.failed'));
   }
@@ -1370,6 +1391,8 @@ watch(locale, (nextLocale) => {
 watch(activeTab, (next) => {
   if (next === 'purchases' && purchases.value.length === 0) {
     void loadPurchases(1);
+  } else if (next === 'bookmarks' && isNative) {
+    void hydrateBookmarkSizesIfNeeded();
   } else if (next === 'downloads' && isNative) {
     void refreshLocalPackages();
   } else if (next === 'devices' && isNative) {
@@ -2176,6 +2199,7 @@ watch(platform, () => {
                       {{ tagItem }}
                     </span>
                     <span class="status-pill">{{ formatPlatformLabel(bm.platform) }}</span>
+                    <span v-if="bm.sizeBytes" class="status-pill">{{ formatBytes(bm.sizeBytes) }}</span>
                   </div>
                 </div>
                 <div class="list-row__trailing">

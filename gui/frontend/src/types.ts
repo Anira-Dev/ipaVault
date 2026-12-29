@@ -317,6 +317,7 @@ export interface VersionBookmark {
   platform: Platform;
   externalVersionID?: string;
   displayVersion: string;
+  sizeBytes?: number;
   tag?: string;
   note?: string;
   createdAt: string;
