@@ -218,6 +218,4 @@ This project would not be possible without these upstream open-source projects:
 
 ## License
 
-This project and its desktop GUI (`gui/`) are licensed under the [**MIT License**](./LICENSE).
-
-Upstream [`majd/ipatool`](https://github.com/majd/ipatool) core files retain their original MIT License copyright and permission notice in [LICENSE-MIT-UPSTREAM](./LICENSE-MIT-UPSTREAM).
+This project, its desktop GUI (`gui/`), and the upstream [`majd/ipatool`](https://github.com/majd/ipatool) core are licensed under the [**MIT License**](./LICENSE), with both copyright notices preserved in [LICENSE](./LICENSE).

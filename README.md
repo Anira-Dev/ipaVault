@@ -219,6 +219,4 @@ go build -o ipatool .
 
 ## 许可证
 
-本项目及其桌面端 GUI（`gui/`）采用 [**MIT License**](./LICENSE) 许可协议。
-
-上游 [`majd/ipatool`](https://github.com/majd/ipatool) 核心代码保留其原始 MIT 许可证与版权声明，详见 [LICENSE-MIT-UPSTREAM](./LICENSE-MIT-UPSTREAM)。
+本项目及其桌面端 GUI（`gui/`）与上游 [`majd/ipatool`](https://github.com/majd/ipatool) 核心代码均采用 [**MIT License**](./LICENSE) 许可协议，并在 [LICENSE](./LICENSE) 中完整保留了双方版权声明。
