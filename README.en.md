@@ -20,7 +20,7 @@
 </p>
 
 > [!NOTE]
-> **Maintenance & Platform Notice:** I am currently a student preparing for exams, so this project may only receive infrequent updates or become unmaintained in the future. Additionally, **only the Windows build has been tested** — the macOS and Linux builds are built via CI and have not been tested on real hardware. Feel free to open an issue if you run into problems, though fixes are not guaranteed. If you are looking for a more actively maintained project, please consider upstream [`majd/ipatool`](https://github.com/majd/ipatool) or other active community projects such as [**iPadn**](https://github.com/mengangs/ipadn) *(highly recommended)*, [`pdx15/ipatool-webGUI`](https://github.com/pdx15/ipatool-webGUI), and [`a23bc/ipatool-gui`](https://github.com/a23bc/ipatool-gui).
+> **Maintenance & Platform Notice:** I am currently a student preparing for exams, so this project may only receive infrequent updates or become unmaintained in the future. Additionally, **only the Windows build has been tested** — the macOS and Linux builds are built via CI and have not been tested on real hardware. Feel free to open an issue if you run into problems, though fixes are not guaranteed. If you are looking for a more actively maintained project, please consider upstream [`majd/ipatool`](https://github.com/majd/ipatool) or other active community projects such as [`mengangs/ipadn`](https://github.com/mengangs/ipadn) *(highly recommended)*, [`pdx15/ipatool-webGUI`](https://github.com/pdx15/ipatool-webGUI), and [`a23bc/ipatool-gui`](https://github.com/a23bc/ipatool-gui).
 
 ---
 
