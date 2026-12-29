@@ -71,7 +71,7 @@ jobs:
                       FileDescription = "ipaVault - Native App Store Package Vault"
                       FileVersion = $version
                       InternalName = "ipaVault"
-                      LegalCopyright = "MITNC-1.0"
+                      LegalCopyright = "MIT License"
                       OriginalFilename = "ipaVault.exe"
                       ProductName = "ipaVault"
                       ProductVersion = $version

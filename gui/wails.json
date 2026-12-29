@@ -13,7 +13,7 @@
     "companyName": "ipaVault",
     "productName": "ipaVault",
     "productVersion": "1.1.1",
-    "copyright": "MITNC-1.0",
+    "copyright": "MIT License",
     "comments": "Native App Store package vault powered by ipatool"
   }
 }

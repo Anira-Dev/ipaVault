@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/Anira-Dev/ipaVault/releases"><img src="https://img.shields.io/github/v/release/Anira-Dev/ipaVault?label=Release" alt="Release" /></a>
-  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MITNC--1.0-orange.svg" alt="License: MITNC-1.0" /></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT" /></a>
   <img src="https://img.shields.io/badge/Stack-Wails%20v3%20%2B%20Vue%203-007aff" alt="Wails v3 + Vue 3" />
   <img src="https://img.shields.io/badge/Platforms-macOS%20%7C%20Windows%20%7C%20Linux-34c759" alt="Platforms" />
 </p>
@@ -219,6 +219,6 @@ go build -o ipatool .
 
 ## 许可证
 
-本项目及其桌面端 GUI（`gui/`）采用 [**MIT + NO CLAUDE License (MITNC-1.0)**](./LICENSE) 许可协议（`SPDX-License-Identifier: LicenseRef-MITNC-1.0`）。
+本项目及其桌面端 GUI（`gui/`）采用 [**MIT License**](./LICENSE) 许可协议。
 
 上游 [`majd/ipatool`](https://github.com/majd/ipatool) 核心代码保留其原始 MIT 许可证与版权声明，详见 [LICENSE-MIT-UPSTREAM](./LICENSE-MIT-UPSTREAM)。
