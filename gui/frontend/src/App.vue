@@ -390,6 +390,21 @@ const activeDownloadCount = computed(
     ).length,
 );
 
+const activeInstallProgress = computed<number | null>(() => {
+  const active = installs.value.filter(
+    (task) =>
+      task.status === 'preparing' ||
+      task.status === 'uploading' ||
+      task.status === 'installing',
+  );
+  if (active.length === 0) return null;
+  const total = active.reduce((sum, task) => {
+    const p = Number.isFinite(task.progress) ? task.progress : 0;
+    return sum + Math.max(0, Math.min(100, p));
+  }, 0);
+  return Math.max(0, Math.min(99, Math.round(total / active.length)));
+});
+
 const finishedDownloadCount = computed(
   () =>
     downloads.value.filter(
@@ -1494,6 +1509,9 @@ watch(platform, () => {
             <span class="sidebar__item-left">
               <Smartphone :size="16" />
               <span>{{ t('nav.devices') }}</span>
+            </span>
+            <span v-if="activeInstallProgress !== null" class="sidebar__badge">
+              {{ activeInstallProgress }}%
             </span>
           </button>
 

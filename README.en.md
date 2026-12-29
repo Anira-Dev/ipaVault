@@ -128,8 +128,9 @@ go build -o ipatool .
 
 ## Changelog
 
-### `v1.1.6` (2026-12-29) — Bookmark Package Size & Security Hardening
+### `v1.1.6` (2026-12-29) — Bookmark Size, Install Progress Badge & Security Hardening
 - **Package size in Version Bookmarks**: Bookmarks now record and display exact package sizes (e.g. `240 MB`) alongside the platform badge, and existing bookmarks automatically backfill missing sizes concurrently in the background (persisted and included in backups).
+- **Live install progress on sidebar Devices item**: Displays a real-time percentage badge next to **Devices** in the sidebar while an `.ipa` installation is running (auto-hides once finished).
 - **Security hardening & dependency updates**: Resolved CodeQL alerts (strict anchored pre-compiled allowlist + redirect validation for `/_icon`, hostname parsing in `AppIcon`, per-installation salted PBKDF2-HMAC-SHA256 cache keys), upgraded frontend build to Vite 8 (`0` prod npm vulnerabilities), updated `SECURITY.md`, and tuned Dependabot to monthly low-noise updates.
 
 <details>
