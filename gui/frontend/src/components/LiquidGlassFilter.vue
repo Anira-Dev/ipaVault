@@ -2,12 +2,13 @@
 import { onMounted, ref } from 'vue';
 
 const pillMapUrl = ref('');
-const panelMapUrl = ref('');
+const circleMapUrl = ref('');
+const sidebarMapUrl = ref('');
 
 /**
  * Generates a smooth convex-bezel optical normal map (R = dX, G = dY) for SVG feDisplacementMap.
- * Center stays neutral (128, 128) so text/icons inside controls never distort;
- * only the perimeter rim refracts scrolling background content like a curved glass lens.
+ * Center stays neutral (128, 128) so text/icons inside controls remain razor sharp;
+ * only the curved outer bezel bends and magnifies background colors like thick curved glass.
  */
 function buildBezelDisplacementMap(
   width: number,
@@ -35,7 +36,6 @@ function buildBezelDisplacementMap(
       const px = x + 0.5 - halfW;
       const ax = Math.abs(px);
 
-      // Signed distance to rounded-rectangle perimeter (negative inside)
       const qx = ax - innerHalfW;
       const qy = ay - innerHalfH;
       const ox = Math.max(qx, 0);
@@ -43,13 +43,12 @@ function buildBezelDisplacementMap(
       const outsideDist = Math.hypot(ox, oy);
       const insideDist = Math.min(Math.max(qx, qy), 0);
       const sdf = outsideDist + insideDist - cornerRadius;
-      const distFromEdge = -sdf; // >= 0 inside shape
+      const distFromEdge = -sdf;
 
       let r = 128;
       let g = 128;
 
       if (distFromEdge >= 0 && distFromEdge < bezelPx) {
-        // Outward unit normal toward nearest edge/corner
         let nx = 0;
         let ny = 0;
         if (qx > 0 && qy > 0) {
@@ -62,11 +61,10 @@ function buildBezelDisplacementMap(
           ny = py >= 0 ? 1 : -1;
         }
 
-        // Smooth C1 convex bezel slope (Snell-inspired refraction profile)
-        const u = 1 - distFromEdge / bezelPx; // 0 at flat interior -> 1 at outer rim
-        const mag = Math.pow(u, 2.15) * Math.sin(u * Math.PI * 0.5);
+        // Pronounced convex glass rim curve (smooth C1 transition at interior boundary)
+        const u = 1 - distFromEdge / bezelPx;
+        const mag = Math.pow(u, 1.75) * Math.sin(u * Math.PI * 0.5);
 
-        // Refract sample inward across the curved rim
         r = Math.max(0, Math.min(255, Math.round(128 - nx * mag * 127)));
         g = Math.max(0, Math.min(255, Math.round(128 - ny * mag * 127)));
       }
@@ -96,9 +94,10 @@ onMounted(() => {
   document.documentElement.dataset.liquidRefract = supported ? 'true' : 'false';
   if (!supported) return;
 
-  // Compact precomputed normal maps (fast startup < 3ms, zero runtime per-frame JS cost)
-  pillMapUrl.value = buildBezelDisplacementMap(256, 64, 30, 14);
-  panelMapUrl.value = buildBezelDisplacementMap(256, 256, 24, 14);
+  // Precomputed once on mount (< 4ms); primitiveUnits="objectBoundingBox" maps 0..1 to exact HTML element bounds
+  pillMapUrl.value = buildBezelDisplacementMap(256, 64, 31, 18);
+  circleMapUrl.value = buildBezelDisplacementMap(128, 128, 63, 30);
+  sidebarMapUrl.value = buildBezelDisplacementMap(256, 512, 22, 18);
 });
 </script>
 
@@ -106,26 +105,28 @@ onMounted(() => {
   <svg
     v-if="pillMapUrl"
     class="liquid-glass-svg-defs"
-    width="0"
-    height="0"
+    width="1"
+    height="1"
     aria-hidden="true"
     focusable="false"
   >
     <defs>
-      <!-- Pill / Capsule Liquid Glass Filter: subtle curved-edge optical refraction + micro dispersion -->
+      <!-- Pill / Capsule Liquid Glass: convex bezel optical refraction + delicate prismatic edge dispersion -->
       <filter
         id="liquid-glass-pill"
-        x="0%"
-        y="0%"
-        width="100%"
-        height="100%"
+        filterUnits="objectBoundingBox"
+        primitiveUnits="objectBoundingBox"
+        x="0"
+        y="0"
+        width="1"
+        height="1"
         color-interpolation-filters="sRGB"
       >
         <feImage
-          x="0%"
-          y="0%"
-          width="100%"
-          height="100%"
+          x="0"
+          y="0"
+          width="1"
+          height="1"
           preserveAspectRatio="none"
           :href="pillMapUrl"
           result="dispMap"
@@ -133,7 +134,7 @@ onMounted(() => {
         <feDisplacementMap
           in="SourceGraphic"
           in2="dispMap"
-          scale="16"
+          scale="0.095"
           xChannelSelector="R"
           yChannelSelector="G"
           result="dispR"
@@ -147,7 +148,7 @@ onMounted(() => {
         <feDisplacementMap
           in="SourceGraphic"
           in2="dispMap"
-          scale="14"
+          scale="0.082"
           xChannelSelector="R"
           yChannelSelector="G"
           result="dispG"
@@ -161,7 +162,7 @@ onMounted(() => {
         <feDisplacementMap
           in="SourceGraphic"
           in2="dispMap"
-          scale="12"
+          scale="0.068"
           xChannelSelector="R"
           yChannelSelector="G"
           result="dispB"
@@ -176,28 +177,59 @@ onMounted(() => {
         <feBlend in="rg" in2="blue" mode="screen" />
       </filter>
 
-      <!-- Panel Liquid Glass Filter: lighter single-pass rim refraction for toast/popover -->
+      <!-- Circular Button Liquid Glass: water-droplet convex rim refraction -->
       <filter
-        id="liquid-glass-panel"
-        x="0%"
-        y="0%"
-        width="100%"
-        height="100%"
+        id="liquid-glass-circle"
+        filterUnits="objectBoundingBox"
+        primitiveUnits="objectBoundingBox"
+        x="0"
+        y="0"
+        width="1"
+        height="1"
         color-interpolation-filters="sRGB"
       >
         <feImage
-          x="0%"
-          y="0%"
-          width="100%"
-          height="100%"
+          x="0"
+          y="0"
+          width="1"
+          height="1"
           preserveAspectRatio="none"
-          :href="panelMapUrl"
+          :href="circleMapUrl"
+          result="circleMap"
+        />
+        <feDisplacementMap
+          in="SourceGraphic"
+          in2="circleMap"
+          scale="0.24"
+          xChannelSelector="R"
+          yChannelSelector="G"
+        />
+      </filter>
+
+      <!-- Floating Sidebar & Popover Liquid Glass: subtle perimeter lens refraction -->
+      <filter
+        id="liquid-glass-panel"
+        filterUnits="objectBoundingBox"
+        primitiveUnits="objectBoundingBox"
+        x="0"
+        y="0"
+        width="1"
+        height="1"
+        color-interpolation-filters="sRGB"
+      >
+        <feImage
+          x="0"
+          y="0"
+          width="1"
+          height="1"
+          preserveAspectRatio="none"
+          :href="sidebarMapUrl"
           result="panelMap"
         />
         <feDisplacementMap
           in="SourceGraphic"
           in2="panelMap"
-          scale="10"
+          scale="0.055"
           xChannelSelector="R"
           yChannelSelector="G"
         />

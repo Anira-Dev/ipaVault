@@ -44,16 +44,18 @@
   --glass-bg: rgba(255, 255, 255, 0.55);
   --glass-border: rgba(255, 255, 255, 0.6);
   --glass-highlight: rgba(255, 255, 255, 0.7);
-  --lg-pill-bg: rgba(255, 255, 255, 0.52);
-  --lg-sidebar-bg: rgba(250, 250, 253, 0.58);
-  --lg-shell-canvas: rgba(242, 242, 247, 0.56);
-  --lg-content-bg: rgba(242, 242, 247, 0.88);
-  --lg-rim-top: rgba(255, 255, 255, 0.92);
-  --lg-rim-bottom: rgba(255, 255, 255, 0.34);
-  --lg-shadow: 0 2px 10px rgba(0, 0, 0, 0.06), 0 10px 28px rgba(0, 0, 0, 0.08);
-  --lg-sheen: rgba(255, 255, 255, 0.58);
-  --scroll-edge-top: rgba(242, 242, 247, 0.86);
-  --scroll-edge-mid: rgba(242, 242, 247, 0.42);
+  --lg-pill-bg: rgba(255, 255, 255, 0.42);
+  --lg-frosted-pill-bg: rgba(255, 255, 255, 0.72);
+  --lg-sidebar-bg: rgba(255, 255, 255, 0.46);
+  --lg-frosted-sidebar-bg: rgba(248, 248, 252, 0.74);
+  --lg-shell-canvas: rgba(242, 242, 247, 0.68);
+  --lg-rim-top: rgba(255, 255, 255, 0.96);
+  --lg-rim-bottom: rgba(255, 255, 255, 0.44);
+  --lg-shadow: 0 4px 16px rgba(0, 0, 0, 0.06), 0 14px 36px rgba(0, 0, 0, 0.08);
+  --lg-liquid-shadow: 0 4px 18px rgba(0, 0, 0, 0.08), 0 16px 40px rgba(0, 0, 0, 0.11);
+  --lg-sheen: rgba(255, 255, 255, 0.68);
+  --scroll-edge-top: rgba(242, 242, 247, 0.78);
+  --scroll-edge-mid: rgba(242, 242, 247, 0.34);
 
   /* Radii & spacing */
   --radius-sm: 10px;
@@ -120,16 +122,18 @@
     --glass-bg: rgba(30, 30, 32, 0.55);
     --glass-border: rgba(255, 255, 255, 0.12);
     --glass-highlight: rgba(255, 255, 255, 0.12);
-    --lg-pill-bg: rgba(38, 38, 42, 0.54);
-    --lg-sidebar-bg: rgba(24, 24, 28, 0.56);
-    --lg-shell-canvas: rgba(12, 12, 14, 0.52);
-    --lg-content-bg: rgba(10, 10, 12, 0.84);
-    --lg-rim-top: rgba(255, 255, 255, 0.34);
-    --lg-rim-bottom: rgba(255, 255, 255, 0.1);
-    --lg-shadow: 0 2px 12px rgba(0, 0, 0, 0.36), 0 12px 32px rgba(0, 0, 0, 0.44);
-    --lg-sheen: rgba(255, 255, 255, 0.18);
-    --scroll-edge-top: rgba(10, 10, 12, 0.84);
-    --scroll-edge-mid: rgba(10, 10, 12, 0.42);
+    --lg-pill-bg: rgba(34, 34, 40, 0.42);
+    --lg-frosted-pill-bg: rgba(36, 36, 40, 0.72);
+    --lg-sidebar-bg: rgba(26, 26, 32, 0.46);
+    --lg-frosted-sidebar-bg: rgba(28, 28, 32, 0.74);
+    --lg-shell-canvas: rgba(12, 12, 16, 0.66);
+    --lg-rim-top: rgba(255, 255, 255, 0.42);
+    --lg-rim-bottom: rgba(255, 255, 255, 0.14);
+    --lg-shadow: 0 4px 16px rgba(0, 0, 0, 0.36), 0 14px 36px rgba(0, 0, 0, 0.44);
+    --lg-liquid-shadow: 0 6px 20px rgba(0, 0, 0, 0.44), 0 18px 44px rgba(0, 0, 0, 0.54);
+    --lg-sheen: rgba(255, 255, 255, 0.24);
+    --scroll-edge-top: rgba(12, 12, 16, 0.78);
+    --scroll-edge-mid: rgba(12, 12, 16, 0.34);
   }
 }
 
@@ -161,16 +165,18 @@
   --glass-bg: rgba(30, 30, 32, 0.55);
   --glass-border: rgba(255, 255, 255, 0.12);
   --glass-highlight: rgba(255, 255, 255, 0.12);
-  --lg-pill-bg: rgba(38, 38, 42, 0.54);
-  --lg-sidebar-bg: rgba(24, 24, 28, 0.56);
-  --lg-shell-canvas: rgba(12, 12, 14, 0.52);
-  --lg-content-bg: rgba(10, 10, 12, 0.84);
-  --lg-rim-top: rgba(255, 255, 255, 0.34);
-  --lg-rim-bottom: rgba(255, 255, 255, 0.1);
-  --lg-shadow: 0 2px 12px rgba(0, 0, 0, 0.36), 0 12px 32px rgba(0, 0, 0, 0.44);
-  --lg-sheen: rgba(255, 255, 255, 0.18);
-  --scroll-edge-top: rgba(10, 10, 12, 0.84);
-  --scroll-edge-mid: rgba(10, 10, 12, 0.42);
+  --lg-pill-bg: rgba(34, 34, 40, 0.42);
+  --lg-frosted-pill-bg: rgba(36, 36, 40, 0.72);
+  --lg-sidebar-bg: rgba(26, 26, 32, 0.46);
+  --lg-frosted-sidebar-bg: rgba(28, 28, 32, 0.74);
+  --lg-shell-canvas: rgba(12, 12, 16, 0.66);
+  --lg-rim-top: rgba(255, 255, 255, 0.42);
+  --lg-rim-bottom: rgba(255, 255, 255, 0.14);
+  --lg-shadow: 0 4px 16px rgba(0, 0, 0, 0.36), 0 14px 36px rgba(0, 0, 0, 0.44);
+  --lg-liquid-shadow: 0 6px 20px rgba(0, 0, 0, 0.44), 0 18px 44px rgba(0, 0, 0, 0.54);
+  --lg-sheen: rgba(255, 255, 255, 0.24);
+  --scroll-edge-top: rgba(12, 12, 16, 0.78);
+  --scroll-edge-mid: rgba(12, 12, 16, 0.34);
 }
 
 /* ---------- Base ---------- */
@@ -204,8 +210,11 @@ body {
 
 .liquid-glass-svg-defs {
   position: fixed;
-  width: 0;
-  height: 0;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
   pointer-events: none;
   overflow: hidden;
 }
@@ -247,51 +256,79 @@ html[data-kb-nav="true"] .segmented button:focus-visible {
   outline-offset: -2px;
 }
 
-/* ---------- Functional Layer: Liquid Glass ---------- */
+/* ---------- Functional Layer: Frosted vs Advanced Liquid Glass ---------- */
 .glass {
   background: var(--glass-bg);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(26px) saturate(165%);
+  backdrop-filter: blur(26px) saturate(165%);
   border: 0.5px solid var(--glass-border);
   box-shadow: inset 0 1px 0 var(--glass-highlight), 0 1px 2px rgba(0, 0, 0, 0.06);
 }
 
+/* Standard Frosted Mode (matte diffused glass, higher fill opacity, zero optical distortion) */
 .glass-pill {
   position: relative;
-  background: var(--lg-pill-bg);
-  -webkit-backdrop-filter: blur(22px) saturate(185%);
-  backdrop-filter: blur(22px) saturate(185%);
+  background: var(--lg-frosted-pill-bg);
+  -webkit-backdrop-filter: blur(26px) saturate(165%);
+  backdrop-filter: blur(26px) saturate(165%);
   border: 0.5px solid var(--glass-border);
   box-shadow:
-    inset 0 1px 0 var(--lg-rim-top),
-    inset 0 -0.5px 0 var(--lg-rim-bottom),
+    inset 0 1px 0 var(--glass-highlight),
     var(--lg-shadow);
   isolation: isolate;
 }
 
 .glass-panel {
-  background: var(--lg-sidebar-bg);
-  -webkit-backdrop-filter: blur(24px) saturate(185%);
-  backdrop-filter: blur(24px) saturate(185%);
+  background: var(--lg-frosted-sidebar-bg);
+  -webkit-backdrop-filter: blur(26px) saturate(165%);
+  backdrop-filter: blur(26px) saturate(165%);
   border: 0.5px solid var(--glass-border);
   box-shadow:
-    inset 0 1px 0 var(--lg-rim-top),
-    0 18px 44px rgba(0, 0, 0, 0.24),
-    0 2px 8px rgba(0, 0, 0, 0.12);
+    inset 0 1px 0 var(--glass-highlight),
+    0 18px 44px rgba(0, 0, 0, 0.22),
+    0 2px 8px rgba(0, 0, 0, 0.1);
 }
 
-/* Advanced Liquid Glass Optical Refraction (Windows WebView2 / Chromium) */
+/* Advanced Liquid Glass Mode: crystal-clear low-blur optical glass + convex bezel refraction + specular rim */
+html[data-glass-mode="liquid"] .glass-pill {
+  background: var(--lg-pill-bg);
+  -webkit-backdrop-filter: blur(6px) saturate(210%) brightness(1.06) contrast(1.04);
+  backdrop-filter: blur(6px) saturate(210%) brightness(1.06) contrast(1.04);
+  box-shadow:
+    inset 0 1.5px 1px var(--lg-rim-top),
+    inset 0 -1px 1px var(--lg-rim-bottom),
+    var(--lg-liquid-shadow);
+}
+
+html[data-glass-mode="liquid"] .sidebar.glass,
+html[data-glass-mode="liquid"] .glass-panel {
+  background: var(--lg-sidebar-bg);
+  -webkit-backdrop-filter: blur(10px) saturate(205%) brightness(1.05);
+  backdrop-filter: blur(10px) saturate(205%) brightness(1.05);
+  box-shadow:
+    inset 0 1.5px 1px var(--lg-rim-top),
+    inset 0 -1px 1px var(--lg-rim-bottom),
+    var(--lg-liquid-shadow);
+}
+
+/* Chromium / WebView2 Optical Bezel Snell Refraction */
 html[data-glass-mode="liquid"][data-liquid-refract="true"] .glass-pill {
-  -webkit-backdrop-filter: blur(12px) url(#liquid-glass-pill) saturate(195%) brightness(1.03);
-  backdrop-filter: blur(12px) url(#liquid-glass-pill) saturate(195%) brightness(1.03);
+  -webkit-backdrop-filter: blur(4px) url(#liquid-glass-pill) saturate(210%) brightness(1.06) contrast(1.04);
+  backdrop-filter: blur(4px) url(#liquid-glass-pill) saturate(210%) brightness(1.06) contrast(1.04);
 }
 
+html[data-glass-mode="liquid"][data-liquid-refract="true"] .glass-pill--icon {
+  -webkit-backdrop-filter: blur(3px) url(#liquid-glass-circle) saturate(215%) brightness(1.06);
+  backdrop-filter: blur(3px) url(#liquid-glass-circle) saturate(215%) brightness(1.06);
+}
+
+html[data-glass-mode="liquid"][data-liquid-refract="true"] .sidebar.glass,
 html[data-glass-mode="liquid"][data-liquid-refract="true"] .glass-panel {
-  -webkit-backdrop-filter: blur(18px) url(#liquid-glass-panel) saturate(185%);
-  backdrop-filter: blur(18px) url(#liquid-glass-panel) saturate(185%);
+  -webkit-backdrop-filter: blur(8px) url(#liquid-glass-panel) saturate(205%) brightness(1.04);
+  backdrop-filter: blur(8px) url(#liquid-glass-panel) saturate(205%) brightness(1.04);
 }
 
-/* Specular directional bevel rim */
+/* Specular directional bevel rim (stronger in liquid mode, subtler in frosted mode) */
 .glass-pill::before,
 .sidebar.glass::before {
   content: "";
@@ -302,7 +339,7 @@ html[data-glass-mode="liquid"][data-liquid-refract="true"] .glass-panel {
   background: linear-gradient(
     145deg,
     var(--lg-rim-top) 0%,
-    rgba(255, 255, 255, 0.12) 38%,
+    rgba(255, 255, 255, 0.12) 36%,
     rgba(255, 255, 255, 0.02) 64%,
     var(--lg-rim-bottom) 100%
   );
@@ -314,16 +351,28 @@ html[data-glass-mode="liquid"][data-liquid-refract="true"] .glass-panel {
   z-index: 2;
 }
 
-/* Subtle interactive pointer sheen gliding along curved glass */
+html[data-glass-mode="liquid"] .glass-pill::before,
+html[data-glass-mode="liquid"] .sidebar.glass::before {
+  padding: 1.25px;
+  background: linear-gradient(
+    140deg,
+    var(--lg-rim-top) 0%,
+    rgba(255, 255, 255, 0.28) 28%,
+    rgba(255, 255, 255, 0.04) 56%,
+    var(--lg-rim-bottom) 100%
+  );
+}
+
+/* Interactive pointer sheen gliding along curved liquid glass */
 .glass-pill::after {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: inherit;
   background: radial-gradient(
-    130px circle at var(--glass-mx, 50%) var(--glass-my, 0%),
+    140px circle at var(--glass-mx, 50%) var(--glass-my, 0%),
     var(--lg-sheen) 0%,
-    transparent 68%
+    transparent 66%
   );
   opacity: 0;
   transition: opacity 0.24s ease-out;
@@ -331,53 +380,52 @@ html[data-glass-mode="liquid"][data-liquid-refract="true"] .glass-panel {
   z-index: 1;
 }
 
-.glass-pill:hover::after {
-  opacity: 0.72;
+html[data-glass-mode="frosted"] .glass-pill::after {
+  display: none;
 }
 
-/* ---------- Desktop Split-View Shell ---------- */
+.glass-pill:hover::after {
+  opacity: 0.85;
+}
+
+/* ---------- Desktop Split-View Shell (Single Seamless Canvas — Zero Shadow Clipping) ---------- */
 .shell {
-  display: grid;
-  grid-template-columns: calc(var(--sidebar-width) + 10px) 1fr;
+  position: relative;
+  display: block;
+  width: 100vw;
   height: 100vh;
   background: var(--bg-grouped);
-  transition: grid-template-columns var(--dur-base) var(--ease-sheet);
+  overflow: hidden;
 }
 
 .shell.shell--native {
   background: var(--lg-shell-canvas);
 }
 
-.shell--sidebar-hidden {
-  grid-template-columns: 0px 1fr;
+/* ---------- Sidebar (Truly Floating Inset Liquid Glass Panel) ---------- */
+.sidebar {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  bottom: 10px;
+  width: var(--sidebar-width);
+  display: flex;
+  flex-direction: column;
+  padding: 0 var(--space-3) var(--space-3);
+  border-radius: 20px;
+  background: var(--lg-frosted-sidebar-bg);
+  border: 0.5px solid var(--glass-border);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    var(--lg-shadow);
+  z-index: 20;
+  transition: transform var(--dur-base) var(--ease-sheet), opacity var(--dur-fast) ease-out;
 }
 
 .shell--sidebar-hidden .sidebar {
+  transform: translateX(calc(-1 * (var(--sidebar-width) + 24px)));
   opacity: 0;
   pointer-events: none;
-  overflow: hidden;
-  margin: 0;
-  border-width: 0;
-  padding-inline: 0;
-}
-
-/* ---------- Sidebar (Floating Inset Liquid Glass) ---------- */
-.sidebar {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  height: calc(100vh - 20px);
-  margin: 10px 0 10px 10px;
-  padding: 0 var(--space-3) var(--space-3);
-  border-radius: 18px;
-  background: var(--lg-sidebar-bg);
-  border: 0.5px solid var(--glass-border);
-  box-shadow:
-    inset 0 1px 0 var(--lg-rim-top),
-    inset 0 -0.5px 0 var(--lg-rim-bottom),
-    var(--lg-shadow);
-  z-index: 12;
-  transition: opacity var(--dur-fast) ease-out, margin var(--dur-base) var(--ease-sheet);
 }
 
 .sidebar__drag {
@@ -554,13 +602,14 @@ html[data-glass-mode="liquid"][data-liquid-refract="true"] .glass-panel {
   text-overflow: ellipsis;
 }
 
-/* ---------- Main Content Pane ---------- */
+/* ---------- Main Content Pane (Full-Window Seamless Canvas Beneath Floating Sidebar & Toolbar) ---------- */
 .main {
+  position: absolute;
+  inset: 0;
   min-width: 0;
   height: 100vh;
-  position: relative;
   overflow: hidden;
-  background: var(--lg-content-bg);
+  background: transparent;
 }
 
 /* Scroll Edge Effect: soft progressive feather where scrolled content meets floating glass toolbar */
@@ -588,7 +637,7 @@ html[data-glass-mode="liquid"][data-liquid-refract="true"] .glass-panel {
 .toolbar {
   position: absolute;
   top: 0;
-  left: 0;
+  left: calc(var(--sidebar-width) + 22px);
   right: 0;
   z-index: 14;
   height: 60px;
@@ -596,11 +645,17 @@ html[data-glass-mode="liquid"][data-liquid-refract="true"] .glass-panel {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: 10px var(--space-5) 0;
+  padding: 10px var(--space-5) 0 12px;
   background: transparent;
   border: 0;
   --wails-draggable: drag;
   -webkit-app-region: drag;
+  transition: left var(--dur-base) var(--ease-sheet);
+}
+
+.shell--sidebar-hidden .toolbar {
+  left: 0;
+  padding-left: var(--space-5);
 }
 
 .platform-darwin .shell--sidebar-hidden .toolbar {
@@ -889,13 +944,16 @@ input[type="search"]::-webkit-search-results-decoration {
   width: 38px;
   height: 38px;
   border-radius: 50%;
-  background: var(--lg-pill-bg);
+  background: var(--lg-frosted-pill-bg);
   border: 0.5px solid var(--glass-border);
 }
 
-.icon-btn.glass-pill--icon:hover {
+html[data-glass-mode="liquid"] .icon-btn.glass-pill--icon {
   background: var(--lg-pill-bg);
-  filter: brightness(1.04);
+}
+
+.icon-btn.glass-pill--icon:hover {
+  filter: brightness(1.06);
 }
 
 /* ---------- Content Scroll Area (Full-Height Scroll-Through Beneath Floating Glass) ---------- */
@@ -904,7 +962,12 @@ input[type="search"]::-webkit-search-results-decoration {
   inset: 0;
   overflow-y: auto;
   overscroll-behavior: none;
-  padding: 74px var(--space-6) var(--space-8);
+  padding: 74px var(--space-6) var(--space-8) calc(var(--sidebar-width) + 34px);
+  transition: padding-left var(--dur-base) var(--ease-sheet);
+}
+
+.shell--sidebar-hidden .content {
+  padding-left: var(--space-6);
 }
 
 .content__inner {
@@ -1670,6 +1733,11 @@ input[type="search"]::-webkit-search-results-decoration {
   .sidebar {
     display: none;
   }
+  .toolbar,
+  html[data-glass-mode="solid"] .toolbar {
+    left: 0;
+    padding-left: var(--space-4);
+  }
   .tabbar {
     position: fixed;
     left: 50%;
@@ -1700,7 +1768,10 @@ input[type="search"]::-webkit-search-results-decoration {
   .tabbar__tab[aria-current="page"] {
     color: var(--accent-text);
   }
-  .content {
+  .content,
+  html[data-glass-mode="solid"] .content {
+    padding-left: var(--space-4);
+    padding-right: var(--space-4);
     padding-bottom: 88px;
   }
 }
@@ -1708,12 +1779,7 @@ input[type="search"]::-webkit-search-results-decoration {
 /* ---------- Glass Mode Overrides (Settings -> Appearance Material) ---------- */
 html[data-glass-mode="solid"] .shell,
 html[data-glass-mode="solid"] .shell.shell--native {
-  grid-template-columns: var(--sidebar-width) 1fr;
   background: var(--bg-grouped);
-}
-
-html[data-glass-mode="solid"] .shell--sidebar-hidden {
-  grid-template-columns: 0px 1fr;
 }
 
 html[data-glass-mode="solid"] .main {
@@ -1725,8 +1791,9 @@ html[data-glass-mode="solid"] .scroll-edge-top {
 }
 
 html[data-glass-mode="solid"] .sidebar {
-  height: 100vh;
-  margin: 0;
+  top: 0;
+  left: 0;
+  bottom: 0;
   border-radius: 0;
   background: var(--bg-elevated);
   -webkit-backdrop-filter: none;
@@ -1737,14 +1804,24 @@ html[data-glass-mode="solid"] .sidebar {
 }
 
 html[data-glass-mode="solid"] .toolbar {
+  left: var(--sidebar-width);
   height: var(--toolbar-height);
   padding: 0 var(--space-4);
   background: var(--bg-elevated);
   border-bottom: 0.5px solid var(--separator);
 }
 
+html[data-glass-mode="solid"] .shell--sidebar-hidden .toolbar {
+  left: 0;
+}
+
 html[data-glass-mode="solid"] .content {
   padding-top: calc(var(--toolbar-height) + var(--space-5));
+  padding-left: calc(var(--sidebar-width) + var(--space-6));
+}
+
+html[data-glass-mode="solid"] .shell--sidebar-hidden .content {
+  padding-left: var(--space-6);
 }
 
 html[data-glass-mode="solid"] .glass-pill,
