@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	github.com/avast/retry-go v3.0.0+incompatible
-	github.com/blacktop/go-macho v1.1.302
+	github.com/blacktop/go-macho v1.1.282
 	github.com/byteness/keyring v1.16.5
 	github.com/danielpaulus/go-ios v1.3.2
 	github.com/google/uuid v1.6.0
@@ -37,14 +37,14 @@ require (
 	github.com/clipperhouse/uax29/v2 v2.4.0 // indirect
 	github.com/coder/websocket v1.8.14 // indirect
 	github.com/danieljoos/wincred v1.2.3 // indirect
-	github.com/deploymenttheory/go-macos-pkg v0.8.0 // indirect
+	github.com/deploymenttheory/go-macos-pkg v0.7.2 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/dvsekhvalnov/jose2go v1.15.0 // indirect
 	github.com/dylibso/observe-sdk/go v0.0.0-20240828172851-9145d8ad07e1 // indirect
 	github.com/ebitengine/purego v0.11.3 // indirect
 	github.com/extism/go-sdk v1.7.1 // indirect
 	github.com/fatih/color v1.19.0 // indirect
-	github.com/go-compressions/lzfse v0.5.0 // indirect
+	github.com/go-compressions/lzfse v0.3.0 // indirect
 	github.com/go-ole/go-ole v1.3.0 // indirect
 	github.com/gobwas/glob v1.1.0 // indirect
 	github.com/godbus/dbus/v5 v5.2.4 // indirect

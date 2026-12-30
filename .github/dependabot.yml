@@ -7,6 +7,14 @@ updates:
     schedule:
       interval: "monthly"
     open-pull-requests-limit: 3
+    ignore:
+      # Upstream majd/ipatool pins exact byte-length & SHA-256 digests for Mach-O
+      # binaries exported from macOS restore images; upgrading go-macho changes
+      # MachO.Export() layout and breaks first-time Apple login on fresh machines.
+      - dependency-name: "github.com/blacktop/go-macho"
+      - dependency-name: "github.com/majd/go-apfs"
+      - dependency-name: "github.com/go-compressions/lzfse"
+      - dependency-name: "github.com/deploymenttheory/go-macos-pkg"
     groups:
       go-dependencies:
         patterns:

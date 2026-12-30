@@ -4,14 +4,14 @@ go 1.27.5
 
 require (
 	github.com/avast/retry-go v3.0.0+incompatible
-	github.com/blacktop/go-macho v1.1.302
+	github.com/blacktop/go-macho v1.1.282
 	github.com/bodgit/sevenzip v1.6.5
 	github.com/byteness/go-keychain v0.2.0
 	github.com/byteness/go-libsecret v0.0.0-20261025202909-3bd6b3d4cee4
 	github.com/byteness/keyring v1.16.5
-	github.com/deploymenttheory/go-macos-pkg v0.8.0
+	github.com/deploymenttheory/go-macos-pkg v0.7.2
 	github.com/ebitengine/purego v0.11.3
-	github.com/go-compressions/lzfse v0.5.0
+	github.com/go-compressions/lzfse v0.3.0
 	github.com/godbus/dbus/v5 v5.2.4
 	github.com/juju/persistent-cookiejar v1.0.0
 	github.com/klauspost/compress v1.21.0
