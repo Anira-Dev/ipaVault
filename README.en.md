@@ -128,13 +128,19 @@ go build -o ipatool .
 
 ## Changelog
 
-### `v1.1.6` (2026-12-29) — Bookmark Size, Install Progress Badge & Security Hardening
+### `v1.1.7` (2026-12-30) — Upstream `ipatool v2.8.3` Sync & Standard MIT License
+- **Merged upstream `majd/ipatool v2.8.3`**:
+  - Serializes Anisette / AMD / kbsync authentication state updates across processes via `auth.lock` + mutex, wired up with per-account `StateDirectory` in the desktop GUI;
+  - Uses an HTML tokenizer to extract clean, readable messages from Apple gateway error pages.
+- **Switched to standard MIT License**: Unified the repository under standard MIT and removed the redundant upstream license file.
+
+<details>
+<summary>View earlier releases (v1.0.0 – v1.1.6)</summary>
+
+#### `v1.1.6` (2026-12-29) — Bookmark Size, Install Progress Badge & Security Hardening
 - **Package size in Version Bookmarks**: Bookmarks now record and display exact package sizes (e.g. `240 MB`) alongside the platform badge, and existing bookmarks automatically backfill missing sizes concurrently in the background (persisted and included in backups).
 - **Live install progress on sidebar Devices item**: Displays a real-time percentage badge next to **Devices** in the sidebar while an `.ipa` installation is running (auto-hides once finished).
 - **Security hardening & dependency updates**: Resolved CodeQL alerts (strict anchored pre-compiled allowlist + redirect validation for `/_icon`, hostname parsing in `AppIcon`, per-installation salted PBKDF2-HMAC-SHA256 cache keys), upgraded frontend build to Vite 8 (`0` prod npm vulnerabilities), updated `SECURITY.md`, and tuned Dependabot to monthly low-noise updates.
-
-<details>
-<summary>View earlier releases (v1.0.0 – v1.1.5)</summary>
 
 #### `v1.1.5` (2026-12-28) — `.ipa` File Association & Real Local Bundle Icons
 - **`.ipa` file association (Single Instance)**: Registered automatically by the Windows NSIS installer (cleaned up on uninstall) and macOS `Info.plist`, plus a no-admin 1-click toggle in Settings for Windows portable builds. Double-clicking any `.ipa` opens **Package Details** in the single running ipaVault instance.
