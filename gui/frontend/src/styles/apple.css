@@ -48,12 +48,15 @@
   --lg-frosted-pill-bg: rgba(255, 255, 255, 0.72);
   --lg-sidebar-bg: rgba(255, 255, 255, 0.46);
   --lg-frosted-sidebar-bg: rgba(248, 248, 252, 0.74);
-  --lg-sheet-bg: rgba(246, 247, 252, 0.58);
-  --lg-frosted-sheet-bg: rgba(244, 244, 249, 0.8);
-  --lg-sheet-bar-bg: rgba(255, 255, 255, 0.34);
-  --lg-sheet-card-bg: rgba(255, 255, 255, 0.78);
-  --lg-sheet-card-border: rgba(255, 255, 255, 0.68);
-  --lg-active-nav-bg: rgba(255, 255, 255, 0.66);
+  --lg-sheet-bg: rgba(252, 252, 255, 0.78);
+  --lg-frosted-sheet-bg: rgba(250, 250, 254, 0.86);
+  --lg-sheet-bar-bg: rgba(255, 255, 255, 0.44);
+  --lg-sheet-card-bg: rgba(255, 255, 255, 0.84);
+  --lg-sheet-card-border: rgba(0, 0, 0, 0.06);
+  --lg-active-nav-bg: rgba(0, 122, 255, 0.12);
+  --lg-active-nav-border: rgba(0, 122, 255, 0.18);
+  --card-border: rgba(0, 0, 0, 0.08);
+  --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 14px rgba(0, 0, 0, 0.03);
   --lg-shell-canvas: rgba(242, 242, 247, 0.68);
   --lg-rim-top: rgba(255, 255, 255, 0.96);
   --lg-rim-bottom: rgba(255, 255, 255, 0.44);
@@ -132,12 +135,15 @@
     --lg-frosted-pill-bg: rgba(36, 36, 40, 0.72);
     --lg-sidebar-bg: rgba(26, 26, 32, 0.46);
     --lg-frosted-sidebar-bg: rgba(28, 28, 32, 0.74);
-    --lg-sheet-bg: rgba(24, 24, 30, 0.6);
-    --lg-frosted-sheet-bg: rgba(26, 26, 30, 0.82);
+    --lg-sheet-bg: rgba(30, 30, 36, 0.74);
+    --lg-frosted-sheet-bg: rgba(28, 28, 34, 0.86);
     --lg-sheet-bar-bg: rgba(255, 255, 255, 0.05);
-    --lg-sheet-card-bg: rgba(34, 34, 40, 0.74);
-    --lg-sheet-card-border: rgba(255, 255, 255, 0.12);
-    --lg-active-nav-bg: rgba(255, 255, 255, 0.15);
+    --lg-sheet-card-bg: rgba(40, 40, 46, 0.8);
+    --lg-sheet-card-border: rgba(255, 255, 255, 0.1);
+    --lg-active-nav-bg: rgba(10, 132, 255, 0.22);
+    --lg-active-nav-border: rgba(10, 132, 255, 0.28);
+    --card-border: rgba(255, 255, 255, 0.09);
+    --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.24), 0 6px 18px rgba(0, 0, 0, 0.22);
     --lg-shell-canvas: rgba(12, 12, 16, 0.66);
     --lg-rim-top: rgba(255, 255, 255, 0.42);
     --lg-rim-bottom: rgba(255, 255, 255, 0.14);
@@ -181,12 +187,15 @@
   --lg-frosted-pill-bg: rgba(36, 36, 40, 0.72);
   --lg-sidebar-bg: rgba(26, 26, 32, 0.46);
   --lg-frosted-sidebar-bg: rgba(28, 28, 32, 0.74);
-  --lg-sheet-bg: rgba(24, 24, 30, 0.6);
-  --lg-frosted-sheet-bg: rgba(26, 26, 30, 0.82);
+  --lg-sheet-bg: rgba(30, 30, 36, 0.74);
+  --lg-frosted-sheet-bg: rgba(28, 28, 34, 0.86);
   --lg-sheet-bar-bg: rgba(255, 255, 255, 0.05);
-  --lg-sheet-card-bg: rgba(34, 34, 40, 0.74);
-  --lg-sheet-card-border: rgba(255, 255, 255, 0.12);
-  --lg-active-nav-bg: rgba(255, 255, 255, 0.15);
+  --lg-sheet-card-bg: rgba(40, 40, 46, 0.8);
+  --lg-sheet-card-border: rgba(255, 255, 255, 0.1);
+  --lg-active-nav-bg: rgba(10, 132, 255, 0.22);
+  --lg-active-nav-border: rgba(10, 132, 255, 0.28);
+  --card-border: rgba(255, 255, 255, 0.09);
+  --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.24), 0 6px 18px rgba(0, 0, 0, 0.22);
   --lg-shell-canvas: rgba(12, 12, 16, 0.66);
   --lg-rim-top: rgba(255, 255, 255, 0.42);
   --lg-rim-bottom: rgba(255, 255, 255, 0.14);
@@ -395,9 +404,11 @@ html[data-glass-mode="liquid"] .tabbar::before {
 }
 
 /* Liquid Glass active sidebar row & segmented thumb lift */
-html[data-glass-mode="liquid"] .sidebar__item[aria-current="page"] {
+html[data-glass-mode="liquid"] .sidebar__item[aria-current="page"],
+html[data-glass-mode="frosted"] .sidebar__item[aria-current="page"] {
   background: var(--lg-active-nav-bg);
-  box-shadow: inset 0 1px 0 var(--lg-rim-top), 0 1px 4px rgba(0, 0, 0, 0.06);
+  border: 0.5px solid var(--lg-active-nav-border);
+  box-shadow: inset 0 1px 0 var(--lg-rim-top), 0 1px 4px rgba(0, 0, 0, 0.05);
 }
 
 html[data-glass-mode="liquid"] .segmented button[aria-pressed="true"] {
@@ -470,7 +481,8 @@ html[data-glass-mode="frosted"] .glass-pill::after {
 }
 
 .sidebar__drag {
-  height: 44px;
+  height: 48px;
+  padding-top: 2px;
   display: flex;
   align-items: center;
   padding: 0 var(--space-2);
@@ -770,18 +782,12 @@ html[data-glass-mode="frosted"] .glass-pill::after {
   padding: 0 14px 0 4px;
   border-radius: var(--radius-pill);
   gap: 4px;
+  transition: padding var(--dur-fast) var(--ease-sheet), gap var(--dur-fast) var(--ease-sheet);
 }
 
-.icon-btn--pill {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-}
-
-.glass-pill--icon {
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
+.toolbar__left.glass-pill.toolbar__left--compact {
+  padding: 0 4px;
+  gap: 0;
 }
 
 .toolbar__title {
@@ -790,6 +796,20 @@ html[data-glass-mode="frosted"] .glass-pill::after {
   font-weight: 600;
   letter-spacing: -0.01em;
   white-space: nowrap;
+  max-width: 180px;
+  overflow: hidden;
+  opacity: 1;
+  transition: max-width var(--dur-fast) var(--ease-sheet), opacity var(--dur-fast) ease-out;
+}
+
+.toolbar__title--hidden {
+  max-width: 0;
+  opacity: 0;
+}
+
+html[data-glass-mode="solid"] .toolbar__title--hidden {
+  max-width: 180px;
+  opacity: 1;
 }
 
 .toolbar__search {
@@ -910,9 +930,10 @@ input[type="search"]::-webkit-search-results-decoration {
   gap: 6px;
   min-height: 30px;
   padding: 0 8px 0 12px;
-  border: 0.5px solid var(--separator);
+  border: 0.5px solid var(--card-border);
   border-radius: var(--radius-pill);
-  background: var(--bg-cell);
+  background: var(--lg-sheet-card-bg);
+  box-shadow: var(--card-shadow);
   color: var(--label);
   font: 500 var(--text-footnote) / 1 var(--font);
 }
@@ -995,6 +1016,54 @@ html[data-glass-mode="liquid"] .icon-btn.glass-pill--icon {
 
 .icon-btn.glass-pill--icon:hover {
   filter: brightness(1.06);
+}
+
+.icon-btn.icon-btn--surface {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--fill-2);
+  color: var(--accent-text);
+}
+
+.icon-btn.icon-btn--surface:hover {
+  background: var(--fill);
+}
+
+/* Inline Apple-style Pill Search Input (Purchases Library) */
+.inline-search {
+  position: relative;
+  max-width: 440px;
+}
+
+.inline-search__input {
+  width: 100%;
+  height: 36px;
+  padding: 0 34px 0 36px;
+  border: 0.5px solid var(--card-border);
+  border-radius: var(--radius-pill);
+  background: var(--lg-sheet-card-bg);
+  box-shadow: var(--card-shadow);
+  color: var(--label);
+  font: 400 var(--text-subhead) / 1 var(--font);
+}
+
+.inline-search__input::placeholder {
+  color: var(--placeholder);
+}
+
+.inline-search__input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+}
+
+.segmented--full {
+  display: flex;
+  width: 100%;
+}
+
+.segmented--full button {
+  flex: 1;
 }
 
 /* ---------- Content Scroll Area (Full-Height Scroll-Through Beneath Floating Glass) ---------- */
@@ -1192,10 +1261,11 @@ html[data-glass-mode="liquid"] .icon-btn.glass-pill--icon {
   padding: var(--space-3) var(--space-4);
   background: var(--bg-cell);
   border-radius: var(--radius-md);
-  border: 0.5px solid var(--separator);
+  border: 0.5px solid var(--card-border);
+  box-shadow: var(--card-shadow);
   cursor: pointer;
   text-align: left;
-  transition: background var(--dur-fast) ease-out, border-color var(--dur-fast) ease-out;
+  transition: background var(--dur-fast) ease-out, border-color var(--dur-fast) ease-out, box-shadow var(--dur-fast) ease-out;
 }
 
 .app-card:hover {
@@ -1324,7 +1394,8 @@ html[data-glass-mode="liquid"] .icon-btn.glass-pill--icon {
   margin: 0 0 var(--space-5);
   background: var(--bg-cell);
   border-radius: var(--radius-md);
-  border: 0.5px solid var(--separator);
+  border: 0.5px solid var(--card-border);
+  box-shadow: var(--card-shadow);
   overflow: hidden;
 }
 
@@ -1496,14 +1567,20 @@ html[data-glass-mode="liquid"] .icon-btn.glass-pill--icon {
   position: fixed;
   inset: 0;
   z-index: 40;
-  background: rgba(0, 0, 0, 0.24);
-  -webkit-backdrop-filter: blur(4px);
-  backdrop-filter: blur(4px);
+  background: rgba(0, 0, 0, 0.16);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: var(--space-5);
   animation: fade-in var(--dur-fast) ease-out;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .sheet-backdrop {
+    background: rgba(0, 0, 0, 0.42);
+  }
 }
 
 .sheet-backdrop--inspector {
@@ -1654,7 +1731,8 @@ html[data-glass-mode="liquid"] .sheet {
   padding: 56px var(--space-6);
   background: var(--bg-cell);
   border-radius: var(--radius-lg);
-  border: 0.5px solid var(--separator);
+  border: 0.5px solid var(--card-border);
+  box-shadow: var(--card-shadow);
 }
 
 .empty-state__icon {
@@ -1677,7 +1755,7 @@ html[data-glass-mode="liquid"] .sheet {
 
 .empty-state__desc {
   margin: 0 0 var(--space-5);
-  max-width: 420px;
+  max-width: 480px;
   font-size: var(--text-subhead);
   color: var(--label-2);
 }
@@ -1691,13 +1769,14 @@ html[data-glass-mode="liquid"] .sheet {
 
 .chip {
   min-height: 30px;
-  padding: 0 12px;
-  border: 0.5px solid var(--separator);
+  padding: 0 13px;
+  border: 0.5px solid var(--card-border);
   border-radius: var(--radius-pill);
   background: var(--bg-grouped);
   color: var(--label);
   font: 500 var(--text-footnote) / 1 var(--font);
   cursor: pointer;
+  transition: border-color var(--dur-fast) ease-out, color var(--dur-fast) ease-out, background var(--dur-fast) ease-out;
 }
 
 .chip:hover {

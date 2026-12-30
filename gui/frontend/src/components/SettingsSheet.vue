@@ -305,7 +305,7 @@ async function handleImportBackup() {
       <div class="sheet__body">
         <div class="list-section-header">{{ t('settings.languageSection') }}</div>
         <div class="list" style="padding: 12px 14px">
-          <div class="segmented" role="group" :aria-label="t('settings.languageSection')">
+          <div class="segmented segmented--full" role="group" :aria-label="t('settings.languageSection')">
             <button
               v-for="opt in languageOptions"
               :key="opt.value"
@@ -320,7 +320,7 @@ async function handleImportBackup() {
 
         <div class="list-section-header">{{ t('settings.glassSection') }}</div>
         <div class="list" style="padding: 12px 14px; display: flex; flex-direction: column; gap: 8px">
-          <div class="segmented" role="group" :aria-label="t('settings.glassSection')">
+          <div class="segmented segmented--full" role="group" :aria-label="t('settings.glassSection')">
             <button
               v-for="opt in glassModeOptions"
               :key="opt.value"

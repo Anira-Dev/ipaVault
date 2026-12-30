@@ -89,6 +89,13 @@ const hostPlatform = ref<'darwin' | 'windows' | 'linux'>('darwin');
 const isMaximised = ref(false);
 const sidebarOpen = ref(true);
 const activeTab = ref<NavTab>('search');
+const contentScrolled = ref(false);
+const contentScrollRef = ref<HTMLElement | null>(null);
+
+function handleContentScroll(e: Event) {
+  const el = e.target as HTMLElement | null;
+  contentScrolled.value = Boolean(el && el.scrollTop > 36);
+}
 
 const settings = ref<AppSettings>({
   ipatoolPath: '',
@@ -1434,6 +1441,10 @@ watch(locale, (nextLocale) => {
 });
 
 watch(activeTab, (next) => {
+  contentScrolled.value = false;
+  if (contentScrollRef.value) {
+    contentScrollRef.value.scrollTop = 0;
+  }
   if (next === 'purchases' && purchases.value.length === 0) {
     void loadPurchases(1);
   } else if (next === 'bookmarks' && isNative) {
@@ -1604,6 +1615,7 @@ watch(platform, () => {
       <header class="toolbar" @dblclick="handleToolbarDblClick">
         <div
           class="toolbar__left glass-pill"
+          :class="{ 'toolbar__left--compact': !contentScrolled }"
           @pointermove="handleGlassPointerMove"
           @pointerleave="handleGlassPointerLeave"
         >
@@ -1616,7 +1628,9 @@ watch(platform, () => {
           >
             <PanelLeft :size="17" />
           </button>
-          <h1 class="toolbar__title">{{ viewTitle }}</h1>
+          <h1 class="toolbar__title" :class="{ 'toolbar__title--hidden': !contentScrolled }">
+            {{ viewTitle }}
+          </h1>
         </div>
 
         <div class="toolbar__right">
@@ -1736,7 +1750,7 @@ watch(platform, () => {
       </header>
 
       <!-- Opaque Content Layer -->
-      <main class="content">
+      <main ref="contentScrollRef" class="content" @scroll.passive="handleContentScroll">
         <div class="content__inner">
           <!-- Non-intrusive In-App Update Banner -->
           <div
@@ -2028,24 +2042,24 @@ watch(platform, () => {
                 </div>
                 <button
                   type="button"
-                  class="icon-btn"
+                  class="icon-btn icon-btn--surface"
                   :aria-label="t('purchases.refresh')"
+                  :title="t('purchases.refresh')"
                   :disabled="loadingPurchases"
                   @click="loadPurchases(1, true)"
                 >
-                  <RefreshCw :size="16" :class="{ spin: loadingPurchases }" />
+                  <RefreshCw :size="15" :class="{ spin: loadingPurchases }" />
                 </button>
               </div>
             </div>
 
             <div style="margin-bottom: 16px">
-              <div style="position: relative; max-width: 440px">
+              <div class="inline-search">
                 <Search :size="15" class="toolbar__search-icon" style="top: 50%; transform: translateY(-50%)" />
                 <input
                   v-model="purchasesQuery"
                   type="search"
-                  class="field"
-                  style="padding-left: 34px; padding-right: 34px; min-height: 36px"
+                  class="inline-search__input"
                   :placeholder="t('purchases.searchPlaceholder')"
                   :aria-label="t('purchases.searchPlaceholder')"
                   @input="handlePurchasesQueryInput"
@@ -2839,7 +2853,7 @@ watch(platform, () => {
                     @click="handlePickLocalIPA"
                   >
                     <Upload :size="14" />
-                    {{ t('devices.installLocal') }}
+                    {{ t('downloads.installToDevice') }}
                   </button>
                 </div>
               </div>
@@ -2858,7 +2872,11 @@ watch(platform, () => {
               </button>
             </div>
 
-            <div v-if="installs.length === 0" class="list" style="padding: 18px; color: var(--label-2); font-size: var(--text-subhead)">
+            <div
+              v-if="installs.length === 0"
+              class="list"
+              style="padding: 28px 18px; text-align: center; color: var(--label-2); font-size: var(--text-subhead)"
+            >
               {{ t('devices.noInstalls') }}
             </div>
 
