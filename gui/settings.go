@@ -16,10 +16,10 @@ const (
 
 func normalizeGlassMode(mode string) string {
 	switch mode {
-	case GlassModeFrosted, GlassModeSolid:
+	case GlassModeLiquid, GlassModeFrosted, GlassModeSolid:
 		return mode
 	default:
-		return GlassModeLiquid
+		return GlassModeSolid
 	}
 }
 
@@ -58,7 +58,7 @@ func defaultSettings() AppSettings {
 		StripMetadataOnDownload:  false,
 		AutoCheckUpdates:         true,
 		CloseToTray:              false,
-		GlassMode:                GlassModeLiquid,
+		GlassMode:                GlassModeSolid,
 		ProxyMode:                ProxyModeDirect,
 		ProxyURL:                 "",
 		VersionSources:           defaultVersionSources(),

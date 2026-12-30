@@ -92,14 +92,14 @@ const newSourceName = ref('');
 const newSourceUrl = ref('');
 
 const proxyMode = computed<ProxyMode>(() => props.settings.proxyMode || 'direct');
-const glassMode = computed<GlassMode>(() => props.settings.glassMode || 'liquid');
+const glassMode = computed<GlassMode>(() => props.settings.glassMode || 'solid');
 const glassModeOptions: Array<{
   value: GlassMode;
-  labelKey: 'settings.glassModeLiquid' | 'settings.glassModeFrosted' | 'settings.glassModeSolid';
+  labelKey: 'settings.glassModeSolid' | 'settings.glassModeFrosted' | 'settings.glassModeLiquid';
 }> = [
-  { value: 'liquid', labelKey: 'settings.glassModeLiquid' },
-  { value: 'frosted', labelKey: 'settings.glassModeFrosted' },
   { value: 'solid', labelKey: 'settings.glassModeSolid' },
+  { value: 'frosted', labelKey: 'settings.glassModeFrosted' },
+  { value: 'liquid', labelKey: 'settings.glassModeLiquid' },
 ];
 const glassModeDesc = computed(() => {
   if (glassMode.value === 'frosted') return t('settings.glassModeFrostedDesc');

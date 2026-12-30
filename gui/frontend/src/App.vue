@@ -104,7 +104,7 @@ const settings = ref<AppSettings>({
   stripMetadataOnDownload: false,
   autoCheckUpdates: true,
   closeToTray: false,
-  glassMode: 'liquid',
+  glassMode: 'solid',
   proxyMode: 'direct',
   proxyUrl: '',
 });
@@ -1404,7 +1404,7 @@ onBeforeUnmount(() => {
 watch(
   () => settings.value.glassMode,
   (mode) => {
-    const resolved = mode === 'frosted' || mode === 'solid' ? mode : 'liquid';
+    const resolved = mode === 'liquid' || mode === 'frosted' || mode === 'solid' ? mode : 'solid';
     document.documentElement.dataset.glassMode = resolved;
   },
   { immediate: true },

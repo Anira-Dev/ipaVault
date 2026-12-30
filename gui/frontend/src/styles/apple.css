@@ -1762,10 +1762,35 @@ html[data-glass-mode="solid"] .sidebar.glass::before {
 }
 
 html[data-glass-mode="solid"] .toolbar__left.glass-pill,
-html[data-glass-mode="solid"] .glass-pill--icon,
+html[data-glass-mode="solid"] .icon-btn.glass-pill--icon,
 html[data-glass-mode="solid"] .window-controls.glass-pill {
   background: transparent;
   border: 0;
+  height: auto;
+  padding: 0;
+}
+
+html[data-glass-mode="solid"] .icon-btn.glass-pill--icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+}
+
+html[data-glass-mode="solid"] .icon-btn.glass-pill--icon:hover {
+  background: var(--fill-2);
+  filter: none;
+}
+
+html[data-glass-mode="solid"] .window-controls.glass-pill {
+  margin-left: 6px;
+  padding-left: 8px;
+  border-left: 0.5px solid var(--separator);
+  border-radius: 0;
+}
+
+html[data-glass-mode="solid"] .win-btn {
+  height: 28px;
+  border-radius: 7px;
 }
 
 html[data-glass-mode="solid"] .toolbar__search.glass-pill {
