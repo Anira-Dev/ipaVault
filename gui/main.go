@@ -155,7 +155,7 @@ func main() {
 			Backdrop: application.MacBackdropTranslucent,
 		},
 		Windows: application.WindowsWindow{
-			BackdropType:        application.Mica,
+			BackdropType:        application.Acrylic,
 			Theme:               application.SystemDefault,
 			DisableMenu:         true,
 			EnableSwipeGestures: false,

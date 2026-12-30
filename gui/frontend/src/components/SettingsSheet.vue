@@ -10,6 +10,7 @@ import {
   type AppSettings,
   type BackupImportResult,
   type FileAssociationStatus,
+  type GlassMode,
   type LanguagePreference,
   type Platform,
   type ProxyMode,
@@ -91,6 +92,20 @@ const newSourceName = ref('');
 const newSourceUrl = ref('');
 
 const proxyMode = computed<ProxyMode>(() => props.settings.proxyMode || 'direct');
+const glassMode = computed<GlassMode>(() => props.settings.glassMode || 'solid');
+const glassModeOptions: Array<{
+  value: GlassMode;
+  labelKey: 'settings.glassModeSolid' | 'settings.glassModeFrosted' | 'settings.glassModeLiquid';
+}> = [
+  { value: 'solid', labelKey: 'settings.glassModeSolid' },
+  { value: 'frosted', labelKey: 'settings.glassModeFrosted' },
+  { value: 'liquid', labelKey: 'settings.glassModeLiquid' },
+];
+const glassModeDesc = computed(() => {
+  if (glassMode.value === 'frosted') return t('settings.glassModeFrostedDesc');
+  if (glassMode.value === 'solid') return t('settings.glassModeSolidDesc');
+  return t('settings.glassModeLiquidDesc');
+});
 const proxyModeOptions: Array<{
   value: ProxyMode;
   labelKey: 'settings.proxyModeDirect' | 'settings.proxyModeSystem' | 'settings.proxyModeCustom';
@@ -290,7 +305,7 @@ async function handleImportBackup() {
       <div class="sheet__body">
         <div class="list-section-header">{{ t('settings.languageSection') }}</div>
         <div class="list" style="padding: 12px 14px">
-          <div class="segmented" role="group" :aria-label="t('settings.languageSection')">
+          <div class="segmented segmented--full" role="group" :aria-label="t('settings.languageSection')">
             <button
               v-for="opt in languageOptions"
               :key="opt.value"
@@ -300,6 +315,24 @@ async function handleImportBackup() {
             >
               {{ t(opt.labelKey) }}
             </button>
+          </div>
+        </div>
+
+        <div class="list-section-header">{{ t('settings.glassSection') }}</div>
+        <div class="list" style="padding: 12px 14px; display: flex; flex-direction: column; gap: 8px">
+          <div class="segmented segmented--full" role="group" :aria-label="t('settings.glassSection')">
+            <button
+              v-for="opt in glassModeOptions"
+              :key="opt.value"
+              type="button"
+              :aria-pressed="glassMode === opt.value"
+              @click="emit('updateSettings', { glassMode: opt.value })"
+            >
+              {{ t(opt.labelKey) }}
+            </button>
+          </div>
+          <div class="list-row__subtitle" style="margin: 0; line-height: 1.45">
+            {{ glassModeDesc }}
           </div>
         </div>
 

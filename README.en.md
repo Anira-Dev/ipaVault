@@ -26,17 +26,22 @@
 
 ## Screenshots
 
+> Screenshots automatically adapt to your Light / Dark theme (captured with *Settings → Appearance Material → Liquid Glass*).
+
 <p align="center">
-  <img src="./docs/screenshots/01-purchases.jpg" alt="Purchased Apps Library & Privacy Mode" width="100%" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/01-purchases-dark.jpg" />
+    <img src="./docs/screenshots/01-purchases-light.jpg" alt="Purchased Apps Library & Privacy Mode" width="100%" />
+  </picture>
 </p>
 
-| App Details & Version History | App Store Search & History |
+| Package Details (Liquid Glass Page Sheet) | App Store Search & History |
 | :---: | :---: |
-| <img src="./docs/screenshots/02-app-detail.jpg" alt="App Details & Version History" /> | <img src="./docs/screenshots/03-search.jpg" alt="App Store Search & Search History" /> |
-| **Version Bookmarks (Multi-Select Tags & Export)** | **Downloads & Local IPA/PKG Manager** |
-| <img src="./docs/screenshots/04-bookmarks.jpg" alt="Version Bookmarks" /> | <img src="./docs/screenshots/05-downloads.jpg" alt="Downloads & Local Packages" /> |
-| **Apple Devices (Native USB Install)** | **Settings (i18n, Sources, Backup & Privacy Mode)** |
-| <img src="./docs/screenshots/06-devices.jpg" alt="Apple Devices" /> | <img src="./docs/screenshots/07-settings.jpg" alt="Settings" /> |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/02-package-detail-dark.jpg" /><img src="./docs/screenshots/02-package-detail-light.jpg" alt="Package Details" /></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/03-search-dark.jpg" /><img src="./docs/screenshots/03-search-light.jpg" alt="App Store Search & History" /></picture> |
+| **Version Bookmarks (Tags, Sizes & Batch Download)** | **Downloads & Local IPA/PKG Manager** |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/04-bookmarks-dark.jpg" /><img src="./docs/screenshots/04-bookmarks-light.jpg" alt="Version Bookmarks" /></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/05-downloads-dark.jpg" /><img src="./docs/screenshots/05-downloads-light.jpg" alt="Downloads & Local Packages" /></picture> |
+| **Native USB Device Install Sheet** | **Settings (Appearance Material, Proxy & Backup)** |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/07-install-dark.jpg" /><img src="./docs/screenshots/07-install-light.jpg" alt="Native USB Device Install" /></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/08-settings-dark.jpg" /><img src="./docs/screenshots/08-settings-light.jpg" alt="Settings" /></picture> |
 
 ---
 
@@ -45,7 +50,7 @@
 - **Apple HIG Desktop UI**
   - Powered by **Wails v3 + Vue 3 + TypeScript**, using the OS native WebView (`WKWebView` / `WebView2` / `WebKitGTK`) for a lightweight, low-memory standalone binary.
   - Optional **System Tray background downloads** (off by default, toggleable in Settings), **native `.ipa` / `.pkg` drag-and-drop** directly onto the window, and **`.ipa` file association** (registered automatically by the Windows NSIS installer and macOS `Info.plist`, with a no-admin 1-click toggle in Settings for Windows portable builds; double-clicking any `.ipa` opens Package Details in the single running ipaVault instance).
-  - Frameless integrated window chrome on Windows 11 (Mica) and native `TitleBarHiddenInset` vibrancy on macOS; automatic system Light/Dark Mode with WCAG AA (≥ 4.5:1) verified semantic colors.
+  - **3-mode Appearance Material (Solid default / Frosted / Advanced Liquid Glass)**: Combines Windows 11 native `Acrylic` backdrop with WebView2 curved-bezel SVG optical refraction (gracefully falling back to Gaussian frosted glass on macOS/Linux), floating inset sidebar, floating toolbar pills, Scroll Edge Effect, and Liquid Glass across all 8 modal sheets; adapts automatically to system Light/Dark Mode with WCAG AA (≥ 4.5:1) verified contrast.
   - Pixel-accurate transparent border trimming for crisp, uniformly aligned macOS and iOS App Store icons.
   - Built-in **i18n** (Follow System, Simplified Chinese, English).
 - **Multi-Apple ID Account Switcher & Privacy Mode**
@@ -128,14 +133,22 @@ go build -o ipatool .
 
 ## Changelog
 
-### `v1.1.7` (2026-12-30) — Upstream `ipatool v2.8.3` Sync & Standard MIT License
+### `v2.0.0` (2026-12-30) — Advanced Liquid Glass & Full Apple HIG Visual Overhaul
+- **3-mode Appearance Material switcher**: Added instant live switching between **Solid (default)**, **Frosted**, and **Liquid Glass** in Settings (included in backups, honoring OS Reduce Transparency and Reduce Motion).
+- **Cross-platform Advanced Liquid Glass**:
+  - Upgraded Windows 11 backdrop to native `Acrylic` paired with precomputed offscreen-canvas SVG optical bezel refraction on WebView2 (keeping center text 100% crisp while curving scrolling colors at the rim; automatic Gaussian frosted fallback on macOS `WKWebView` and Linux `WebKitGTK`).
+  - Re-architected the shell into a macOS 26-inspired **floating inset sidebar**, **floating glass toolbar capsules**, **full-height scroll-through content**, **Scroll Edge Effect**, and **scroll-aware compact toolbar title**.
+  - Extended Liquid Glass with tuned Light/Dark elevation across all **8 modal Page Sheets**, drag-and-drop overlay, search popover, toasts, and narrow-window tab bar.
+- **Full Apple HIG polish pass**: Softened card borders and elevation shadows for both Light and Dark Mode, upgraded Purchases search to a pill search field, made Settings segmented controls full-width symmetrical, and streamlined the Search page to show Recent Searches directly when history exists.
+
+<details>
+<summary>View earlier releases (v1.0.0 – v1.1.7)</summary>
+
+#### `v1.1.7` (2026-12-30) — Upstream `ipatool v2.8.3` Sync & Standard MIT License
 - **Merged upstream `majd/ipatool v2.8.3`**:
   - Serializes Anisette / AMD / kbsync authentication state updates across processes via `auth.lock` + mutex, wired up with per-account `StateDirectory` in the desktop GUI;
   - Uses an HTML tokenizer to extract clean, readable messages from Apple gateway error pages.
 - **Switched to standard MIT License**: Unified the repository under standard MIT and removed the redundant upstream license file.
-
-<details>
-<summary>View earlier releases (v1.0.0 – v1.1.6)</summary>
 
 #### `v1.1.6` (2026-12-29) — Bookmark Size, Install Progress Badge & Security Hardening
 - **Package size in Version Bookmarks**: Bookmarks now record and display exact package sizes (e.g. `240 MB`) alongside the platform badge, and existing bookmarks automatically backfill missing sizes concurrently in the background (persisted and included in backups).

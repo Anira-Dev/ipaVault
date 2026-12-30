@@ -129,6 +129,7 @@ export interface DownloadTask {
 
 export type LanguagePreference = 'auto' | 'zh-CN' | 'en';
 export type ProxyMode = 'direct' | 'system' | 'custom';
+export type GlassMode = 'liquid' | 'frosted' | 'solid';
 
 export interface VersionSourceConfig {
   id: string;
@@ -192,6 +193,7 @@ export interface AppSettings {
   stripMetadataOnDownload: boolean;
   autoCheckUpdates: boolean;
   closeToTray: boolean;
+  glassMode?: GlassMode;
   proxyMode?: ProxyMode;
   proxyUrl?: string;
   versionSources?: VersionSourceConfig[];

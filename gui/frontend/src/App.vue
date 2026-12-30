@@ -43,6 +43,7 @@ import BatchDownloadSheet from './components/BatchDownloadSheet.vue';
 import BookmarkSheet from './components/BookmarkSheet.vue';
 import DirectDownloadSheet from './components/DirectDownloadSheet.vue';
 import InstallSheet from './components/InstallSheet.vue';
+import LiquidGlassFilter from './components/LiquidGlassFilter.vue';
 import PackageDetailSheet from './components/PackageDetailSheet.vue';
 import SettingsSheet from './components/SettingsSheet.vue';
 import SignInSheet from './components/SignInSheet.vue';
@@ -88,6 +89,13 @@ const hostPlatform = ref<'darwin' | 'windows' | 'linux'>('darwin');
 const isMaximised = ref(false);
 const sidebarOpen = ref(true);
 const activeTab = ref<NavTab>('search');
+const contentScrolled = ref(false);
+const contentScrollRef = ref<HTMLElement | null>(null);
+
+function handleContentScroll(e: Event) {
+  const el = e.target as HTMLElement | null;
+  contentScrolled.value = Boolean(el && el.scrollTop > 36);
+}
 
 const settings = ref<AppSettings>({
   ipatoolPath: '',
@@ -103,6 +111,7 @@ const settings = ref<AppSettings>({
   stripMetadataOnDownload: false,
   autoCheckUpdates: true,
   closeToTray: false,
+  glassMode: 'solid',
   proxyMode: 'direct',
   proxyUrl: '',
 });
@@ -1399,11 +1408,43 @@ onBeforeUnmount(() => {
   unsubFilesDropped();
 });
 
+watch(
+  () => settings.value.glassMode,
+  (mode) => {
+    const resolved = mode === 'liquid' || mode === 'frosted' || mode === 'solid' ? mode : 'solid';
+    document.documentElement.dataset.glassMode = resolved;
+  },
+  { immediate: true },
+);
+
+function handleGlassPointerMove(e: PointerEvent) {
+  if (settings.value.glassMode === 'solid') return;
+  const el = e.currentTarget as HTMLElement | null;
+  if (!el) return;
+  const rect = el.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return;
+  const x = ((e.clientX - rect.left) / rect.width) * 100;
+  const y = ((e.clientY - rect.top) / rect.height) * 100;
+  el.style.setProperty('--glass-mx', `${x.toFixed(1)}%`);
+  el.style.setProperty('--glass-my', `${y.toFixed(1)}%`);
+}
+
+function handleGlassPointerLeave(e: PointerEvent) {
+  const el = e.currentTarget as HTMLElement | null;
+  if (!el) return;
+  el.style.removeProperty('--glass-mx');
+  el.style.removeProperty('--glass-my');
+}
+
 watch(locale, (nextLocale) => {
   void wailsBridge.setUILocale(nextLocale);
 });
 
 watch(activeTab, (next) => {
+  contentScrolled.value = false;
+  if (contentScrollRef.value) {
+    contentScrollRef.value.scrollTop = 0;
+  }
   if (next === 'purchases' && purchases.value.length === 0) {
     void loadPurchases(1);
   } else if (next === 'bookmarks' && isNative) {
@@ -1426,16 +1467,23 @@ watch(platform, () => {
 </script>
 
 <template>
+  <LiquidGlassFilter />
   <div
     class="shell"
     data-file-drop-target
     :class="[
       `platform-${hostPlatform}`,
+      { 'shell--native': isNative },
       { 'shell--sidebar-hidden': !sidebarOpen },
     ]"
   >
-    <!-- Functional Layer: Liquid Glass Sidebar -->
-    <aside class="sidebar glass" :aria-label="t('nav.primary')">
+    <!-- Functional Layer: Floating Liquid Glass Sidebar -->
+    <aside
+      class="sidebar glass"
+      :aria-label="t('nav.primary')"
+      @pointermove="handleGlassPointerMove"
+      @pointerleave="handleGlassPointerLeave"
+    >
       <div class="sidebar__drag">
         <div class="sidebar__brand">
           <img :src="appIconUrl" alt="" class="sidebar__brand-mark" aria-hidden="true" />
@@ -1560,23 +1608,38 @@ watch(platform, () => {
 
     <!-- Content Pane -->
     <div class="main">
-      <!-- Functional Layer: Liquid Glass Top Toolbar -->
-      <header class="toolbar glass" @dblclick="handleToolbarDblClick">
-        <div class="toolbar__left">
+      <!-- Scroll Edge Effect (Apple HIG liquid-glass.md: soft feather beneath floating toolbar) -->
+      <div class="scroll-edge-top" aria-hidden="true" />
+
+      <!-- Functional Layer: Floating Liquid Glass Top Toolbar -->
+      <header class="toolbar" @dblclick="handleToolbarDblClick">
+        <div
+          class="toolbar__left glass-pill"
+          :class="{ 'toolbar__left--compact': !contentScrolled }"
+          @pointermove="handleGlassPointerMove"
+          @pointerleave="handleGlassPointerLeave"
+        >
           <button
             type="button"
-            class="icon-btn"
+            class="icon-btn icon-btn--pill"
             :aria-label="t('nav.toggleSidebar')"
             :title="t('nav.toggleSidebarTip')"
             @click="sidebarOpen = !sidebarOpen"
           >
             <PanelLeft :size="17" />
           </button>
-          <h1 class="toolbar__title">{{ viewTitle }}</h1>
+          <h1 class="toolbar__title" :class="{ 'toolbar__title--hidden': !contentScrolled }">
+            {{ viewTitle }}
+          </h1>
         </div>
 
         <div class="toolbar__right">
-          <form class="toolbar__search" @submit.prevent="runSearch()">
+          <form
+            class="toolbar__search glass-pill"
+            @submit.prevent="runSearch()"
+            @pointermove="handleGlassPointerMove"
+            @pointerleave="handleGlassPointerLeave"
+          >
             <Search :size="14" class="toolbar__search-icon" />
             <input
               ref="searchInputRef"
@@ -1600,7 +1663,7 @@ watch(platform, () => {
 
             <div
               v-if="searchFocused && filteredSearchHistory.length > 0"
-              class="search-popover"
+              class="search-popover glass-panel"
               @mousedown.prevent
             >
               <div class="search-popover__header">
@@ -1638,17 +1701,21 @@ watch(platform, () => {
 
           <button
             type="button"
-            class="icon-btn"
+            class="icon-btn glass-pill glass-pill--icon"
             :aria-label="t('nav.settings')"
             :title="t('nav.settingsTip')"
             @click="showSettings = true"
+            @pointermove="handleGlassPointerMove"
+            @pointerleave="handleGlassPointerLeave"
           >
             <Settings :size="17" />
           </button>
 
           <div
             v-if="hostPlatform === 'windows' && isNative"
-            class="window-controls"
+            class="window-controls glass-pill"
+            @pointermove="handleGlassPointerMove"
+            @pointerleave="handleGlassPointerLeave"
           >
             <button
               type="button"
@@ -1683,7 +1750,7 @@ watch(platform, () => {
       </header>
 
       <!-- Opaque Content Layer -->
-      <main class="content">
+      <main ref="contentScrollRef" class="content" @scroll.passive="handleContentScroll">
         <div class="content__inner">
           <!-- Non-intrusive In-App Update Banner -->
           <div
@@ -1850,7 +1917,36 @@ watch(platform, () => {
             </div>
 
             <template v-else-if="!hasSearched">
-              <div class="empty-state">
+              <!-- Returning user with search history: show clean Recent Searches directly without redundant onboarding card -->
+              <div v-if="searchHistory.length > 0">
+                <div class="list-section-bar" style="margin-top: 0">
+                  <div class="list-section-header">{{ t('search.recentTitle') }}</div>
+                  <button type="button" class="btn btn--plain" @click="clearSearchHistory">
+                    {{ t('search.clearHistory') }}
+                  </button>
+                </div>
+                <div class="list" style="padding: 16px">
+                  <div class="quick-chips" style="justify-content: flex-start">
+                    <span v-for="term in searchHistory" :key="term" class="history-chip">
+                      <button type="button" class="history-chip__btn" @click="runSearch(term)">
+                        <Clock :size="12" style="color: var(--label-2)" />
+                        <span>{{ term }}</span>
+                      </button>
+                      <button
+                        type="button"
+                        class="history-chip__del"
+                        :aria-label="t('search.removeHistoryItem')"
+                        @click="removeSearchHistoryItem(term)"
+                      >
+                        <X :size="12" />
+                      </button>
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- First-time user (no search history): show onboarding empty state & quick suggestions -->
+              <div v-else class="empty-state">
                 <div class="empty-state__icon">
                   <Search :size="24" />
                 </div>
@@ -1866,31 +1962,6 @@ watch(platform, () => {
                   >
                     {{ term }}
                   </button>
-                </div>
-              </div>
-
-              <div v-if="searchHistory.length > 0" style="margin-top: 20px">
-                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px">
-                  <div class="list-section-header" style="padding: 0 4px">{{ t('search.recentTitle') }}</div>
-                  <button type="button" class="btn btn--plain" @click="clearSearchHistory">
-                    {{ t('search.clearHistory') }}
-                  </button>
-                </div>
-                <div class="quick-chips" style="justify-content: flex-start">
-                  <span v-for="term in searchHistory" :key="term" class="history-chip">
-                    <button type="button" class="history-chip__btn" @click="runSearch(term)">
-                      <Clock :size="12" style="color: var(--label-2)" />
-                      <span>{{ term }}</span>
-                    </button>
-                    <button
-                      type="button"
-                      class="history-chip__del"
-                      :aria-label="t('search.removeHistoryItem')"
-                      @click="removeSearchHistoryItem(term)"
-                    >
-                      <X :size="12" />
-                    </button>
-                  </span>
                 </div>
               </div>
             </template>
@@ -1975,24 +2046,24 @@ watch(platform, () => {
                 </div>
                 <button
                   type="button"
-                  class="icon-btn"
+                  class="icon-btn icon-btn--surface"
                   :aria-label="t('purchases.refresh')"
+                  :title="t('purchases.refresh')"
                   :disabled="loadingPurchases"
                   @click="loadPurchases(1, true)"
                 >
-                  <RefreshCw :size="16" :class="{ spin: loadingPurchases }" />
+                  <RefreshCw :size="15" :class="{ spin: loadingPurchases }" />
                 </button>
               </div>
             </div>
 
             <div style="margin-bottom: 16px">
-              <div style="position: relative; max-width: 440px">
+              <div class="inline-search">
                 <Search :size="15" class="toolbar__search-icon" style="top: 50%; transform: translateY(-50%)" />
                 <input
                   v-model="purchasesQuery"
                   type="search"
-                  class="field"
-                  style="padding-left: 34px; padding-right: 34px; min-height: 36px"
+                  class="inline-search__input"
                   :placeholder="t('purchases.searchPlaceholder')"
                   :aria-label="t('purchases.searchPlaceholder')"
                   @input="handlePurchasesQueryInput"
@@ -2786,7 +2857,7 @@ watch(platform, () => {
                     @click="handlePickLocalIPA"
                   >
                     <Upload :size="14" />
-                    {{ t('devices.installLocal') }}
+                    {{ t('downloads.installToDevice') }}
                   </button>
                 </div>
               </div>
@@ -2805,7 +2876,11 @@ watch(platform, () => {
               </button>
             </div>
 
-            <div v-if="installs.length === 0" class="list" style="padding: 18px; color: var(--label-2); font-size: var(--text-subhead)">
+            <div
+              v-if="installs.length === 0"
+              class="list"
+              style="padding: 28px 18px; text-align: center; color: var(--label-2); font-size: var(--text-subhead)"
+            >
               {{ t('devices.noInstalls') }}
             </div>
 
@@ -3102,7 +3177,7 @@ watch(platform, () => {
     </div>
 
     <!-- Non-intrusive Liquid Glass Toast -->
-    <div v-if="toastMessage" class="toast glass" role="status" aria-live="polite">
+    <div v-if="toastMessage" class="toast glass-pill" role="status" aria-live="polite">
       <CheckCircle2 :size="16" style="color: var(--accent-text); flex-shrink: 0" />
       <span>{{ toastMessage }}</span>
     </div>
