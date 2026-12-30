@@ -137,6 +137,7 @@ func (a *App) buildStoreForProfile(profileID string) (appstore.AppStore, error) 
 	})
 
 	return appstore.NewAppStore(appstore.Args{
+		StateDirectory:  stateDir,
 		CookieJar:       jar,
 		OperatingSystem: osSvc,
 		Keychain:        kc,
