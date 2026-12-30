@@ -177,9 +177,9 @@
         '支持 Windows 10 / 11（64 位）。安装版自动注册 .ipa 文件关联并支持应用内一键自动更新；同时提供免安装绿色便携版。',
       'dl.winSetup': '下载安装版 (.exe)',
       'dl.winZip': '下载便携版 (.zip)',
-      'dl.macSourceBadge': '需自行编译',
+      'dl.macSourceBadge': '实测可用 · 源码编译',
       'dl.macSourceDesc':
-        '因 GitHub Actions 免费 macOS 构建机长期排队超时，当前 Release 暂不提供预编译 .dmg 安装包。macOS 用户可按 README 步骤从源码本地编译（原生 WKWebView）。',
+        '社区已真机实测登录、下载与安装均正常（原生 WKWebView）。因 GitHub Actions 免费 macOS 构建机长期排队超时，当前 Release 暂不附带预编译 .dmg，可按 README 步骤本地编译。',
       'dl.macBuildGuide': '查看从源码编译步骤 →',
       'dl.macDesc':
         '提供 Apple Silicon（arm64）与 Intel（amd64）磁盘镜像，原生 WKWebView 渲染。首次打开如遇隔离提示可执行 xattr 解除。',
@@ -191,7 +191,7 @@
       'dl.allReleases': '查看历史版本 →',
       'notice.title': '维护与平台测试说明',
       'notice.body':
-        '作者目前正在备考，本项目仅做低频维护；目前仅在 Windows 平台真机实测，Linux 安装包由 GitHub Actions 自动构建，macOS 因免费构建机长期排队超时暂需从源码本地编译。如需高频持续维护的工具，欢迎同时关注上游 <a href="https://github.com/majd/ipatool" target="_blank" rel="noopener noreferrer">majd/ipatool</a> 或社区活跃项目 <a href="https://github.com/mengangs/ipadn" target="_blank" rel="noopener noreferrer">mengangs/ipadn</a>。',
+        '作者目前正在备考，本项目仅做低频维护；Windows 及 macOS（社区真机实测登录、下载与安装均正常，当前因免费构建机排队超时需从源码本地编译）均已验证可用，Linux 安装包由 GitHub Actions 自动构建、尚未真机实测。如需高频持续维护的工具，欢迎同时关注上游 <a href="https://github.com/majd/ipatool" target="_blank" rel="noopener noreferrer">majd/ipatool</a> 或社区活跃项目 <a href="https://github.com/mengangs/ipadn" target="_blank" rel="noopener noreferrer">mengangs/ipadn</a>。',
       'credits.eyebrow': '开源生态',
       'credits.title': '致谢上游项目',
       'credits.desc':
@@ -281,9 +281,9 @@
         'For Windows 10 / 11 (64-bit). The installer registers .ipa file associations and supports 1-click in-app updates; a portable ZIP is also available.',
       'dl.winSetup': 'Download Installer (.exe)',
       'dl.winZip': 'Download Portable (.zip)',
-      'dl.macSourceBadge': 'Build from Source',
+      'dl.macSourceBadge': 'Verified · From Source',
       'dl.macSourceDesc':
-        'Due to GitHub Actions macOS runner queue timeouts, prebuilt .dmg installers are not currently included in Releases. macOS users can build natively from source in two steps.',
+        'Verified on real macOS hardware by the community (sign-in, downloads, and installation all work on native WKWebView). Prebuilt .dmg installers are currently omitted due to CI runner queue timeouts — build locally from source.',
       'dl.macBuildGuide': 'View macOS Build Guide →',
       'dl.macDesc':
         'Disk images for Apple Silicon (arm64) and Intel (amd64) using native WKWebView. Clear quarantine via xattr on first launch if prompted.',
@@ -295,7 +295,7 @@
       'dl.allReleases': 'View all releases →',
       'notice.title': 'Maintenance & Platform Testing Notice',
       'notice.body':
-        'The author is currently preparing for exams, so updates may be infrequent. Only Windows builds have been tested on real hardware; Linux packages are built via GitHub Actions, and macOS currently requires building from source due to CI runner queue timeouts. For actively maintained alternatives, see upstream <a href="https://github.com/majd/ipatool" target="_blank" rel="noopener noreferrer">majd/ipatool</a> or <a href="https://github.com/mengangs/ipadn" target="_blank" rel="noopener noreferrer">mengangs/ipadn</a>.',
+        'The author is currently preparing for exams, so updates may be infrequent. Both Windows and macOS (community-verified on real hardware for sign-in, downloads, and installation; currently build-from-source due to CI runner queue timeouts) have been tested, while Linux packages are built via GitHub Actions and untested on real hardware. For actively maintained alternatives, see upstream <a href="https://github.com/majd/ipatool" target="_blank" rel="noopener noreferrer">majd/ipatool</a> or <a href="https://github.com/mengangs/ipadn" target="_blank" rel="noopener noreferrer">mengangs/ipadn</a>.',
       'credits.eyebrow': 'Open Source',
       'credits.title': 'Upstream Acknowledgments',
       'credits.desc':

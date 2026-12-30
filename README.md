@@ -20,7 +20,7 @@
 </p>
 
 > [!NOTE]
-> **维护与平台测试说明：** 作者目前是一名正在备考的学生，本项目后续大概率仅做低频维护，甚至可能不再继续维护。此外，本项目**仅在 Windows 平台进行了实际测试，macOS（及 Linux）版本由 GitHub Actions 自动构建、尚未真机实测**，如遇到问题欢迎提 Issue，但不保证一定会修复。如果你需要持续高频更新、活跃维护的工具，建议优先关注上游原项目 [`majd/ipatool`](https://github.com/majd/ipatool) 或社区其他活跃的同类项目（如 [`mengangs/ipadn`](https://github.com/mengangs/ipadn)（强烈推荐）、[`pdx15/ipatool-webGUI`](https://github.com/pdx15/ipatool-webGUI)、[`a23bc/ipatool-gui`](https://github.com/a23bc/ipatool-gui)）。
+> **维护与平台测试说明：** 作者目前是一名正在备考的学生，本项目后续大概率仅做低频维护，甚至可能不再继续维护。此外，本项目**已在 Windows 真机及 macOS（热心网友真机实测登录、下载与安装均正常；当前因免费构建机排队超时暂需从源码编译）验证可用，Linux 版本由 GitHub Actions 自动构建、尚未真机实测**，如遇到问题欢迎提 Issue，但不保证一定会修复。如果你需要持续高频更新、活跃维护的工具，建议优先关注上游原项目 [`majd/ipatool`](https://github.com/majd/ipatool) 或社区其他活跃的同类项目（如 [`mengangs/ipadn`](https://github.com/mengangs/ipadn)（强烈推荐）、[`pdx15/ipatool-webGUI`](https://github.com/pdx15/ipatool-webGUI)、[`a23bc/ipatool-gui`](https://github.com/a23bc/ipatool-gui)）。
 
 ---
 
@@ -77,7 +77,7 @@
 前往 [**GitHub Releases**](https://github.com/Anira-Dev/ipaVault/releases) 下载对应系统的独立可执行包，**普通用户无需安装 Go、Node.js 或任何运行环境**，解压双击即可使用：
 
 - **Windows**：`ipaVault-setup-windows-amd64.exe`（NSIS 安装版，推荐，免管理员权限、带开始菜单/桌面快捷方式与卸载程序）或 `ipaVault-windows-amd64.zip`（绿色便携版；复用系统自带 WebView2；USB 直装需安装 Apple 设备或 iTunes 驱动）
-- **macOS（未实测）**：`ipaVault-macos-arm64.dmg`（Apple Silicon）/ `ipaVault-macos-amd64.dmg`（Intel，拖入 Applications 即可），同时提供 `.zip`
+- **macOS（社区已实测 · 从源码编译）**：社区已真机实测登录、下载与安装均正常运行；因 GitHub Actions 免费 macOS 构建机排队超时，当前 Release 暂不附带预编译 `.dmg`，请按下方步骤本地从源码编译运行
 - **Linux（未实测）**：`ipaVault-linux-amd64.tar.gz`（需系统已安装 GTK3 与 WebKit2GTK）
 
 ---

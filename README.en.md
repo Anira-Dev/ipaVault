@@ -20,7 +20,7 @@
 </p>
 
 > [!NOTE]
-> **Maintenance & Platform Notice:** I am currently a student preparing for exams, so this project may only receive infrequent updates or become unmaintained in the future. Additionally, **only the Windows build has been tested** — the macOS and Linux builds are built via CI and have not been tested on real hardware. Feel free to open an issue if you run into problems, though fixes are not guaranteed. If you are looking for a more actively maintained project, please consider upstream [`majd/ipatool`](https://github.com/majd/ipatool) or other active community projects such as [`mengangs/ipadn`](https://github.com/mengangs/ipadn) *(highly recommended)*, [`pdx15/ipatool-webGUI`](https://github.com/pdx15/ipatool-webGUI), and [`a23bc/ipatool-gui`](https://github.com/a23bc/ipatool-gui).
+> **Maintenance & Platform Notice:** I am currently a student preparing for exams, so this project may only receive infrequent updates or become unmaintained in the future. Additionally, **Windows and macOS (verified on real hardware by the community — sign-in, downloads, and installation all work; currently build-from-source due to CI macOS runner timeouts) have been tested**, while the **Linux build is produced by GitHub Actions and has not been tested on real hardware**. Feel free to open an issue if you run into problems, though fixes are not guaranteed. If you are looking for a more actively maintained project, please consider upstream [`majd/ipatool`](https://github.com/majd/ipatool) or other active community projects such as [`mengangs/ipadn`](https://github.com/mengangs/ipadn) *(highly recommended)*, [`pdx15/ipatool-webGUI`](https://github.com/pdx15/ipatool-webGUI), and [`a23bc/ipatool-gui`](https://github.com/a23bc/ipatool-gui).
 
 ---
 
@@ -77,7 +77,7 @@
 Download the latest standalone binary from [**GitHub Releases**](https://github.com/Anira-Dev/ipaVault/releases) — no Go, Node.js, or external runtime required:
 
 - **Windows**: `ipaVault-setup-windows-amd64.exe` (NSIS installer, recommended) or `ipaVault-windows-amd64.zip` (portable; uses Windows 10/11 built-in WebView2; install Apple Devices or iTunes drivers for USB device installation)
-- **macOS (Untested)**: `ipaVault-macos-arm64.dmg` / `ipaVault-macos-amd64.dmg` (drag-to-Applications DMG) or `.zip`
+- **macOS (Community Verified · Build from Source)**: Verified on real hardware (sign-in, downloads, and installation all work); due to GitHub Actions macOS runner queue timeouts, prebuilt `.dmg` installers are currently omitted — build natively from source below
 - **Linux (Untested)**: `ipaVault-linux-amd64.tar.gz` (requires GTK3 & WebKit2GTK)
 
 ---

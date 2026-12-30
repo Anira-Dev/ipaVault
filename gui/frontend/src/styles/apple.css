@@ -495,7 +495,7 @@ html[data-glass-mode="frosted"] .glass-pill::after {
 }
 
 .platform-darwin .sidebar__drag {
-  padding-left: 70px;
+  padding-left: 76px;
 }
 
 .sidebar__brand {
@@ -714,8 +714,8 @@ html[data-glass-mode="frosted"] .glass-pill::after {
   padding-left: var(--space-5);
 }
 
-.platform-darwin .shell--sidebar-hidden .toolbar {
-  padding-left: 80px;
+.platform-darwin.shell--sidebar-hidden .toolbar {
+  padding-left: 92px;
 }
 
 /* Frameless Windows integrated window controls (Floating Glass Capsule) */
@@ -2077,6 +2077,10 @@ html[data-glass-mode="liquid"] .sheet {
     left: 0;
     padding-left: var(--space-4);
   }
+  .platform-darwin .toolbar,
+  html[data-glass-mode="solid"] .platform-darwin .toolbar {
+    padding-left: 92px;
+  }
   .toolbar__left.glass-pill {
     padding: 0 14px;
   }
@@ -2165,6 +2169,10 @@ html[data-glass-mode="solid"] .sidebar {
   box-shadow: none;
 }
 
+html[data-glass-mode="solid"] .platform-darwin .sidebar__drag {
+  padding-left: 84px;
+}
+
 html[data-glass-mode="solid"] .toolbar {
   left: var(--sidebar-width);
   height: var(--toolbar-height);
@@ -2175,6 +2183,10 @@ html[data-glass-mode="solid"] .toolbar {
 
 html[data-glass-mode="solid"] .shell--sidebar-hidden .toolbar {
   left: 0;
+}
+
+html[data-glass-mode="solid"] .platform-darwin.shell--sidebar-hidden .toolbar {
+  padding-left: 92px;
 }
 
 html[data-glass-mode="solid"] .content {
