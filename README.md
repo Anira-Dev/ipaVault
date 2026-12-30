@@ -130,7 +130,15 @@ go build -o ipatool .
 
 ## 更新日志
 
-### `v2.0.4`（2026-12-30）— 历史版本极速加载、Apple ID 防风控熔断 & 搜索浮层修复
+### `v2.0.5`（2026-12-30）— 紧急修复新设备首次登录失败（`AppleMediaServices` 校验不匹配）
+- **修复新设备首次登录报错 `apple SAP asset AppleMediaServices has size 14819592, expected 14813888`**：
+  - 将 `github.com/blacktop/go-macho` 与 `github.com/go-compressions/lzfse` 严格锁回上游 `majd/ipatool` 校验一致的版本（`v1.1.282` / `v0.3.0`），彻底修复全新环境首次从苹果恢复镜像提取 SAP 认证运行时资产时的 Mach-O 导出体积与 SHA-256 校验失败问题；
+  - 在 `.github/dependabot.yml` 中屏蔽 SAP 资产提取相关核心依赖的自动升级，避免后续依赖更新再次破坏首次登录校验。
+
+<details>
+<summary>展开查看历史版本（v1.0.0 – v2.0.4）</summary>
+
+#### `v2.0.4`（2026-12-30）— 历史版本极速加载、Apple ID 防风控熔断 & 搜索浮层修复
 - **历史版本与更新日志加载大幅提速**：
   - 所有已启用的第三方历史版本源改为**并行竞速 + 实时流式推送**（15 分钟共享缓存），版本号、发布日期与包体积（含修复 `Agzy` 人类可读体积解析如 `925.9 MB`）毫秒级呈现；
   - 新增**持久化磁盘缓存**（`version-meta-cache.json` 与 `release-notes-cache.json`），历史版本元数据与更新日志重启秒开，且 Apple 实测图标永久优先保留不被批量预览淘汰；
@@ -142,9 +150,6 @@ go build -o ipatool .
 - **顶部搜索框与浮层修复**：
   - 修复液态玻璃 / 磨砂模式下搜索历史浮层过透、与下方页面文字重影的问题；
   - 搜索首页空输入时不再重复弹出历史下拉列表，中文输入法（IME）拼音组合期间自动收起浮层并防止误触提交。
-
-<details>
-<summary>展开查看历史版本（v1.0.0 – v2.0.3）</summary>
 
 #### `v2.0.3`（2026-12-30）— 同步上游 `majd/ipatool#718`（`AltDSID` & 家庭共享购买记录）
 - **同步上游 `majd/ipatool` PR #718**：

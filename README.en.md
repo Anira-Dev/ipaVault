@@ -130,7 +130,15 @@ go build -o ipatool .
 
 ## Changelog
 
-### `v2.0.4` (2026-12-30) — Faster Version History Loading, Apple ID Rate-Limit Protection & Search Popover Fixes
+### `v2.0.5` (2026-12-30) — Hotfix: First-Time Sign-In Failure on Fresh Machines (`AppleMediaServices` Size Mismatch)
+- **Fixed first-time Apple sign-in error `apple SAP asset AppleMediaServices has size 14819592, expected 14813888`**:
+  - Re-pinned `github.com/blacktop/go-macho` (`v1.1.282`) and `github.com/go-compressions/lzfse` (`v0.3.0`) to match upstream `majd/ipatool`, fixing Mach-O export size and SHA-256 verification failures when extracting Apple SAP runtime assets on fresh machines without a prior local cache;
+  - Added SAP asset extraction dependencies to `.github/dependabot.yml` ignore rules so automated dependency bumps cannot break first-time authentication again.
+
+<details>
+<summary>View earlier releases (v1.0.0 – v2.0.4)</summary>
+
+#### `v2.0.4` (2026-12-30) — Faster Version History Loading, Apple ID Rate-Limit Protection & Search Popover Fixes
 - **Much faster version history & release notes loading**:
   - Races all enabled third-party version sources concurrently with live streaming and a shared 15-minute cache so version numbers, release dates, and package sizes (including human-readable size parsing like `925.9 MB` from `Agzy`) appear almost immediately;
   - Added persistent disk caches (`version-meta-cache.json` and `release-notes-cache.json`) for instant repeat loads across restarts, prioritizing Apple-verified historical icons ahead of bulk third-party previews during eviction;
@@ -142,9 +150,6 @@ go build -o ipatool .
 - **Toolbar search input & popover fixes**:
   - Fixed overly transparent Liquid Glass / Frosted search history popovers bleeding underlying page text;
   - Suppressed duplicate history popovers on the Search home view when the input is empty, and hid the popover during IME composition while guarding against premature form submission.
-
-<details>
-<summary>View earlier releases (v1.0.0 – v2.0.3)</summary>
 
 #### `v2.0.3` (2026-12-30) — Upstream `majd/ipatool#718` Sync (`AltDSID` & Family Sharing Metadata)
 - **Merged upstream `majd/ipatool` PR #718**:
