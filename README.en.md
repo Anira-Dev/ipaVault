@@ -133,6 +133,10 @@ go build -o ipatool .
 
 ## Changelog
 
+### `v2.0.1` (2026-12-30) — Compact Tab Bar Fix & Global Show Logs Toggle
+- **Compact layout fix (`≤ 820px`)**: Automatically hides the top-left sidebar toggle button when the bottom floating Tab Bar is active; upgraded the bottom Tab Bar to a Liquid Glass capsule and added the Bookmarks tab.
+- **Global "Show Logs Tab" setting**: Added a setting (off by default, included in backups) that globally controls visibility of Activity Logs across the desktop sidebar, compact bottom Tab Bar, and `Cmd/Ctrl+6` shortcut.
+
 ### `v2.0.0` (2026-12-30) — Advanced Liquid Glass & Full Apple HIG Visual Overhaul
 - **3-mode Appearance Material switcher**: Added instant live switching between **Solid (default)**, **Frosted**, and **Liquid Glass** in Settings (included in backups, honoring OS Reduce Transparency and Reduce Motion).
 - **Cross-platform Advanced Liquid Glass**:
