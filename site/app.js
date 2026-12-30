@@ -47,7 +47,7 @@
     },
     {
       light: './screenshots/04-bookmarks-light.jpg',
-      dark: './screenshots/04-bookmarks-dark.jpg',
+      dark: './screenshots/04-bookmarks-light.jpg',
       title: {
         'zh-CN': '版本书签（多选标签、体积显示 & 批量下载）',
         en: 'Version Bookmarks (Tags, Sizes & Batch Download)',
@@ -71,7 +71,7 @@
     },
     {
       light: './screenshots/06-devices-light.jpg',
-      dark: './screenshots/06-devices-dark.jpg',
+      dark: './screenshots/06-devices-light.jpg',
       title: {
         'zh-CN': 'Apple 设备 USB 直连 & 实时安装进度',
         en: 'Connected Apple Devices & Live Install Progress',
@@ -95,7 +95,7 @@
     },
     {
       light: './screenshots/08-settings-light.jpg',
-      dark: './screenshots/08-settings-dark.jpg',
+      dark: './screenshots/08-settings-light.jpg',
       title: {
         'zh-CN': '偏好设置（液态玻璃三档切换、网络代理与整机备份）',
         en: 'Preferences (Liquid Glass, Proxy & Backup)',

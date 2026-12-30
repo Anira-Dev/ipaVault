@@ -26,13 +26,10 @@
 
 ## 界面预览
 
-> 开启「设置 → 外观材质 → 液态玻璃」实机效果（支持浅色 / 深色模式自适应）。
+> 开启「设置 → 外观材质 → 液态玻璃」实机效果（应用本身支持浅色 / 深色模式自适应）。
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/04-bookmarks-dark.jpg" />
-    <img src="./docs/screenshots/04-bookmarks-light.jpg" alt="版本书签（多选标签、体积显示、一键全下）" width="100%" />
-  </picture>
+  <img src="./docs/screenshots/04-bookmarks-light.jpg" alt="版本书签（多选标签、体积显示、一键全下）" width="100%" />
 </p>
 
 | 全平台应用搜索与结果一览 | 全量历史版本查询（真实版本号、体积与图标） |
@@ -41,7 +38,7 @@
 | **安装包详情（液态玻璃 Page Sheet）** | **高速下载队列（实时网速、ETA 与侧栏角标）** |
 | <img src="./docs/screenshots/03-package-detail-light.jpg" alt="安装包详情" /> | <img src="./docs/screenshots/05-downloads-light.jpg" alt="高速下载队列" /> |
 | **原生安装到设备（支持阻止 App Store 更新）** | **偏好设置（外观材质三档切换与多源配置）** |
-| <img src="./docs/screenshots/07-install-light.jpg" alt="原生安装到设备" /> | <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/08-settings-dark.jpg" /><img src="./docs/screenshots/08-settings-light.jpg" alt="偏好设置" /></picture> |
+| <img src="./docs/screenshots/07-install-light.jpg" alt="原生安装到设备" /> | <img src="./docs/screenshots/08-settings-light.jpg" alt="偏好设置" /> |
 
 ---
 

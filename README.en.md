@@ -26,13 +26,10 @@
 
 ## Screenshots
 
-> Captured with *Settings → Appearance Material → Liquid Glass* (supports adaptive Light / Dark Mode).
+> Captured with *Settings → Appearance Material → Liquid Glass* (the app natively adapts to both Light & Dark Mode).
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/04-bookmarks-dark.jpg" />
-    <img src="./docs/screenshots/04-bookmarks-light.jpg" alt="Version Bookmarks (Tags, Sizes & Batch Download)" width="100%" />
-  </picture>
+  <img src="./docs/screenshots/04-bookmarks-light.jpg" alt="Version Bookmarks (Tags, Sizes & Batch Download)" width="100%" />
 </p>
 
 | Full-Platform App Store Search | Historical Versions Lookup (Sizes & Real Icons) |
@@ -41,7 +38,7 @@
 | **Package Details (Liquid Glass Page Sheet)** | **High-Speed Downloads (Live Speed, ETA & Badge)** |
 | <img src="./docs/screenshots/03-package-detail-light.jpg" alt="Package Details" /> | <img src="./docs/screenshots/05-downloads-light.jpg" alt="High-Speed Downloads" /> |
 | **Native USB Device Install Sheet** | **Settings (Appearance Material, Proxy & Backup)** |
-| <img src="./docs/screenshots/07-install-light.jpg" alt="Native USB Device Install" /> | <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/08-settings-dark.jpg" /><img src="./docs/screenshots/08-settings-light.jpg" alt="Settings" /></picture> |
+| <img src="./docs/screenshots/07-install-light.jpg" alt="Native USB Device Install" /> | <img src="./docs/screenshots/08-settings-light.jpg" alt="Settings" /> |
 
 ---
 
