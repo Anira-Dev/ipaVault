@@ -205,7 +205,7 @@ go build -o ipatool .
 
 #### `v1.0.0` (2026-12-27) — Initial Release
 - First cross-platform desktop client based on `majd/ipatool` + **Wails v2 (Go) + Vue 3** (`MITNC-1.0`).
-- Supported Apple Account sign-in/switching (with 2FA), full-platform search, purchases, historical versions, `.ipa` / macOS `.pkg` native decryption, USB device install (`go-ios`), and version bookmarks.
+- Supported Apple Account sign-in/switching (with 2FA), full-platform search, purchases, historical versions, original `.ipa` downloads & native macOS `.pkg` decryption, USB device install (`go-ios`), and version bookmarks.
 
 </details>
 
@@ -215,7 +215,7 @@ go build -o ipatool .
 
 This project would not be possible without these upstream open-source projects:
 
-- [**majd/ipatool**](https://github.com/majd/ipatool) — The upstream Go core that powers App Store authentication, search, purchase history, version lookup, and native `.ipa` / macOS `.pkg` decryption and downloads.
+- [**majd/ipatool**](https://github.com/majd/ipatool) — The upstream Go core that powers App Store authentication, search, purchase history, version lookup, original `.ipa` downloads, and native macOS `.pkg` decryption.
 - [**danielpaulus/go-ios**](https://github.com/danielpaulus/go-ios) — Pure-Go `usbmuxd` / AFC / `installation_proxy` implementation enabling cross-platform USB installation on Apple devices.
 - [**wailsapp/wails**](https://github.com/wailsapp/wails) — Lightweight Go + Web frontend desktop application framework.
 - [**dickwu/apple-design-skill**](https://github.com/dickwu/apple-design-skill) — Apple Human Interface Guidelines design reference and WCAG contrast verification tooling.

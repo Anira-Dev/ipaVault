@@ -176,7 +176,7 @@
       'credits.desc':
         'ipaVault 站在以下优秀开源项目的肩膀上，本项目及桌面端 GUI 采用标准 MIT 协议开源。',
       'credits.ipatool':
-        '提供 App Store 认证、搜索、已购列表、历史版本查询及 .ipa / macOS .pkg 原生解密核心',
+        '提供 App Store 认证、搜索、已购列表、历史版本查询，以及原版 .ipa 下载与 macOS .pkg 原生解密核心',
       'credits.goios':
         '纯 Go 实现的 usbmuxd / AFC / installation_proxy 协议库，支撑跨平台直连 Apple 设备安装',
       'credits.wails': '轻量优雅的 Go + Web 前端原生桌面应用框架（v3 稳定版）',
@@ -279,7 +279,7 @@
       'credits.desc':
         'ipaVault builds upon these outstanding open-source projects and is released under the standard MIT License.',
       'credits.ipatool':
-        'App Store authentication, search, purchases, version lookup, and native .ipa / macOS .pkg decryption core',
+        'App Store authentication, search, purchases, version lookup, original .ipa downloads, and native macOS .pkg decryption core',
       'credits.goios':
         'Pure-Go usbmuxd / AFC / installation_proxy library enabling native cross-platform USB installation',
       'credits.wails': 'Lightweight Go + Web native desktop framework (Wails v3 stable)',
