@@ -156,6 +156,10 @@
         '支持 Windows 10 / 11（64 位）。安装版自动注册 .ipa 文件关联并支持应用内一键自动更新；同时提供免安装绿色便携版。',
       'dl.winSetup': '下载安装版 (.exe)',
       'dl.winZip': '下载便携版 (.zip)',
+      'dl.macSourceBadge': '需自行编译',
+      'dl.macSourceDesc':
+        '因 GitHub Actions 免费 macOS 构建机长期排队超时，当前 Release 暂不提供预编译 .dmg 安装包。macOS 用户可按 README 步骤从源码本地编译（原生 WKWebView）。',
+      'dl.macBuildGuide': '查看从源码编译步骤 →',
       'dl.macDesc':
         '提供 Apple Silicon（arm64）与 Intel（amd64）磁盘镜像，原生 WKWebView 渲染。首次打开如遇隔离提示可执行 xattr 解除。',
       'dl.macArm': 'Apple Silicon (.dmg)',
@@ -166,7 +170,7 @@
       'dl.allReleases': '查看历史版本 →',
       'notice.title': '维护与平台测试说明',
       'notice.body':
-        '作者目前正在备考，本项目仅做低频维护；目前仅在 Windows 平台真机实测，macOS 与 Linux 安装包由 GitHub Actions 自动构建。如需高频持续维护的工具，欢迎同时关注上游 <a href="https://github.com/majd/ipatool" target="_blank" rel="noopener noreferrer">majd/ipatool</a> 或社区活跃项目 <a href="https://github.com/mengangs/ipadn" target="_blank" rel="noopener noreferrer">mengangs/ipadn</a>。',
+        '作者目前正在备考，本项目仅做低频维护；目前仅在 Windows 平台真机实测，Linux 安装包由 GitHub Actions 自动构建，macOS 因免费构建机长期排队超时暂需从源码本地编译。如需高频持续维护的工具，欢迎同时关注上游 <a href="https://github.com/majd/ipatool" target="_blank" rel="noopener noreferrer">majd/ipatool</a> 或社区活跃项目 <a href="https://github.com/mengangs/ipadn" target="_blank" rel="noopener noreferrer">mengangs/ipadn</a>。',
       'credits.eyebrow': '开源生态',
       'credits.title': '致谢上游项目',
       'credits.desc':
@@ -182,6 +186,7 @@
       'pill.template': '最新版本 {ver} · MIT 免费开源',
       'cta.win': '下载 Windows 安装版 ({ver})',
       'cta.mac': '下载 macOS 版 ({ver})',
+      'cta.macSource': '查看 macOS 编译指南',
       'cta.linux': '下载 Linux 版 ({ver})',
       'cta.generic': '下载最新版本 ({ver})',
       'meta.recommended': '已为当前系统匹配',
@@ -254,6 +259,10 @@
         'For Windows 10 / 11 (64-bit). The installer registers .ipa file associations and supports 1-click in-app updates; a portable ZIP is also available.',
       'dl.winSetup': 'Download Installer (.exe)',
       'dl.winZip': 'Download Portable (.zip)',
+      'dl.macSourceBadge': 'Build from Source',
+      'dl.macSourceDesc':
+        'Due to GitHub Actions macOS runner queue timeouts, prebuilt .dmg installers are not currently included in Releases. macOS users can build natively from source in two steps.',
+      'dl.macBuildGuide': 'View macOS Build Guide →',
       'dl.macDesc':
         'Disk images for Apple Silicon (arm64) and Intel (amd64) using native WKWebView. Clear quarantine via xattr on first launch if prompted.',
       'dl.macArm': 'Apple Silicon (.dmg)',
@@ -264,7 +273,7 @@
       'dl.allReleases': 'View all releases →',
       'notice.title': 'Maintenance & Platform Testing Notice',
       'notice.body':
-        'The author is currently preparing for exams, so updates may be infrequent. Only Windows builds have been tested on real hardware; macOS and Linux packages are built via GitHub Actions. For actively maintained alternatives, see upstream <a href="https://github.com/majd/ipatool" target="_blank" rel="noopener noreferrer">majd/ipatool</a> or <a href="https://github.com/mengangs/ipadn" target="_blank" rel="noopener noreferrer">mengangs/ipadn</a>.',
+        'The author is currently preparing for exams, so updates may be infrequent. Only Windows builds have been tested on real hardware; Linux packages are built via GitHub Actions, and macOS currently requires building from source due to CI runner queue timeouts. For actively maintained alternatives, see upstream <a href="https://github.com/majd/ipatool" target="_blank" rel="noopener noreferrer">majd/ipatool</a> or <a href="https://github.com/mengangs/ipadn" target="_blank" rel="noopener noreferrer">mengangs/ipadn</a>.',
       'credits.eyebrow': 'Open Source',
       'credits.title': 'Upstream Acknowledgments',
       'credits.desc':
@@ -280,6 +289,7 @@
       'pill.template': 'Latest {ver} · Free & Open Source (MIT)',
       'cta.win': 'Download for Windows ({ver})',
       'cta.mac': 'Download for macOS ({ver})',
+      'cta.macSource': 'macOS Build Guide',
       'cta.linux': 'Download for Linux ({ver})',
       'cta.generic': 'Download Latest ({ver})',
       'meta.recommended': 'Matched for your OS',
@@ -410,9 +420,63 @@
 
     setLink('dl-win-setup', winSetup);
     setLink('dl-win-zip', winZip);
-    setLink('dl-mac-arm64', macArm);
-    setLink('dl-mac-amd64', macIntel);
     setLink('dl-linux-tar', linuxTar);
+
+    const macBuildUrl =
+      currentLang === 'en'
+        ? `https://github.com/${REPO}/blob/main/README.en.md#building-from-source`
+        : `https://github.com/${REPO}#%E6%9C%AC%E5%9C%B0%E4%BB%8E%E6%BA%90%E7%A0%81%E7%BC%96%E8%AF%91`;
+
+    const macBadge = document.getElementById('badge-macos');
+    const macDesc = document.getElementById('desc-macos');
+    const macPrimary = document.getElementById('dl-mac-primary');
+    const macSecondary = document.getElementById('dl-mac-secondary');
+    const macMeta = document.getElementById('meta-macos');
+
+    if (macArm || macIntel) {
+      if (macBadge) macBadge.textContent = t('dl.ciBadge');
+      if (macDesc) macDesc.textContent = t('dl.macDesc');
+      if (macPrimary) {
+        macPrimary.href = macArm ? macArm.browser_download_url : macIntel.browser_download_url;
+        macPrimary.textContent = macArm ? t('dl.macArm') : t('dl.macIntel');
+        macPrimary.removeAttribute('target');
+      }
+      if (macSecondary) {
+        if (macArm && macIntel) {
+          macSecondary.href = macIntel.browser_download_url;
+          macSecondary.textContent = t('dl.macIntel');
+          macSecondary.className = 'btn btn--tinted btn--sm';
+          macSecondary.removeAttribute('target');
+        } else {
+          macSecondary.href = macBuildUrl;
+          macSecondary.textContent = t('dl.macBuildGuide');
+          macSecondary.className = 'btn btn--plain btn--sm';
+          macSecondary.setAttribute('target', '_blank');
+        }
+      }
+      if (macMeta) {
+        const parts = [ver, 'arm64 / amd64'];
+        if (macArm && macArm.size) parts.push(`DMG ${formatMB(macArm.size)}`);
+        macMeta.textContent = parts.join(' · ');
+      }
+    } else {
+      if (macBadge) macBadge.textContent = t('dl.macSourceBadge');
+      if (macDesc) macDesc.textContent = t('dl.macSourceDesc');
+      if (macPrimary) {
+        macPrimary.href = macBuildUrl;
+        macPrimary.textContent = t('dl.macBuildGuide');
+        macPrimary.setAttribute('target', '_blank');
+      }
+      if (macSecondary) {
+        macSecondary.href = `https://github.com/${REPO}/releases`;
+        macSecondary.textContent = t('dl.allReleases');
+        macSecondary.className = 'btn btn--plain btn--sm';
+        macSecondary.setAttribute('target', '_blank');
+      }
+      if (macMeta) {
+        macMeta.textContent = 'Go 1.26+ · Node 20+ · WKWebView';
+      }
+    }
 
     const winMeta = document.getElementById('meta-windows');
     if (winMeta) {
@@ -420,13 +484,6 @@
       if (winSetup && winSetup.size) parts.push(`EXE ${formatMB(winSetup.size)}`);
       if (winZip && winZip.size) parts.push(`ZIP ${formatMB(winZip.size)}`);
       winMeta.textContent = parts.join(' · ');
-    }
-
-    const macMeta = document.getElementById('meta-macos');
-    if (macMeta) {
-      const parts = [ver, 'arm64 / amd64'];
-      if (macArm && macArm.size) parts.push(`DMG ${formatMB(macArm.size)}`);
-      macMeta.textContent = parts.join(' · ');
     }
 
     const linuxMeta = document.getElementById('meta-linux');
@@ -449,8 +506,13 @@
         heroBtn.href = winSetup ? winSetup.browser_download_url : RELEASES_URL;
         heroLabel.textContent = t('cta.win').replace('{ver}', ver);
       } else if (userOS === 'macos') {
-        heroBtn.href = macArm ? macArm.browser_download_url : RELEASES_URL;
-        heroLabel.textContent = t('cta.mac').replace('{ver}', ver);
+        if (macArm || macIntel) {
+          heroBtn.href = (macArm || macIntel).browser_download_url;
+          heroLabel.textContent = t('cta.mac').replace('{ver}', ver);
+        } else {
+          heroBtn.href = '#download';
+          heroLabel.textContent = t('cta.macSource');
+        }
       } else if (userOS === 'linux') {
         heroBtn.href = linuxTar ? linuxTar.browser_download_url : RELEASES_URL;
         heroLabel.textContent = t('cta.linux').replace('{ver}', ver);
