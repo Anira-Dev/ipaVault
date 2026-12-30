@@ -193,6 +193,7 @@ export interface AppSettings {
   stripMetadataOnDownload: boolean;
   autoCheckUpdates: boolean;
   closeToTray: boolean;
+  showLogs?: boolean;
   glassMode?: GlassMode;
   proxyMode?: ProxyMode;
   proxyUrl?: string;

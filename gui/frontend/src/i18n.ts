@@ -204,6 +204,8 @@ const messages = {
     'settings.ipaFileAssocDesc': '双击电脑上的 .ipa 文件时自动通过 ipaVault 打开安装包详情，并支持一键安装到 Apple 设备（无需管理员权限）',
     'settings.ipaFileAssocEnabled': '已将 .ipa 文件关联到 ipaVault',
     'settings.ipaFileAssocDisabled': '已取消 .ipa 文件关联',
+    'settings.showLogs': '显示「日志」导航页',
+    'settings.showLogsDesc': '默认隐藏；开启后在侧边栏及窄窗底部导航栏中展示活动日志，便于排查下载或安装异常',
     'settings.glassSection': '外观材质',
     'settings.glassModeLiquid': '液态玻璃',
     'settings.glassModeFrosted': '标准磨砂',
@@ -656,6 +658,9 @@ const messages = {
       'Open local .ipa files directly in ipaVault when double-clicked in Explorer to inspect metadata or install to your device (no admin required)',
     'settings.ipaFileAssocEnabled': 'Associated .ipa files with ipaVault',
     'settings.ipaFileAssocDisabled': 'Removed .ipa file association',
+    'settings.showLogs': 'Show Logs Tab',
+    'settings.showLogsDesc':
+      'Hidden by default; when enabled, shows the Activity Logs view in both the sidebar and the compact bottom tab bar for troubleshooting',
     'settings.glassSection': 'Appearance Material',
     'settings.glassModeLiquid': 'Liquid Glass',
     'settings.glassModeFrosted': 'Frosted',

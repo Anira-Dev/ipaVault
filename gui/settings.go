@@ -37,6 +37,7 @@ type AppSettings struct {
 	StripMetadataOnDownload  bool                  `json:"stripMetadataOnDownload"`
 	AutoCheckUpdates         bool                  `json:"autoCheckUpdates"`
 	CloseToTray              bool                  `json:"closeToTray"`
+	ShowLogs                 bool                  `json:"showLogs"`
 	GlassMode                string                `json:"glassMode,omitempty"`
 	ProxyMode                string                `json:"proxyMode,omitempty"`
 	ProxyURL                 string                `json:"proxyUrl,omitempty"`
@@ -58,6 +59,7 @@ func defaultSettings() AppSettings {
 		StripMetadataOnDownload:  false,
 		AutoCheckUpdates:         true,
 		CloseToTray:              false,
+		ShowLogs:                 false,
 		GlassMode:                GlassModeSolid,
 		ProxyMode:                ProxyModeDirect,
 		ProxyURL:                 "",

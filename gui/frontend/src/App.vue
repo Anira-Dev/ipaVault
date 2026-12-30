@@ -111,6 +111,7 @@ const settings = ref<AppSettings>({
   stripMetadataOnDownload: false,
   autoCheckUpdates: true,
   closeToTray: false,
+  showLogs: false,
   glassMode: 'solid',
   proxyMode: 'direct',
   proxyUrl: '',
@@ -1215,7 +1216,7 @@ function handleKeydown(e: KeyboardEvent) {
   } else if (e.key === '5') {
     e.preventDefault();
     activeTab.value = 'devices';
-  } else if (e.key === '6') {
+  } else if (e.key === '6' && settings.value.showLogs) {
     e.preventDefault();
     activeTab.value = 'logs';
   } else if (e.shiftKey && e.key.toLowerCase() === 's') {
@@ -1373,7 +1374,7 @@ onMounted(async () => {
         activeTab.value = 'devices';
         break;
       case 'nav-logs':
-        activeTab.value = 'logs';
+        if (settings.value.showLogs) activeTab.value = 'logs';
         break;
       case 'toggle-sidebar':
         sidebarOpen.value = !sidebarOpen.value;
@@ -1407,6 +1408,15 @@ onBeforeUnmount(() => {
   unsubMenu();
   unsubFilesDropped();
 });
+
+watch(
+  () => settings.value.showLogs,
+  (show) => {
+    if (!show && activeTab.value === 'logs') {
+      activeTab.value = 'search';
+    }
+  },
+);
 
 watch(
   () => settings.value.glassMode,
@@ -1564,6 +1574,7 @@ watch(platform, () => {
           </button>
 
           <button
+            v-if="settings.showLogs"
             type="button"
             class="sidebar__item"
             :aria-current="activeTab === 'logs' ? 'page' : undefined"
@@ -2997,7 +3008,11 @@ watch(platform, () => {
     </div>
 
     <!-- Compact Window Floating Liquid Glass Tab Bar (< 820px) -->
-    <nav class="tabbar glass-pill" :aria-label="t('nav.compact')">
+    <nav
+      class="tabbar glass-pill"
+      :class="{ 'tabbar--wide': Boolean(settings.showLogs) }"
+      :aria-label="t('nav.compact')"
+    >
       <button
         type="button"
         class="tabbar__tab"
@@ -3042,6 +3057,16 @@ watch(platform, () => {
       >
         <Smartphone :size="18" />
         <span>{{ t('nav.devices') }}</span>
+      </button>
+      <button
+        v-if="settings.showLogs"
+        type="button"
+        class="tabbar__tab"
+        :aria-current="activeTab === 'logs' ? 'page' : undefined"
+        @click="activeTab = 'logs'"
+      >
+        <ScrollText :size="18" />
+        <span>{{ t('nav.logs') }}</span>
       </button>
     </nav>
 

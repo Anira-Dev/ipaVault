@@ -516,6 +516,29 @@ async function handleImportBackup() {
               />
             </div>
           </div>
+
+          <div class="list-row">
+            <div class="list-row__main">
+              <div class="list-row__title">{{ t('settings.showLogs') }}</div>
+              <div class="list-row__subtitle">
+                {{ t('settings.showLogsDesc') }}
+              </div>
+            </div>
+            <div class="list-row__trailing">
+              <button
+                type="button"
+                role="switch"
+                class="switch"
+                :aria-checked="Boolean(settings.showLogs)"
+                :aria-label="t('settings.showLogs')"
+                @click="
+                  emit('updateSettings', {
+                    showLogs: !settings.showLogs,
+                  })
+                "
+              />
+            </div>
+          </div>
         </div>
 
         <div class="list-section-header">{{ t('settings.networkSection') }}</div>

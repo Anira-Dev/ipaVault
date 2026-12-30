@@ -1950,6 +1950,9 @@ html[data-glass-mode="liquid"] .sheet {
     border-radius: var(--radius-pill);
     width: min(94vw, 420px);
   }
+  .tabbar.tabbar--wide {
+    width: min(96vw, 480px);
+  }
   .tabbar__tab {
     flex: 1;
     min-height: 44px;
