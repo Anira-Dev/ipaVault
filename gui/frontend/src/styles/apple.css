@@ -931,14 +931,18 @@ input[type="search"]::-webkit-search-results-decoration {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 30px;
+  min-height: 32px;
   padding: 0 8px 0 12px;
   border: 0.5px solid var(--card-border);
   border-radius: var(--radius-pill);
-  background: var(--lg-sheet-card-bg);
-  box-shadow: var(--card-shadow);
+  background: var(--fill-2);
   color: var(--label);
   font: 500 var(--text-footnote) / 1 var(--font);
+  transition: border-color var(--dur-fast) ease-out, background var(--dur-fast) ease-out;
+}
+
+.history-chip:hover {
+  border-color: var(--accent);
 }
 
 .history-chip__btn {
@@ -1772,8 +1776,8 @@ html[data-glass-mode="liquid"] .sheet {
 }
 
 .chip {
-  min-height: 30px;
-  padding: 0 13px;
+  min-height: 32px;
+  padding: 0 14px;
   border: 0.5px solid var(--card-border);
   border-radius: var(--radius-pill);
   background: var(--fill-2);

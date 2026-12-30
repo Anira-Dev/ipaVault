@@ -1917,7 +1917,36 @@ watch(platform, () => {
             </div>
 
             <template v-else-if="!hasSearched">
-              <div class="empty-state">
+              <!-- Returning user with search history: show clean Recent Searches directly without redundant onboarding card -->
+              <div v-if="searchHistory.length > 0">
+                <div class="list-section-bar" style="margin-top: 0">
+                  <div class="list-section-header">{{ t('search.recentTitle') }}</div>
+                  <button type="button" class="btn btn--plain" @click="clearSearchHistory">
+                    {{ t('search.clearHistory') }}
+                  </button>
+                </div>
+                <div class="list" style="padding: 16px">
+                  <div class="quick-chips" style="justify-content: flex-start">
+                    <span v-for="term in searchHistory" :key="term" class="history-chip">
+                      <button type="button" class="history-chip__btn" @click="runSearch(term)">
+                        <Clock :size="12" style="color: var(--label-2)" />
+                        <span>{{ term }}</span>
+                      </button>
+                      <button
+                        type="button"
+                        class="history-chip__del"
+                        :aria-label="t('search.removeHistoryItem')"
+                        @click="removeSearchHistoryItem(term)"
+                      >
+                        <X :size="12" />
+                      </button>
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- First-time user (no search history): show onboarding empty state & quick suggestions -->
+              <div v-else class="empty-state">
                 <div class="empty-state__icon">
                   <Search :size="24" />
                 </div>
@@ -1933,31 +1962,6 @@ watch(platform, () => {
                   >
                     {{ term }}
                   </button>
-                </div>
-              </div>
-
-              <div v-if="searchHistory.length > 0" style="margin-top: 20px">
-                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px">
-                  <div class="list-section-header" style="padding: 0 4px">{{ t('search.recentTitle') }}</div>
-                  <button type="button" class="btn btn--plain" @click="clearSearchHistory">
-                    {{ t('search.clearHistory') }}
-                  </button>
-                </div>
-                <div class="quick-chips" style="justify-content: flex-start">
-                  <span v-for="term in searchHistory" :key="term" class="history-chip">
-                    <button type="button" class="history-chip__btn" @click="runSearch(term)">
-                      <Clock :size="12" style="color: var(--label-2)" />
-                      <span>{{ term }}</span>
-                    </button>
-                    <button
-                      type="button"
-                      class="history-chip__del"
-                      :aria-label="t('search.removeHistoryItem')"
-                      @click="removeSearchHistoryItem(term)"
-                    >
-                      <X :size="12" />
-                    </button>
-                  </span>
                 </div>
               </div>
             </template>
