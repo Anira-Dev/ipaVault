@@ -130,14 +130,27 @@ go build -o ipatool .
 
 ## Changelog
 
-### `v2.0.3` (2026-12-30) — Upstream `majd/ipatool#718` Sync (`AltDSID` & Family Sharing Metadata)
+### `v2.0.4` (2026-12-30) — Faster Version History Loading, Apple ID Rate-Limit Protection & Search Popover Fixes
+- **Much faster version history & release notes loading**:
+  - Races all enabled third-party version sources concurrently with live streaming and a shared 15-minute cache so version numbers, release dates, and package sizes (including human-readable size parsing like `925.9 MB` from `Agzy`) appear almost immediately;
+  - Added persistent disk caches (`version-meta-cache.json` and `release-notes-cache.json`) for instant repeat loads across restarts, prioritizing Apple-verified historical icons ahead of bulk third-party previews during eviction;
+  - Added an unpurchased-app fast path in Auto mode when the local purchases cache confirms an app is unowned, reusing the live parallel third-party race immediately; tightened per-storefront release notes timeout to `6s`.
+- **Apple ID rate-limit safety & transparent status feedback**:
+  - Lowered Apple official metadata concurrency to a conservative `3` workers with `160ms` dispatch pacing, and added per-page `Assets.car` probe short-circuiting to cut unnecessary Apple requests while still discovering historical loose PNG icons on older pages;
+  - Built-in automatic circuit breaker for `HTTP 503 / 429` and Apple `2059` (temporarily unavailable) errors, plus 1 gentle backoff retry for transient per-item network glitches;
+  - Added high-visibility amber inline status banners in App Details covering `Assets.car` notes, Apple rate-limit pauses, and partial probe failures, alongside per-row loading indicators and individual **Fetch** retry buttons.
+- **Toolbar search input & popover fixes**:
+  - Fixed overly transparent Liquid Glass / Frosted search history popovers bleeding underlying page text;
+  - Suppressed duplicate history popovers on the Search home view when the input is empty, and hid the popover during IME composition while guarding against premature form submission.
+
+<details>
+<summary>View earlier releases (v1.0.0 – v2.0.3)</summary>
+
+#### `v2.0.3` (2026-12-30) — Upstream `majd/ipatool#718` Sync (`AltDSID` & Family Sharing Metadata)
 - **Merged upstream `majd/ipatool` PR #718**:
   - Saves `altDsPersonId` (`AltDSID`) returned during login and writes it into `com.apple.iTunesStore.downloadInfo.accountInfo["AltDSID"]` in downloaded `.ipa` packages;
   - Preserves distinct Store-supplied `PurchaserID`, `DownloaderID`, `FamilyID`, and original `purchaseDate` fields for **Family Sharing** apps instead of overwriting them;
   - Desktop legacy-IPA metadata repair during USB install now delegates to the same upstream helper, carrying `AltDSID` and preserving existing store fields.
-
-<details>
-<summary>View earlier releases (v1.0.0 – v2.0.2)</summary>
 
 #### `v2.0.2` (2026-12-30) — Offload → Reinstall Fix & Version History Release Notes
 - **Fixed Offload App → Reinstall App failure**:
@@ -252,3 +265,11 @@ This project would not be possible without these upstream open-source projects:
 ## License
 
 This project, its desktop GUI (`gui/`), and the upstream [`majd/ipatool`](https://github.com/majd/ipatool) core are licensed under the [**MIT License**](./LICENSE), with both copyright notices preserved in [LICENSE](./LICENSE).
+
+---
+
+## User Agreement & Disclaimer
+
+1. **No Affiliation with Apple**: This application (ipaVault) is an independent open-source project and is **not** affiliated with, associated with, endorsed by, or officially connected to **Apple Inc.** in any way. App Store, iOS, iPadOS, macOS, and Apple ID are trademarks of Apple Inc.
+2. **Use at Your Own Risk**: All risks arising from using this tool to sign in, search, acquire licenses, download, or manage App Store packages are borne solely by the user. **This project and its authors assume no responsibility or liability if using this tool results in your Apple ID being restricted, locked, suspended, banned, or any other loss.**
+3. **Lawful Use Only**: This tool only downloads official App Store–signed packages and does not provide any FairPlay DRM bypass or decryption/cracking features. By downloading or using this software, you acknowledge and agree to these terms and accept full responsibility for complying with applicable laws and Apple's Terms of Service.
