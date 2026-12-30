@@ -14,10 +14,17 @@ import (
 	"github.com/danielpaulus/go-ios/ios"
 	"github.com/danielpaulus/go-ios/ios/afc"
 	"github.com/google/uuid"
+	"github.com/majd/ipatool/v2/pkg/appstore"
 	"howett.net/plist"
 )
 
-const installationProxyService = "com.apple.mobile.installation_proxy"
+const (
+	installationProxyService = "com.apple.mobile.installation_proxy"
+	// blockedStoreVersionID exceeds every real App Store softwareVersionExternalIdentifier
+	// so the App Store treats the installed copy as up to date while preserving full
+	// purchase metadata (com.apple.iTunesStore.downloadInfo) for Offload -> Reinstall.
+	blockedStoreVersionID uint64 = 2_000_000_000
+)
 
 type AppleDeviceDTO struct {
 	UDID           string `json:"udid"`
@@ -213,27 +220,50 @@ func (a *App) runInstall(req InstallRequestDTO, taskID string) {
 		return
 	}
 
-	uploadPath := req.IPAPath
-	if req.BlockUpdates {
-		if !ipaHasStoreMetadata(req.IPAPath) {
-			a.addLog("info", "install", "IPA already has iTunesMetadata.plist removed; uploading directly", filepath.Base(req.IPAPath))
-		} else {
-			a.addLog("info", "install", "Stripping iTunesMetadata.plist to block App Store updates", req.IPAPath)
-			a.updateInstall(taskID, func(t *InstallTaskDTO) {
-				t.Status = "preparing"
-				t.Stage = "stripping-metadata"
-				t.Progress = 6
-				t.StatusMessage = "Stripping iTunesMetadata.plist to block App Store updates…"
-			})
-			strippedPath, sErr := stripITunesMetadataFromIPA(req.IPAPath)
-			if sErr != nil {
-				fail(fmt.Errorf("failed to prepare update-blocked IPA: %w", sErr))
-				return
-			}
-			defer os.Remove(strippedPath)
-			uploadPath = strippedPath
+	bundleID, rawMetadata, inspectErr := inspectIPAForInstall(req.IPAPath)
+	if inspectErr != nil {
+		a.addLog("warn", "install", "Could not pre-inspect IPA metadata", inspectErr.Error())
+	}
+
+	var activeAcc *appstore.Account
+	if store, sErr := a.ensureStore(); sErr == nil {
+		if info, aErr := store.AccountInfo(); aErr == nil && strings.TrimSpace(info.Account.Email) != "" {
+			accCopy := info.Account
+			activeAcc = &accCopy
 		}
 	}
+
+	metadataOverride, repairedMeta, blockedMeta, metaErr := prepareInstallMetadataOverride(rawMetadata, req.BlockUpdates, activeAcc)
+	if metaErr != nil {
+		fail(fmt.Errorf("failed to prepare App Store purchase metadata: %w", metaErr))
+		return
+	}
+	if repairedMeta {
+		a.addLog("info", "install", "Backfilled App Store purchaser record (com.apple.iTunesStore.downloadInfo) for legacy IPA", filepath.Base(req.IPAPath))
+	}
+	if req.BlockUpdates {
+		if len(rawMetadata) == 0 {
+			a.addLog("info", "install", "IPA has no iTunesMetadata.plist; uploading directly", filepath.Base(req.IPAPath))
+		} else if blockedMeta {
+			a.addLog("info", "install", "Blocking App Store updates via ClientOptions.iTunesMetadata (keeping purchase record intact)", filepath.Base(req.IPAPath))
+		}
+	}
+
+	upgradeExisting := false
+	if bundleID != "" {
+		if installed, isPlaceholder, lErr := lookupInstalledApp(device, bundleID); lErr != nil {
+			a.addLog("warn", "install", "Device app lookup skipped", fmt.Sprintf("%s: %v", bundleID, lErr))
+		} else if installed {
+			upgradeExisting = true
+			if isPlaceholder {
+				a.addLog("info", "install", "Detected offloaded placeholder app; restoring in place with Upgrade", bundleID)
+			} else {
+				a.addLog("info", "install", "Detected existing installation; updating in place with Upgrade", bundleID)
+			}
+		}
+	}
+
+	uploadPath := req.IPAPath
 
 	afcClient, err := afc.New(device)
 	if err != nil {
@@ -311,7 +341,7 @@ func (a *App) runInstall(req InstallRequestDTO, taskID string) {
 		t.StatusMessage = "Installing natively on device…"
 	})
 
-	if err := invokeInstallationProxy(device, remoteRelPath, func(pct int, status string) {
+	if err := invokeInstallationProxy(device, remoteRelPath, bundleID, upgradeExisting, metadataOverride, func(pct int, status string) {
 		overall := 52 + (float64(pct) * 0.48)
 		if overall > 99 {
 			overall = 99
@@ -354,25 +384,95 @@ func findDeviceByUDID(udid string) (ios.DeviceEntry, error) {
 	return ios.DeviceEntry{}, errors.New("selected Apple device is no longer connected")
 }
 
-func ipaHasStoreMetadata(ipaPath string) bool {
+func inspectIPAForInstall(ipaPath string) (bundleID string, rawMetadata []byte, err error) {
 	r, err := zip.OpenReader(ipaPath)
 	if err != nil {
-		return false
+		return "", nil, err
 	}
 	defer r.Close()
+
 	for _, f := range r.File {
 		normalized := strings.TrimPrefix(strings.ReplaceAll(f.Name, "\\", "/"), "/")
-		if strings.EqualFold(normalized, "iTunesMetadata.plist") {
-			return true
+		if bundleID == "" && isMainAppInfoPlistPath(normalized) {
+			if rc, oErr := f.Open(); oErr == nil {
+				data, rErr := io.ReadAll(io.LimitReader(rc, 2*1024*1024))
+				rc.Close()
+				if rErr == nil {
+					var info map[string]any
+					if _, uErr := plist.Unmarshal(data, &info); uErr == nil {
+						bundleID = plistString(info, "CFBundleIdentifier")
+					}
+				}
+			}
+		} else if len(rawMetadata) == 0 && strings.EqualFold(normalized, "iTunesMetadata.plist") {
+			if rc, oErr := f.Open(); oErr == nil {
+				data, rErr := io.ReadAll(io.LimitReader(rc, 4*1024*1024))
+				rc.Close()
+				if rErr == nil && len(data) > 0 {
+					rawMetadata = data
+				}
+			}
+		}
+		if bundleID != "" && len(rawMetadata) > 0 {
+			break
 		}
 	}
-	return false
+	return bundleID, rawMetadata, nil
 }
 
-// stripITunesMetadataFromIPA copies the IPA zip byte-for-byte without iTunesMetadata.plist.
-// Because iTunesMetadata.plist lives outside Payload/*.app, removing it preserves the official
-// App Store code signature and SINF while preventing the App Store from detecting/prompting updates.
-func stripITunesMetadataFromIPA(srcPath string) (string, error) {
+// prepareInstallMetadataOverride prepares an optional binary iTunesMetadata.plist
+// payload for installation_proxy's ClientOptions["iTunesMetadata"]:
+//  1. If a legacy IPA lacks com.apple.iTunesStore.downloadInfo and the signed-in
+//     account matches (or no account is recorded), it backfills the full purchaser
+//     record in memory so App Store recognition and Offload -> Reinstall work.
+//  2. If blockUpdates is true, it raises softwareVersionExternalIdentifier to
+//     blockedStoreVersionID (2,000,000,000) while keeping the purchase record intact.
+func prepareInstallMetadataOverride(
+	rawMetadata []byte,
+	blockUpdates bool,
+	activeAcc *appstore.Account,
+) (override []byte, repaired bool, blocked bool, err error) {
+	if len(rawMetadata) == 0 {
+		return nil, false, false, nil
+	}
+
+	var meta map[string]any
+	if _, err := plist.Unmarshal(rawMetadata, &meta); err != nil {
+		return nil, false, false, fmt.Errorf("failed to parse iTunesMetadata.plist: %w", err)
+	}
+	if meta == nil {
+		return nil, false, false, nil
+	}
+
+	if _, hasDownloadInfo := meta["com.apple.iTunesStore.downloadInfo"]; !hasDownloadInfo && activeAcc != nil && strings.TrimSpace(activeAcc.Email) != "" {
+		existingEmail := plistString(meta, "appleId", "apple-id", "userName")
+		if existingEmail == "" || strings.EqualFold(existingEmail, strings.TrimSpace(activeAcc.Email)) {
+			meta = appstore.BuildPurchaseMetadata(meta, *activeAcc, 0, time.Time{})
+			repaired = true
+		}
+	}
+
+	if blockUpdates {
+		meta["softwareVersionExternalIdentifier"] = blockedStoreVersionID
+		blocked = true
+	}
+
+	if !repaired && !blocked {
+		return nil, false, false, nil
+	}
+
+	encoded, err := plist.Marshal(meta, plist.BinaryFormat)
+	if err != nil {
+		return nil, false, false, fmt.Errorf("failed to encode iTunesMetadata override: %w", err)
+	}
+	return encoded, repaired, blocked, nil
+}
+
+// blockUpdatesInIPA copies the IPA zip byte-for-byte while raising
+// softwareVersionExternalIdentifier in iTunesMetadata.plist to blockedStoreVersionID.
+// Keeping iTunesMetadata.plist (and com.apple.iTunesStore.downloadInfo) intact
+// preserves official code signatures, App Store ownership, and Offload -> Reinstall.
+func blockUpdatesInIPA(srcPath string) (string, error) {
 	srcReader, err := zip.OpenReader(srcPath)
 	if err != nil {
 		return "", err
@@ -389,6 +489,52 @@ func stripITunesMetadataFromIPA(srcPath string) (string, error) {
 	for _, f := range srcReader.File {
 		normalized := strings.TrimPrefix(strings.ReplaceAll(f.Name, "\\", "/"), "/")
 		if strings.EqualFold(normalized, "iTunesMetadata.plist") {
+			rc, oErr := f.Open()
+			if oErr != nil {
+				dstWriter.Close()
+				tmpFile.Close()
+				_ = os.Remove(tmpPath)
+				return "", oErr
+			}
+			raw, rErr := io.ReadAll(io.LimitReader(rc, 4*1024*1024))
+			rc.Close()
+			if rErr != nil {
+				dstWriter.Close()
+				tmpFile.Close()
+				_ = os.Remove(tmpPath)
+				return "", rErr
+			}
+			var meta map[string]any
+			if _, uErr := plist.Unmarshal(raw, &meta); uErr != nil {
+				dstWriter.Close()
+				tmpFile.Close()
+				_ = os.Remove(tmpPath)
+				return "", fmt.Errorf("failed to decode iTunesMetadata.plist: %w", uErr)
+			}
+			if meta == nil {
+				meta = make(map[string]any)
+			}
+			meta["softwareVersionExternalIdentifier"] = blockedStoreVersionID
+			encoded, mErr := plist.Marshal(meta, plist.BinaryFormat)
+			if mErr != nil {
+				dstWriter.Close()
+				tmpFile.Close()
+				_ = os.Remove(tmpPath)
+				return "", fmt.Errorf("failed to encode updated iTunesMetadata.plist: %w", mErr)
+			}
+			w, cErr := dstWriter.Create("iTunesMetadata.plist")
+			if cErr != nil {
+				dstWriter.Close()
+				tmpFile.Close()
+				_ = os.Remove(tmpPath)
+				return "", cErr
+			}
+			if _, wErr := w.Write(encoded); wErr != nil {
+				dstWriter.Close()
+				tmpFile.Close()
+				_ = os.Remove(tmpPath)
+				return "", wErr
+			}
 			continue
 		}
 		if err := dstWriter.Copy(f); err != nil {
@@ -411,6 +557,62 @@ func stripITunesMetadataFromIPA(srcPath string) (string, error) {
 	return tmpPath, nil
 }
 
+func lookupInstalledApp(device ios.DeviceEntry, bundleID string) (installed bool, placeholder bool, err error) {
+	conn, err := ios.ConnectToService(device, installationProxyService)
+	if err != nil {
+		return false, false, fmt.Errorf("failed to connect to installation_proxy: %w", err)
+	}
+	defer conn.Close()
+
+	codec := ios.NewPlistCodec()
+	request := map[string]any{
+		"Command": "Lookup",
+		"ClientOptions": map[string]any{
+			"ApplicationType": "Any",
+			"BundleIDs":       []string{bundleID},
+			"ReturnAttributes": []string{
+				"CFBundleIdentifier",
+				"IsPlaceholder",
+				"IsDemotedApp",
+			},
+		},
+	}
+
+	reqBytes, err := codec.Encode(request)
+	if err != nil {
+		return false, false, err
+	}
+	if err := conn.Send(reqBytes); err != nil {
+		return false, false, err
+	}
+
+	respBytes, err := codec.Decode(conn.Reader())
+	if err != nil {
+		return false, false, err
+	}
+
+	var resp map[string]any
+	if _, err := plist.Unmarshal(respBytes, &resp); err != nil {
+		return false, false, err
+	}
+	if errStr := plistString(resp, "Error"); errStr != "" {
+		return false, false, errors.New(errStr)
+	}
+
+	lookupResult, ok := resp["LookupResult"].(map[string]any)
+	if !ok {
+		return false, false, errors.New("missing LookupResult in device response")
+	}
+	entry, ok := lookupResult[bundleID].(map[string]any)
+	if !ok || entry == nil {
+		return false, false, nil
+	}
+
+	isPlaceholder, _ := entry["IsPlaceholder"].(bool)
+	isDemoted, _ := entry["IsDemotedApp"].(bool)
+	return true, isPlaceholder || isDemoted, nil
+}
+
 type installProxyResponse struct {
 	Status           string `plist:"Status"`
 	PercentComplete  int    `plist:"PercentComplete"`
@@ -421,6 +623,9 @@ type installProxyResponse struct {
 func invokeInstallationProxy(
 	device ios.DeviceEntry,
 	packagePath string,
+	bundleID string,
+	upgrade bool,
+	metadataOverride []byte,
 	onProgress func(percent int, status string),
 ) error {
 	conn, err := ios.ConnectToService(device, installationProxyService)
@@ -431,12 +636,23 @@ func invokeInstallationProxy(
 
 	codec := ios.NewPlistCodec()
 
+	command := "Install"
+	if upgrade {
+		command = "Upgrade"
+	}
+
+	clientOptions := map[string]any{}
+	if trimmed := strings.TrimSpace(bundleID); trimmed != "" {
+		clientOptions["CFBundleIdentifier"] = trimmed
+	}
+	if len(metadataOverride) > 0 {
+		clientOptions["iTunesMetadata"] = metadataOverride
+	}
+
 	request := map[string]any{
-		"Command":     "Install",
-		"PackagePath": packagePath,
-		"ClientOptions": map[string]any{
-			"PackageType": "Customer",
-		},
+		"Command":       command,
+		"PackagePath":   packagePath,
+		"ClientOptions": clientOptions,
 	}
 
 	reqBytes, err := codec.Encode(request)

@@ -113,8 +113,13 @@ async function copyValue(label: string, value?: string) {
   }
 }
 
+const isUpdatesBlocked = computed(() => {
+  if (!detail.value || detail.value.ext !== '.ipa') return false;
+  return !detail.value.hasStoreMetadata || detail.value.externalVersionID === '2000000000';
+});
+
 async function handleStripUpdates() {
-  if (!detail.value || stripping.value || !detail.value.hasStoreMetadata) return;
+  if (!detail.value || stripping.value || isUpdatesBlocked.value) return;
   stripping.value = true;
   try {
     detail.value = await wailsBridge.stripLocalPackageMetadata(detail.value.path);
@@ -356,10 +361,10 @@ watch(() => props.filePath, loadPackage);
                 <span class="kv-row__label">{{ t('pkg.storeUpdates') }}</span>
                 <span class="kv-row__value kv-row__value--copy" style="gap: 10px; flex-wrap: wrap; justify-content: flex-end">
                   <span>
-                    {{ detail.hasStoreMetadata ? t('pkg.storeUpdatesYes') : t('pkg.storeUpdatesNo') }}
+                    {{ isUpdatesBlocked ? t('pkg.storeUpdatesNo') : t('pkg.storeUpdatesYes') }}
                   </span>
                   <button
-                    v-if="detail.hasStoreMetadata && !confirmingStrip"
+                    v-if="!isUpdatesBlocked && !confirmingStrip"
                     type="button"
                     class="btn btn--tinted"
                     style="min-height: 28px; padding: 4px 12px; font-size: var(--text-caption)"
@@ -372,14 +377,14 @@ watch(() => props.filePath, loadPackage);
               </div>
 
               <div
-                v-if="detail.hasStoreMetadata"
+                v-if="!isUpdatesBlocked"
                 style="font-size: var(--text-caption); color: var(--label-2); line-height: 1.45"
               >
                 {{ t('pkg.stripUpdatesWarning') }}
               </div>
 
               <div
-                v-if="detail.hasStoreMetadata && confirmingStrip"
+                v-if="!isUpdatesBlocked && confirmingStrip"
                 style="
                   display: flex;
                   align-items: center;

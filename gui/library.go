@@ -456,12 +456,12 @@ func (a *App) StripLocalPackageMetadata(filePath string) (PackageDetailDTO, erro
 		ArtworkURL: before.ArtworkURL,
 	}, ver, before.Platform)
 
-	strippedPath, err := stripITunesMetadataFromIPA(target)
+	patchedPath, err := blockUpdatesInIPA(target)
 	if err != nil {
 		return PackageDetailDTO{}, err
 	}
-	if err := replaceFileAcrossVolumes(strippedPath, target); err != nil {
-		_ = os.Remove(strippedPath)
+	if err := replaceFileAcrossVolumes(patchedPath, target); err != nil {
+		_ = os.Remove(patchedPath)
 		return PackageDetailDTO{}, err
 	}
 
@@ -469,7 +469,7 @@ func (a *App) StripLocalPackageMetadata(filePath string) (PackageDetailDTO, erro
 	delete(a.localPkgCache, strings.ToLower(target))
 	a.localPkgMu.Unlock()
 
-	a.addLog("success", "download", "Removed iTunesMetadata.plist (no-update IPA)", filepath.Base(target))
+	a.addLog("success", "download", "Blocked App Store updates in IPA (purchase record preserved)", filepath.Base(target))
 	return a.InspectLocalPackage(target)
 }
 

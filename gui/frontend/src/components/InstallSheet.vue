@@ -55,6 +55,8 @@ async function checkPackageMetadata() {
     if (info.ext === '.ipa' && !info.hasStoreMetadata) {
       updatesAlreadyBlocked.value = true;
       blockUpdates.value = true;
+    } else if (info.ext === '.ipa' && info.externalVersionID === '2000000000') {
+      blockUpdates.value = true;
     }
   } catch {
     // Non-fatal: keep toggle editable if pre-check fails

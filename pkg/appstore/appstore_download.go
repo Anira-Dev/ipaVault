@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/schollz/progressbar/v3"
 	"howett.net/plist"
@@ -192,6 +193,15 @@ func (t *appstore) Download(input DownloadInput) (DownloadOutput, error) {
 		return DownloadOutput{}, fmt.Errorf("failed to download artwork: %w", artworkErr)
 	}
 
+	if input.App.ID > 0 {
+		if item.Metadata == nil {
+			item.Metadata = make(map[string]interface{})
+		}
+		if _, hasItemID := item.Metadata["itemId"]; !hasItemID {
+			item.Metadata["itemId"] = uint64(input.App.ID)
+		}
+	}
+
 	if err := t.applyPatchesWithSinfs(item, input.Account, tmpPath, destination, artwork, input.ApplySinfs); err != nil {
 		return DownloadOutput{}, fmt.Errorf("failed to apply patches: %w", err)
 	}
@@ -290,6 +300,7 @@ type downloadItemResult struct {
 	URL                 string                 `plist:"URL,omitempty"`
 	Sinfs               []Sinf                 `plist:"sinfs,omitempty"`
 	Metadata            map[string]interface{} `plist:"metadata,omitempty"`
+	PurchaseDate        interface{}            `plist:"purchaseDate,omitempty"`
 }
 
 type downloadResult struct {
@@ -545,7 +556,7 @@ func (t *appstore) applyPatchesWithSinfs(item downloadItemResult, acc Account, s
 		}
 	}
 
-	err = t.writeMetadata(item.Metadata, acc, dstZip)
+	err = t.writeMetadata(item.Metadata, acc, parsePurchaseDate(item.PurchaseDate), dstZip)
 	if err != nil {
 		return fmt.Errorf("failed to write metadata: %w", err)
 	}
@@ -559,16 +570,110 @@ func (t *appstore) applyPatchesWithSinfs(item downloadItemResult, acc Account, s
 	return nil
 }
 
-func (t *appstore) writeMetadata(metadata map[string]interface{}, acc Account, zip *zip.Writer) error {
+func parsePurchaseDate(raw interface{}) time.Time {
+	switch v := raw.(type) {
+	case time.Time:
+		if !v.IsZero() {
+			return v.UTC()
+		}
+	case string:
+		s := strings.TrimSpace(v)
+		for _, layout := range []string{time.RFC3339, time.RFC3339Nano, "2006-01-02T15:04:05Z"} {
+			if parsed, err := time.Parse(layout, s); err == nil {
+				return parsed.UTC()
+			}
+		}
+	}
+	return time.Time{}
+}
+
+// BuildPurchaseMetadata enriches App Store item metadata with the purchaser
+// fields Apple's own clients write to iTunesMetadata.plist.
+// installd / appstored reads `com.apple.iTunesStore.downloadInfo` and DSPersonID
+// to associate the installed app with the purchaser's Apple Account so that
+// App Store recognizes it (Open/Update) and Offload -> Reinstall App works directly.
+func BuildPurchaseMetadata(source map[string]interface{}, acc Account, appID int64, purchaseDate time.Time) map[string]interface{} {
+	metadata := make(map[string]interface{}, len(source)+10)
+	for k, v := range source {
+		metadata[k] = v
+	}
+
+	if purchaseDate.IsZero() {
+		purchaseDate = parsePurchaseDate(metadata["purchaseDate"])
+	}
+	if purchaseDate.IsZero() {
+		purchaseDate = time.Now().UTC()
+	}
+
+	var dsid uint64
+	if parsed, err := strconv.ParseUint(strings.TrimSpace(acc.DirectoryServicesID), 10, 64); err == nil {
+		dsid = parsed
+	}
+
+	accountInfo := map[string]interface{}{
+		"AppleID":      acc.Email,
+		"UserName":     acc.Email,
+		"DSPersonID":   dsid,
+		"DownloaderID": dsid,
+		"PurchaserID":  dsid,
+		"FamilyID":     uint64(0),
+	}
+
+	trimmedName := strings.TrimSpace(acc.Name)
+	if trimmedName != "" && !strings.EqualFold(trimmedName, strings.TrimSpace(acc.Email)) {
+		parts := strings.Fields(trimmedName)
+		if len(parts) > 0 {
+			accountInfo["FirstName"] = parts[0]
+		}
+		if len(parts) > 1 {
+			accountInfo["LastName"] = strings.Join(parts[1:], " ")
+		}
+	}
+
+	if sf := strings.TrimSpace(acc.StoreFront); sf != "" {
+		accountInfo["AccountStoreFront"] = sf
+	}
+
+	metadata["com.apple.iTunesStore.downloadInfo"] = map[string]interface{}{
+		"accountInfo":  accountInfo,
+		"purchaseDate": purchaseDate.UTC().Format(time.RFC3339),
+	}
+	metadata["appleId"] = acc.Email
 	metadata["apple-id"] = acc.Email
 	metadata["userName"] = acc.Email
+
+	if dsid > 0 {
+		metadata["DSPersonID"] = dsid
+		metadata["downloader-id"] = dsid
+		metadata["purchaser-id"] = dsid
+	}
+
+	if existingItemID, ok := metadata["itemId"]; ok && existingItemID != nil {
+		if strID, isStr := existingItemID.(string); isStr {
+			if num, err := strconv.ParseUint(strings.TrimSpace(strID), 10, 64); err == nil && num > 0 {
+				metadata["itemId"] = num
+			}
+		}
+	} else if appID > 0 {
+		metadata["itemId"] = uint64(appID)
+	}
+
+	if _, hasPurchaseDate := metadata["purchaseDate"]; !hasPurchaseDate {
+		metadata["purchaseDate"] = purchaseDate.UTC()
+	}
+
+	return metadata
+}
+
+func (t *appstore) writeMetadata(metadata map[string]interface{}, acc Account, purchaseDate time.Time, zip *zip.Writer) error {
+	enriched := BuildPurchaseMetadata(metadata, acc, 0, purchaseDate)
 
 	metadataFile, err := zip.Create("iTunesMetadata.plist")
 	if err != nil {
 		return fmt.Errorf("failed to create file: %w", err)
 	}
 
-	data, err := plist.Marshal(metadata, plist.BinaryFormat)
+	data, err := plist.Marshal(enriched, plist.BinaryFormat)
 	if err != nil {
 		return fmt.Errorf("failed to marshal data: %w", err)
 	}

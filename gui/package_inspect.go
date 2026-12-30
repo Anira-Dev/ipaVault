@@ -366,9 +366,16 @@ func populateIPADetail(dto *PackageDetailDTO, ipaPath string) error {
 						if v := plistInt64(meta, "itemId"); v > 0 {
 							dto.AppID = v
 						}
-						if v := plistString(meta, "appleId"); v != "" {
+						if v := plistString(meta, "appleId", "apple-id", "userName"); v != "" {
 							dto.AppleID = v
 							dto.AppleIDMasked = maskEmailAddress(v)
+						} else if dlInfo, ok := meta["com.apple.iTunesStore.downloadInfo"].(map[string]any); ok {
+							if accInfo, ok := dlInfo["accountInfo"].(map[string]any); ok {
+								if v := plistString(accInfo, "AppleID", "UserName"); v != "" {
+									dto.AppleID = v
+									dto.AppleIDMasked = maskEmailAddress(v)
+								}
+							}
 						}
 						if v := plistString(meta, "purchaseDate"); v != "" {
 							dto.PurchaseDate = v

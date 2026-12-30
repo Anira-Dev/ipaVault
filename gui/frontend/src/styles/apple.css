@@ -1456,6 +1456,83 @@ html[data-glass-mode="liquid"] .icon-btn.glass-pill--icon {
   flex-shrink: 0;
 }
 
+/* ---------- Version History Rows & Collapsible Release Notes ---------- */
+.version-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.version-row__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  min-width: 0;
+}
+
+.version-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 2px;
+}
+
+.version-notes__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 2px 0;
+  border: none;
+  background: transparent;
+  color: var(--accent-text);
+  font-size: var(--text-caption);
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+}
+
+.version-notes__toggle:hover .version-notes__label {
+  text-decoration: underline;
+}
+
+.version-notes__icon,
+.version-notes__label,
+.version-notes__chevron {
+  flex-shrink: 0;
+}
+
+.version-notes__chevron {
+  transition: transform var(--dur-fast) ease;
+}
+
+.version-notes__chevron.is-open {
+  transform: rotate(180deg);
+}
+
+.version-notes__preview {
+  color: var(--label-2);
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.version-notes__body {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--fill-2);
+  border: 0.5px solid var(--separator);
+  color: var(--label-2);
+  font-size: var(--text-footnote);
+  line-height: 1.55;
+  white-space: pre-line;
+  word-break: break-word;
+}
+
 /* ---------- Progress Bar ---------- */
 .progress-track {
   width: 100%;

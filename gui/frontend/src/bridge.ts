@@ -28,6 +28,7 @@ import type {
   VersionListResult,
   VersionMetadata,
   VersionMetadataEvent,
+  VersionReleaseNote,
   VersionSourceCheckResult,
   VersionSourceConfig,
 } from './types';
@@ -270,6 +271,20 @@ export const wailsBridge = {
       app.bundleID,
       externalVersionID,
       platform,
+    );
+  },
+
+  async getVersionReleaseNotes(
+    appID: number,
+    country = '',
+    language = '',
+  ): Promise<Record<string, VersionReleaseNote>> {
+    if (!isWailsRuntime() || !appID) return {};
+    return callApp<Record<string, VersionReleaseNote>>(
+      'GetVersionReleaseNotes',
+      appID,
+      country,
+      language,
     );
   },
 

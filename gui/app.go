@@ -1652,17 +1652,17 @@ func (a *App) runDownload(
 		if platform != appstore.PlatformMacOS && strings.EqualFold(filepath.Ext(out.DestinationPath), ".ipa") && a.GetSettings().StripMetadataOnDownload {
 			a.updateDownload(taskID, func(t *DownloadTaskDTO) {
 				t.Stage = "stripping"
-				t.StatusMessage = "Stripping iTunesMetadata.plist to block updates…"
+				t.StatusMessage = "Marking IPA to block App Store updates…"
 			})
-			strippedPath, stripErr := stripITunesMetadataFromIPA(out.DestinationPath)
-			if stripErr != nil {
-				return fmt.Errorf("failed to strip iTunesMetadata.plist: %w", stripErr)
+			patchedPath, patchErr := blockUpdatesInIPA(out.DestinationPath)
+			if patchErr != nil {
+				return fmt.Errorf("failed to patch iTunesMetadata.plist: %w", patchErr)
 			}
-			if repErr := replaceFileAcrossVolumes(strippedPath, out.DestinationPath); repErr != nil {
-				_ = os.Remove(strippedPath)
+			if repErr := replaceFileAcrossVolumes(patchedPath, out.DestinationPath); repErr != nil {
+				_ = os.Remove(patchedPath)
 				return fmt.Errorf("failed to save no-update IPA: %w", repErr)
 			}
-			a.addLog("info", "download", "Stripped iTunesMetadata.plist (no-update IPA)", filepath.Base(out.DestinationPath))
+			a.addLog("info", "download", "Raised softwareVersionExternalIdentifier to block App Store updates (purchase record preserved)", filepath.Base(out.DestinationPath))
 		}
 
 		a.updateDownload(taskID, func(t *DownloadTaskDTO) {

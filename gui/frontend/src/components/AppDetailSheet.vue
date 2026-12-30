@@ -4,9 +4,11 @@ import {
   AlertCircle,
   Bookmark,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Copy,
   Download,
+  FileText,
   Info,
   Loader2,
   ShoppingBag,
@@ -27,6 +29,7 @@ import {
   type Platform,
   type VersionBookmark,
   type VersionMetadata,
+  type VersionReleaseNote,
   type VersionSourceConfig,
 } from '../types';
 
@@ -83,7 +86,10 @@ const availableSources = computed<VersionSourceConfig[]>(() => {
 const metadataMap = reactive<Record<string, VersionMetadata>>({});
 const loadingMeta = reactive<Record<string, boolean>>({});
 const failedAppleMeta = reactive<Record<string, boolean>>({});
+const releaseNotesMap = reactive<Record<string, VersionReleaseNote>>({});
+const expandedNotes = reactive<Record<string, boolean>>({});
 let activeRunToken = 0;
+let activeNotesToken = 0;
 let activeRequestId = '';
 let unsubVersionMeta = () => {};
 
@@ -199,6 +205,83 @@ function localizedPrice(app: AppInfo): string {
   return raw === 'Free' ? t('search.free') : raw;
 }
 
+function releaseNoteForVersion(vid: string, idx: number): VersionReleaseNote | undefined {
+  const candidates: string[] = [];
+  const metaVer = metadataMap[vid]?.displayVersion?.trim();
+  if (metaVer) candidates.push(metaVer);
+  if (idx === 0 && props.app.version?.trim()) {
+    candidates.push(props.app.version.trim());
+  }
+  for (const raw of candidates) {
+    if (releaseNotesMap[raw]?.notes) return releaseNotesMap[raw];
+    // Handle minor trailing ".0" differences between Info.plist and App Store page (e.g. 9.5.0 vs 9.5)
+    const stripped = raw.replace(/(?:\.0)+$/, '');
+    if (stripped && stripped !== raw && releaseNotesMap[stripped]?.notes) {
+      return releaseNotesMap[stripped];
+    }
+    const withZero = `${raw}.0`;
+    if (releaseNotesMap[withZero]?.notes) {
+      return releaseNotesMap[withZero];
+    }
+  }
+  return undefined;
+}
+
+function toggleReleaseNote(vid: string) {
+  expandedNotes[vid] = !expandedNotes[vid];
+}
+
+function firstLinePreview(notes: string): string {
+  const line = notes
+    .split(/\r?\n/)
+    .map((s) => s.trim())
+    .find((s) => s.length > 0);
+  return line || '';
+}
+
+async function loadReleaseNotes() {
+  activeNotesToken++;
+  const token = activeNotesToken;
+  for (const key of Object.keys(releaseNotesMap)) {
+    delete releaseNotesMap[key];
+  }
+  for (const key of Object.keys(expandedNotes)) {
+    delete expandedNotes[key];
+  }
+
+  if (props.demoMode || !wailsBridge.isNative()) {
+    for (const item of DEMO_VERSIONS.default) {
+      if (item.notes) {
+        releaseNotesMap[item.display] = {
+          version: item.display,
+          releaseDate: item.date,
+          notes: item.notes,
+        };
+      }
+    }
+    return;
+  }
+
+  if (!props.app.id || props.app.id <= 0) return;
+  try {
+    const notes = await wailsBridge.getVersionReleaseNotes(
+      props.app.id,
+      props.accountCountry || '',
+      locale.value,
+    );
+    if (token !== activeNotesToken) return;
+    if (notes) {
+      for (const [ver, entry] of Object.entries(notes)) {
+        if (entry?.notes) {
+          releaseNotesMap[ver] = entry;
+        }
+      }
+    }
+  } catch {
+    // Release notes are supplementary; fail silently if App Store web page is unreachable.
+  }
+}
+
 async function loadVersions() {
   activeRunToken++;
   activeRequestId = '';
@@ -305,9 +388,11 @@ onMounted(() => {
     }
   });
   void loadVersions();
+  void loadReleaseNotes();
 });
 onBeforeUnmount(() => {
   activeRunToken++;
+  activeNotesToken++;
   activeRequestId = '';
   unsubVersionMeta();
   void wailsBridge.cancelVersionMetadataResolution();
@@ -317,6 +402,13 @@ watch(
   () => {
     selectedSourceId.value = 'auto';
     void loadVersions();
+    void loadReleaseNotes();
+  },
+);
+watch(
+  () => [props.accountCountry, locale.value],
+  () => {
+    void loadReleaseNotes();
   },
 );
 watch(
@@ -572,90 +664,117 @@ watch(
           </div>
 
           <div class="list">
-            <div v-for="(vid, idx) in visibleVersionIds" :key="vid" class="list-row">
-              <AppIcon
-                v-if="autoLoadVersions"
-                :name="app.name"
-                :artwork-url="metadataMap[vid]?.artworkUrl || app.artworkUrl"
-                :size="36"
-                :mac-icon="platform === 'macos'"
-              />
-              <div class="list-row__main">
-                <div class="list-row__title" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
-                  <span v-if="metadataMap[vid]">v{{ metadataMap[vid].displayVersion }}</span>
-                  <span v-else-if="loadingMeta[vid]" style="display: inline-flex; align-items: center; gap: 6px; color: var(--label-2)">
-                    <Loader2 :size="13" class="spin" />
-                    {{ t('detail.resolvingVersion') }}
-                  </span>
-                  <span v-else class="mono">{{ vid }}</span>
-                  <span v-if="idx === 0" class="status-pill">{{ t('detail.latestBadge') }}</span>
-                  <span v-if="metadataMap[vid]?.sizeBytes" class="status-pill">
-                    {{ formatBytes(metadataMap[vid].sizeBytes) }}
-                  </span>
-                  <span
-                    v-for="tagItem in parseBookmarkTags(bookmarkForVersion(vid)?.tag)"
-                    :key="tagItem"
-                    class="tag-pill"
-                  >
-                    {{ tagItem }}
-                  </span>
+            <div v-for="(vid, idx) in visibleVersionIds" :key="vid" class="list-row version-row">
+              <div class="version-row__top">
+                <AppIcon
+                  v-if="autoLoadVersions"
+                  :name="app.name"
+                  :artwork-url="metadataMap[vid]?.artworkUrl || app.artworkUrl"
+                  :size="36"
+                  :mac-icon="platform === 'macos'"
+                />
+                <div class="list-row__main">
+                  <div class="list-row__title" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+                    <span v-if="metadataMap[vid]">v{{ metadataMap[vid].displayVersion }}</span>
+                    <span v-else-if="loadingMeta[vid]" style="display: inline-flex; align-items: center; gap: 6px; color: var(--label-2)">
+                      <Loader2 :size="13" class="spin" />
+                      {{ t('detail.resolvingVersion') }}
+                    </span>
+                    <span v-else class="mono">{{ vid }}</span>
+                    <span v-if="idx === 0" class="status-pill">{{ t('detail.latestBadge') }}</span>
+                    <span v-if="metadataMap[vid]?.sizeBytes" class="status-pill">
+                      {{ formatBytes(metadataMap[vid].sizeBytes) }}
+                    </span>
+                    <span
+                      v-for="tagItem in parseBookmarkTags(bookmarkForVersion(vid)?.tag)"
+                      :key="tagItem"
+                      class="tag-pill"
+                    >
+                      {{ tagItem }}
+                    </span>
+                  </div>
+                  <div class="list-row__subtitle">
+                    <template v-if="metadataMap[vid]">
+                      <Clock :size="11" style="vertical-align: -1px; margin-right: 4px" />
+                      {{ formatDate(metadataMap[vid].releaseDate || releaseNoteForVersion(vid, idx)?.releaseDate || '') }} ·
+                      <span class="mono">{{ vid }}</span>
+                    </template>
+                    <template v-else>
+                      {{ t('detail.externalVersionId') }} · <span class="mono">{{ vid }}</span>
+                    </template>
+                    <span v-if="bookmarkForVersion(vid)?.note"> · {{ bookmarkForVersion(vid)?.note }}</span>
+                  </div>
                 </div>
-                <div class="list-row__subtitle">
-                  <template v-if="metadataMap[vid]">
-                    <Clock :size="11" style="vertical-align: -1px; margin-right: 4px" />
-                    {{ formatDate(metadataMap[vid].releaseDate) }} ·
-                    <span class="mono">{{ vid }}</span>
-                  </template>
-                  <template v-else>
-                    {{ t('detail.externalVersionId') }} · <span class="mono">{{ vid }}</span>
-                  </template>
-                  <span v-if="bookmarkForVersion(vid)?.note"> · {{ bookmarkForVersion(vid)?.note }}</span>
+                <div class="list-row__trailing">
+                  <button
+                    v-if="!metadataMap[vid] && !loadingMeta[vid]"
+                    type="button"
+                    class="btn btn--plain"
+                    @click="inspectVersion(vid)"
+                  >
+                    <Info :size="14" />
+                    {{ t('detail.infoBtn') }}
+                  </button>
+                  <CheckCircle2 v-else-if="metadataMap[vid]" :size="14" style="color: var(--green)" aria-hidden="true" />
+                  <button
+                    type="button"
+                    class="icon-btn"
+                    :style="bookmarkForVersion(vid) ? { color: 'var(--accent-text)' } : undefined"
+                    :aria-label="bookmarkForVersion(vid) ? t('bookmarks.edit') : t('bookmarks.bookmarkBtn')"
+                    :title="bookmarkForVersion(vid) ? t('bookmarks.edit') : t('bookmarks.bookmarkBtn')"
+                    @click="
+                      emit('bookmark', {
+                        app,
+                        externalVersionID: vid,
+                        displayVersion: metadataMap[vid]?.displayVersion || vid,
+                        sizeBytes: metadataMap[vid]?.sizeBytes || undefined,
+                        artworkUrl: metadataMap[vid]?.artworkUrl || app.artworkUrl,
+                        existing: bookmarkForVersion(vid),
+                      })
+                    "
+                  >
+                    <Bookmark :size="14" :fill="bookmarkForVersion(vid) ? 'currentColor' : 'none'" />
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn--tinted"
+                    @click="
+                      emit('download', {
+                        app,
+                        externalVersionID: vid,
+                        displayVersion: metadataMap[vid]?.displayVersion,
+                      })
+                    "
+                  >
+                    <Download :size="14" />
+                    {{ t('search.get') }}
+                  </button>
                 </div>
               </div>
-              <div class="list-row__trailing">
-                <button
-                  v-if="!metadataMap[vid] && !loadingMeta[vid]"
-                  type="button"
-                  class="btn btn--plain"
-                  @click="inspectVersion(vid)"
-                >
-                  <Info :size="14" />
-                  {{ t('detail.infoBtn') }}
-                </button>
-                <CheckCircle2 v-else-if="metadataMap[vid]" :size="14" style="color: var(--green)" aria-hidden="true" />
+
+              <div v-if="releaseNoteForVersion(vid, idx)" class="version-notes">
                 <button
                   type="button"
-                  class="icon-btn"
-                  :style="bookmarkForVersion(vid) ? { color: 'var(--accent-text)' } : undefined"
-                  :aria-label="bookmarkForVersion(vid) ? t('bookmarks.edit') : t('bookmarks.bookmarkBtn')"
-                  :title="bookmarkForVersion(vid) ? t('bookmarks.edit') : t('bookmarks.bookmarkBtn')"
-                  @click="
-                    emit('bookmark', {
-                      app,
-                      externalVersionID: vid,
-                      displayVersion: metadataMap[vid]?.displayVersion || vid,
-                      sizeBytes: metadataMap[vid]?.sizeBytes || undefined,
-                      artworkUrl: metadataMap[vid]?.artworkUrl || app.artworkUrl,
-                      existing: bookmarkForVersion(vid),
-                    })
-                  "
+                  class="version-notes__toggle"
+                  :aria-expanded="Boolean(expandedNotes[vid])"
+                  @click="toggleReleaseNote(vid)"
                 >
-                  <Bookmark :size="14" :fill="bookmarkForVersion(vid) ? 'currentColor' : 'none'" />
+                  <FileText :size="12" class="version-notes__icon" />
+                  <span class="version-notes__label">
+                    {{ expandedNotes[vid] ? t('detail.hideReleaseNotes') : t('detail.releaseNotes') }}
+                  </span>
+                  <ChevronDown
+                    :size="13"
+                    class="version-notes__chevron"
+                    :class="{ 'is-open': expandedNotes[vid] }"
+                  />
+                  <span v-if="!expandedNotes[vid]" class="version-notes__preview">
+                    {{ firstLinePreview(releaseNoteForVersion(vid, idx)!.notes) }}
+                  </span>
                 </button>
-                <button
-                  type="button"
-                  class="btn btn--tinted"
-                  @click="
-                    emit('download', {
-                      app,
-                      externalVersionID: vid,
-                      displayVersion: metadataMap[vid]?.displayVersion,
-                    })
-                  "
-                >
-                  <Download :size="14" />
-                  {{ t('search.get') }}
-                </button>
+                <div v-if="expandedNotes[vid]" class="version-notes__body selectable">
+                  {{ releaseNoteForVersion(vid, idx)!.notes }}
+                </div>
               </div>
             </div>
           </div>

@@ -855,8 +855,11 @@ func TestWailsV3ServicePkgPathAndDroppedFiles(t *testing.T) {
 	if err != nil {
 		t.Fatalf("StripLocalPackageMetadata failed: %v", err)
 	}
-	if updatedDetail.HasStoreMetadata {
-		t.Fatalf("expected HasStoreMetadata=false after strip")
+	if !updatedDetail.HasStoreMetadata {
+		t.Fatalf("expected HasStoreMetadata=true to be preserved after blocking updates")
+	}
+	if updatedDetail.ExternalVersionID != "2000000000" {
+		t.Fatalf("expected ExternalVersionID=2000000000 after blocking updates, got %q", updatedDetail.ExternalVersionID)
 	}
 	if !updatedDetail.HasFairPlaySinf {
 		t.Fatalf("expected FairPlay SINF signature to remain intact")

@@ -92,6 +92,12 @@ export interface VersionMetadata {
   fromApple?: boolean;
 }
 
+export interface VersionReleaseNote {
+  version: string;
+  releaseDate?: string;
+  notes: string;
+}
+
 export interface VersionMetadataEvent {
   requestId: string;
   externalVersionID: string;
@@ -561,12 +567,30 @@ export const DEMO_APPS: AppInfo[] = [
 
 export const DEMO_VERSIONS: Record<
   string,
-  Array<{ id: string; display: string; date: string; sizeBytes: number }>
+  Array<{ id: string; display: string; date: string; sizeBytes: number; notes?: string }>
 > = {
   default: [
-    { id: '873420194', display: '3.21.4', date: '2026-11-12T10:00:00Z', sizeBytes: 44040192 },
-    { id: '871194022', display: '3.21.3', date: '2026-09-24T10:00:00Z', sizeBytes: 43201331 },
-    { id: '868901445', display: '3.21.0', date: '2026-07-08T10:00:00Z', sizeBytes: 41943040 },
+    {
+      id: '873420194',
+      display: '3.21.4',
+      date: '2026-11-12T10:00:00Z',
+      sizeBytes: 44040192,
+      notes: '• 优化启动速度与内存占用\n• 修复部分设备深色模式显示问题',
+    },
+    {
+      id: '871194022',
+      display: '3.21.3',
+      date: '2026-09-24T10:00:00Z',
+      sizeBytes: 43201331,
+      notes: '• 适配最新系统特性\n• 提升后台同步稳定性并修复若干已知问题',
+    },
+    {
+      id: '868901445',
+      display: '3.21.0',
+      date: '2026-07-08T10:00:00Z',
+      sizeBytes: 41943040,
+      notes: '• 全新界面视觉升级\n• 新增多项实用功能与快捷操作',
+    },
     { id: '864209110', display: '3.20.5', date: '2026-04-19T10:00:00Z', sizeBytes: 39845888 },
     { id: '859881203', display: '3.20.0', date: '2026-01-30T10:00:00Z', sizeBytes: 38168166 },
   ],
