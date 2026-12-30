@@ -58,13 +58,13 @@
   - **Instant full-library Purchases search** across all owned apps by name, Bundle ID, or numeric App ID.
   - **Direct ID Download** to inspect or download delisted purchased apps by numeric App ID, with clear region-availability notices and 1-click account switching when an app is not listed in the active storefront.
   - **Batch List Download** (`AppID`, `BundleID`, or `ID@ExternalVersionID`) with automatic display-name resolution and configurable download concurrency (1–5).
-- **Multi-Source Historical Versions, Real Per-Version Icons & Sanitized Backup**
-  - Automatically resolves display version numbers, release dates, **exact package sizes**, and **real per-version IPA icons** (low-bandwidth partial-zip fetch with pure-Go Apple `CgBI`/`iDOT` decoding so you can avoid promotional holiday icons).
+- **Parallel Version History, Release Notes, Real Icons & Sanitized Backup**
+  - Races 5 version sources in parallel with persistent disk caching to load display versions, release dates, **per-version App Store release notes**, **exact package sizes**, and **real per-version IPA icons** (low-bandwidth partial-zip fetch with pure-Go Apple `CgBI`/`iDOT` decoding), backed by conservative Apple ID throttling and rate-limit circuit breakers.
   - **Multi-source version history fallback, per-app switcher & custom priority**: queries Apple's official API first by default and automatically falls back to third-party archives (`Bilin` / `Timbrd` / `Agzy` / `iosdump`) on failure or unpurchased apps — switch sources per app right inside App Details, or reorder, toggle, extend, and test them in Settings.
   - Save favorite historical versions as **Version Bookmarks** with multi-select tags, notes, 1-click Download All, plus **1-click Settings & Bookmarks Backup/Restore** in Settings (strictly excludes Apple Account IDs, emails, and credentials).
-- **Native Apple Device Installation & Update Blocking**
-  - Connect an iPhone or iPad over USB (`usbmuxd` + AFC + `com.apple.mobile.installation_proxy`) to install App Store-signed `.ipa` packages natively — no jailbreak or developer mode required.
-  - Preserves `iTunesMetadata.plist` by default for future **App Store updates**, or enable **Block App Store Updates** to strip it cleanly without breaking the App Store signature.
+- **Native Apple Device Installation & Lossless Update Blocking**
+  - Connect an iPhone or iPad over USB (`usbmuxd` + AFC + `com.apple.mobile.installation_proxy`) to install or `Upgrade` App Store-signed `.ipa` packages natively — no jailbreak or developer mode required, with a 1-click Microsoft Store shortcut for Apple Devices drivers on Windows.
+  - Populates complete Apple purchaser metadata (including `AltDSID` and Family Sharing fields) so iOS **Offload App → Reinstall App** works natively; enabling **Block App Store Updates** keeps the full purchase record intact and only raises the external version ID without breaking the App Store signature or Offload → Reinstall.
 - **Local Package Inspector & Redacted Diagnostic Logs**
   - Automatically scans your download folder (defaulting to the OS system Downloads folder) for `.ipa` and `.pkg` files with **Group by App** collapsible cards, embedded artwork & metadata, App Store display filenames, optional **Save No-Update IPA on Download**, optional Apple Account ID suffix, **Direct / System Proxy / Custom Proxy** selector with 1-click testing, and **in-app update checks with 1-click Windows auto-update**.
   - Click any local package to open the **Package Details Inspector**: view bundle version, build number, external version ID, supported devices (`UIDeviceFamily`), minimum OS, build SDK, Xcode version, FairPlay DRM & App Store update status, plus a searchable **Archive Contents Browser**.

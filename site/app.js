@@ -29,8 +29,8 @@
         en: 'Historical Versions Lookup & Real Icons',
       },
       desc: {
-        'zh-CN': '并发解析 App Store 全量历史版本号、安装包体积与真实包内图标，内置 5 大历史版本源自动回退并支持一键收藏书签。',
-        en: 'Concurrently resolves full App Store version history, exact package sizes, and real embedded icons with 5-source automatic fallback.',
+        'zh-CN': '多源并行竞速解析全量历史版本号、更新日志、安装包体积与真实包内图标，并内置持久化磁盘缓存与 Apple ID 防风控熔断保护。',
+        en: 'Races 5 version sources in parallel with persistent disk cache to display version numbers, release notes, exact sizes, and real embedded icons with Apple ID rate-limit protection.',
       },
     },
     {
@@ -77,8 +77,8 @@
         en: 'Connected Apple Devices & Live Install Progress',
       },
       desc: {
-        'zh-CN': '自动识别通过 USB 连接的 iPhone / iPad 设备与系统版本，侧边栏实时显示安装百分比进度角标，隐私模式自动隐藏 UDID。',
-        en: 'Detects USB-connected iPhone and iPad devices with live install progress badges in the sidebar and UDID redaction under Privacy Mode.',
+        'zh-CN': '自动识别通过 USB 连接的 iPhone / iPad 设备与系统版本，侧边栏实时显示安装百分比进度角标；Windows 未检测到设备时可一键直达 Microsoft Store 下载官方「Apple 设备」。',
+        en: 'Detects USB-connected iPhone and iPad devices with live sidebar install progress badges, UDID redaction under Privacy Mode, and a 1-click Microsoft Store shortcut for Apple Devices on Windows.',
       },
     },
     {
@@ -89,8 +89,8 @@
         en: 'Native Device Install Sheet',
       },
       desc: {
-        'zh-CN': '基于纯 Go 版 go-ios 直接安装本地 .ipa，支持全窗口拖放或双击 .ipa 唤起，并可在安装前选择移除 iTunesMetadata.plist 阻止更新。',
-        en: 'Install local .ipa files natively via pure-Go go-ios—triggered via drag-and-drop or file association—with optional App Store update blocking.',
+        'zh-CN': '基于纯 Go 版 go-ios 原地安装/升级本地 .ipa 并自动补全完整购买记录（支持卸载 App 后直接重装），安装前可无损开启「阻止 App Store 更新」且不修改原包。',
+        en: 'Installs or upgrades local .ipa files via pure-Go go-ios with complete purchaser metadata (preserving Offload → Reinstall), plus non-destructive App Store update blocking.',
       },
     },
     {
@@ -101,8 +101,8 @@
         en: 'Preferences (Liquid Glass, Proxy & Backup)',
       },
       desc: {
-        'zh-CN': '支持「简洁不透明 / 标准磨砂 / 液态玻璃」三档实时切换、5 个历史版本源拖拽排序与测速、可选托盘、.ipa 文件关联与脱敏备份。',
-        en: 'Switch live between Solid, Frosted, and Liquid Glass, reorder & test 5 version sources, toggle system tray and .ipa association, and export sanitized backups.',
+        'zh-CN': '支持「简洁不透明（默认）/ 标准磨砂 / 液态玻璃」三档实时切换、5 个历史版本源拖拽排序与测速、可选托盘与日志页开关、.ipa 文件关联与脱敏备份。',
+        en: 'Switch live between Solid (default), Frosted, and Liquid Glass, reorder & test 5 version sources, toggle system tray, logs tab, and .ipa association, and export sanitized backups.',
       },
     },
   ];
@@ -143,15 +143,15 @@
         '独立隔离国区、美区、日区等多个 Apple ID 的 Cookie 与系统钥匙串，完整支持 2FA 双重认证；开启隐私模式后自动遮挡邮箱、姓名、UDID 及文件名中的账号信息。',
       'feat1.tag1': '2FA 双重认证',
       'feat1.tag2': '隐私脱敏模式',
-      'feat2.title': '历史版本多源回退 & 真实图标',
+      'feat2.title': '历史版本竞速、更新日志 & 防风控',
       'feat2.desc':
-        '内置 Apple 官方 + 4 大社区历史源自由排序，8 协程并发解析版本号、发布日期与精确包体积，并低流量局部读取包内真实图标（含 CgBI 解码），轻松避开促销图标。',
-      'feat2.tag1': '5 源自动回退',
-      'feat2.tag2': '真实包内图标',
-      'feat3.title': 'USB 原生安装 & 阻止商店更新',
+        '内置 Apple 官方 + 4 大社区源并行竞速与持久化磁盘缓存，异步展示各版本更新日志、精确包体积与包内真实图标（含 CgBI 解码），并内置 Apple ID 保守节流与限流熔断保护。',
+      'feat2.tag1': '5 源并行竞速',
+      'feat2.tag2': '历史更新日志',
+      'feat3.title': 'USB 原生安装 & 无损阻止更新',
       'feat3.desc':
-        '集成纯 Go 版 go-ios 直连安装到 iPhone / iPad，侧边栏实时显示安装百分比；支持全窗口拖放、.ipa 文件双击关联以及无损移除 iTunesMetadata.plist 锁定养老版本。',
-      'feat3.tag1': '全窗口拖放',
+        '集成纯 Go 版 go-ios 直连 iPhone / iPad 原地升级安装并写入完整购买记录（含 AltDSID 与家庭共享），阻止 App Store 更新的同时仍支持「卸载 App」后直接重装；支持拖放与 .ipa 双击关联。',
+      'feat3.tag1': '支持卸载后重装',
       'feat3.tag2': '阻止 App Store 更新',
       'feat4.title': '版本书签 & 批量清单下载',
       'feat4.desc':
@@ -165,7 +165,7 @@
       'feat5.tag2': 'macOS .pkg 原生解密',
       'feat6.title': '进阶 Liquid Glass & 原生轻量架构',
       'feat6.desc':
-        'Wails v3 复用系统原生 WebView，提供「简洁不透明 / 标准磨砂 / 进阶液态玻璃」三档实时切换（Windows 支持 Acrylic 与曲面边缘光学折射），内置可选托盘、三段代理与应用内更新。',
+        'Wails v3 复用系统原生 WebView，提供「简洁不透明（默认）/ 标准磨砂 / 进阶液态玻璃」三档实时切换（Windows 支持 Acrylic 与曲面边缘光学折射），内置可选托盘、日志页开关、三段代理与应用内更新。',
       'feat6.tag1': 'Liquid Glass 折射',
       'feat6.tag2': 'Wails v3 + Vue 3',
       'download.eyebrow': '获取 ipaVault',
@@ -174,7 +174,7 @@
       'dl.winBadge': '已实测',
       'dl.ciBadge': 'CI 自动构建',
       'dl.winDesc':
-        '支持 Windows 10 / 11（64 位）。安装版自动注册 .ipa 文件关联并支持应用内一键自动更新；同时提供免安装绿色便携版。',
+        '支持 Windows 10 / 11（64 位）。安装版自动注册 .ipa 文件关联并支持应用内一键自动更新，未检测到设备时可一键唤起 Microsoft Store 安装官方「Apple 设备」驱动；同时提供免安装绿色便携版。',
       'dl.winSetup': '下载安装版 (.exe)',
       'dl.winZip': '下载便携版 (.zip)',
       'dl.macSourceBadge': '实测可用 · 源码编译',
@@ -247,15 +247,15 @@
         'Save and switch between CN, US, JP, and other Apple Accounts with isolated cookies and system keychains plus full 2FA. Privacy Mode redacts emails, names, UDIDs, and filename IDs.',
       'feat1.tag1': 'Full 2FA Support',
       'feat1.tag2': 'Privacy Redaction',
-      'feat2.title': '5-Source Version History & Real Icons',
+      'feat2.title': '5-Source Racing, Release Notes & Rate-Limit Guard',
       'feat2.desc':
-        'Combines Apple official lookup with 4 community archives, resolving display versions, exact sizes, and real per-version IPA icons (including CgBI decoding) concurrently.',
-      'feat2.tag1': '5-Source Fallback',
-      'feat2.tag2': 'Real Bundle Icons',
-      'feat3.title': 'Native USB Install & Block Updates',
+        'Races Apple official lookup and 4 community archives in parallel with persistent disk caching, showing per-version release notes, exact sizes, and real bundle icons (CgBI) with Apple ID throttling and circuit-breaker protection.',
+      'feat2.tag1': '5-Source Parallel Race',
+      'feat2.tag2': 'Version Release Notes',
+      'feat3.title': 'Native USB Install & Lossless Update Blocking',
       'feat3.desc':
-        'Powered by pure-Go go-ios to install .ipa packages directly onto iPhone and iPad with live sidebar progress, full-window drag-and-drop, .ipa association, and lossless update blocking.',
-      'feat3.tag1': 'Drag & Drop',
+        'Installs or upgrades .ipa packages over USB via pure-Go go-ios with full purchaser metadata (including AltDSID & Family Sharing), blocking App Store updates without breaking Offload → Reinstall; supports drag-and-drop and .ipa association.',
+      'feat3.tag1': 'Offload → Reinstall Ready',
       'feat3.tag2': 'Block App Store Updates',
       'feat4.title': 'Version Bookmarks & Batch Queue',
       'feat4.desc':
@@ -269,7 +269,7 @@
       'feat5.tag2': 'macOS .pkg Decryption',
       'feat6.title': 'Advanced Liquid Glass & Native Runtime',
       'feat6.desc':
-        'Uses OS native WebViews via Wails v3 with live Solid / Frosted / Liquid Glass switching (Windows Acrylic + curved-edge optical refraction), opt-in tray, 3-mode proxy, and 1-click auto-updates.',
+        'Uses OS native WebViews via Wails v3 with live Solid (default) / Frosted / Liquid Glass switching (Windows Acrylic + curved-edge optical refraction), opt-in tray & logs tab, 3-mode proxy, and 1-click auto-updates.',
       'feat6.tag1': 'Liquid Glass',
       'feat6.tag2': 'Wails v3 + Vue 3',
       'download.eyebrow': 'Get ipaVault',
@@ -278,7 +278,7 @@
       'dl.winBadge': 'Tested',
       'dl.ciBadge': 'CI Built',
       'dl.winDesc':
-        'For Windows 10 / 11 (64-bit). The installer registers .ipa file associations and supports 1-click in-app updates; a portable ZIP is also available.',
+        'For Windows 10 / 11 (64-bit). The installer registers .ipa file associations, supports 1-click in-app updates, and offers a direct Microsoft Store shortcut for Apple Devices drivers; a portable ZIP is also available.',
       'dl.winSetup': 'Download Installer (.exe)',
       'dl.winZip': 'Download Portable (.zip)',
       'dl.macSourceBadge': 'Verified · From Source',
@@ -461,7 +461,7 @@
     const macMeta = document.getElementById('meta-macos');
 
     if (macArm || macIntel) {
-      if (macBadge) macBadge.textContent = t('dl.ciBadge');
+      if (macBadge) macBadge.textContent = t('dl.winBadge');
       if (macDesc) macDesc.textContent = t('dl.macDesc');
       if (macPrimary) {
         macPrimary.href = macArm ? macArm.browser_download_url : macIntel.browser_download_url;
