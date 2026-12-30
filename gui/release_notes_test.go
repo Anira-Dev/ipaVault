@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"github.com/majd/ipatool/v2/pkg/appstore"
 	"howett.net/plist"
@@ -60,6 +59,7 @@ func TestPrepareInstallMetadataOverrideRepairsLegacyAndBlocksUpdates(t *testing.
 		Email:               "user@example.com",
 		Name:                "Test User",
 		DirectoryServicesID: "987654321",
+		AltDSID:             "001234-alt-dsid",
 		StoreFront:          "143465-19,29",
 	}
 
@@ -78,8 +78,13 @@ func TestPrepareInstallMetadataOverrideRepairsLegacyAndBlocksUpdates(t *testing.
 	if decoded["softwareVersionExternalIdentifier"] != blockedStoreVersionID {
 		t.Fatalf("versionID = %#v, want %d", decoded["softwareVersionExternalIdentifier"], blockedStoreVersionID)
 	}
-	if _, ok := decoded["com.apple.iTunesStore.downloadInfo"].(map[string]any); !ok {
+	dlInfo, ok := decoded["com.apple.iTunesStore.downloadInfo"].(map[string]any)
+	if !ok {
 		t.Fatalf("missing com.apple.iTunesStore.downloadInfo after repair")
+	}
+	accInfo, ok := dlInfo["accountInfo"].(map[string]any)
+	if !ok || accInfo["AltDSID"] != "001234-alt-dsid" {
+		t.Fatalf("expected AltDSID in accountInfo, got %#v", accInfo)
 	}
 	if decoded["DSPersonID"] != uint64(987654321) {
 		t.Fatalf("DSPersonID = %#v, want 987654321", decoded["DSPersonID"])
@@ -101,14 +106,15 @@ func TestBlockUpdatesInIPAPreservesPurchaseMetadata(t *testing.T) {
 	}
 	_, _ = io.WriteString(wInfo, `<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.example.demo</string></dict></plist>`)
 
-	meta := appstore.BuildPurchaseMetadata(map[string]any{
+	meta := appstore.EnrichPurchaseMetadata(map[string]any{
 		"itemId":                            uint64(444934666),
 		"softwareVersionBundleId":           "com.example.demo",
 		"softwareVersionExternalIdentifier": uint64(898025351),
 	}, appstore.Account{
 		Email:               "user@example.com",
 		DirectoryServicesID: "123456",
-	}, 444934666, time.Date(2026, 12, 30, 5, 0, 0, 0, time.UTC))
+		AltDSID:             "001234-alt-dsid",
+	})
 	metaBytes, err := plist.Marshal(meta, plist.BinaryFormat)
 	if err != nil {
 		t.Fatal(err)

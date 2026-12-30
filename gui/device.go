@@ -447,7 +447,7 @@ func prepareInstallMetadataOverride(
 	if _, hasDownloadInfo := meta["com.apple.iTunesStore.downloadInfo"]; !hasDownloadInfo && activeAcc != nil && strings.TrimSpace(activeAcc.Email) != "" {
 		existingEmail := plistString(meta, "appleId", "apple-id", "userName")
 		if existingEmail == "" || strings.EqualFold(existingEmail, strings.TrimSpace(activeAcc.Email)) {
-			meta = appstore.BuildPurchaseMetadata(meta, *activeAcc, 0, time.Time{})
+			meta = appstore.EnrichPurchaseMetadata(meta, *activeAcc)
 			repaired = true
 		}
 	}
