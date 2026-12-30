@@ -346,10 +346,13 @@
     document.querySelectorAll('[data-i18n]').forEach((el) => {
       const key = el.getAttribute('data-i18n');
       if (!key) return;
+      const dict = I18N[currentLang] || I18N['zh-CN'];
+      const val = dict[key] || I18N['zh-CN'][key];
+      if (!val) return;
       if (key === 'notice.body') {
-        el.innerHTML = t(key);
+        el.innerHTML = val;
       } else {
-        el.textContent = t(key);
+        el.textContent = val;
       }
     });
 
