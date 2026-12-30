@@ -1912,10 +1912,31 @@ html[data-glass-mode="liquid"] .sheet {
   .sidebar {
     display: none;
   }
+  .toolbar__sidebar-toggle {
+    display: none;
+  }
   .toolbar,
   html[data-glass-mode="solid"] .toolbar {
     left: 0;
     padding-left: var(--space-4);
+  }
+  .toolbar__left.glass-pill {
+    padding: 0 14px;
+  }
+  .toolbar__left.glass-pill.toolbar__left--compact {
+    opacity: 0;
+    pointer-events: none;
+    padding: 0;
+    width: 0;
+    border: 0;
+    box-shadow: none;
+    overflow: hidden;
+  }
+  html[data-glass-mode="solid"] .toolbar__left.glass-pill.toolbar__left--compact {
+    opacity: 1;
+    pointer-events: auto;
+    width: auto;
+    overflow: visible;
   }
   .tabbar {
     position: fixed;
@@ -1926,14 +1947,14 @@ html[data-glass-mode="liquid"] .sheet {
     display: flex;
     gap: 4px;
     padding: 4px;
-    border-radius: 24px;
-    width: min(92vw, 340px);
+    border-radius: var(--radius-pill);
+    width: min(94vw, 420px);
   }
   .tabbar__tab {
     flex: 1;
     min-height: 44px;
     border: 0;
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-pill);
     background: transparent;
     color: var(--label-2);
     font: 500 var(--text-caption) / 1 var(--font);
@@ -1943,9 +1964,11 @@ html[data-glass-mode="liquid"] .sheet {
     justify-content: center;
     gap: 3px;
     cursor: pointer;
+    transition: background var(--dur-fast) ease-out, color var(--dur-fast) ease-out;
   }
   .tabbar__tab[aria-current="page"] {
     color: var(--accent-text);
+    background: var(--lg-active-nav-bg);
   }
   .content,
   html[data-glass-mode="solid"] .content {

@@ -1621,7 +1621,7 @@ watch(platform, () => {
         >
           <button
             type="button"
-            class="icon-btn icon-btn--pill"
+            class="icon-btn icon-btn--pill toolbar__sidebar-toggle"
             :aria-label="t('nav.toggleSidebar')"
             :title="t('nav.toggleSidebarTip')"
             @click="sidebarOpen = !sidebarOpen"
@@ -2997,7 +2997,7 @@ watch(platform, () => {
     </div>
 
     <!-- Compact Window Floating Liquid Glass Tab Bar (< 820px) -->
-    <nav class="tabbar glass" :aria-label="t('nav.compact')">
+    <nav class="tabbar glass-pill" :aria-label="t('nav.compact')">
       <button
         type="button"
         class="tabbar__tab"
@@ -3015,6 +3015,15 @@ watch(platform, () => {
       >
         <ShoppingBag :size="18" />
         <span>{{ t('nav.purchases') }}</span>
+      </button>
+      <button
+        type="button"
+        class="tabbar__tab"
+        :aria-current="activeTab === 'bookmarks' ? 'page' : undefined"
+        @click="activeTab = 'bookmarks'"
+      >
+        <Bookmark :size="18" />
+        <span>{{ t('nav.bookmarks') }}</span>
       </button>
       <button
         type="button"
