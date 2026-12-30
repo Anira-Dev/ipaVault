@@ -224,6 +224,45 @@ func anyToInt64(v any) int64 {
 	}
 }
 
+func parseFlexibleSizeBytes(v any) int64 {
+	if n := anyToInt64(v); n > 0 {
+		return n
+	}
+	s, ok := v.(string)
+	if !ok {
+		return 0
+	}
+	s = strings.TrimSpace(strings.ReplaceAll(s, ",", ""))
+	if s == "" {
+		return 0
+	}
+	upper := strings.ToUpper(s)
+	multipliers := []struct {
+		suffix string
+		factor float64
+	}{
+		{"GIB", 1024 * 1024 * 1024},
+		{"GB", 1024 * 1024 * 1024},
+		{"MIB", 1024 * 1024},
+		{"MB", 1024 * 1024},
+		{"KIB", 1024},
+		{"KB", 1024},
+		{"B", 1},
+	}
+	for _, m := range multipliers {
+		if strings.HasSuffix(upper, m.suffix) {
+			numStr := strings.TrimSpace(upper[:len(upper)-len(m.suffix)])
+			if f, err := strconv.ParseFloat(numStr, 64); err == nil && f > 0 {
+				return int64(f * m.factor)
+			}
+			return 0
+		}
+	}
+	if f, err := strconv.ParseFloat(upper, 64); err == nil && f > 0 {
+		return int64(f)
+	}
+	return 0
+}
 func parseFlexibleDate(raw string) string {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
@@ -325,15 +364,15 @@ func parseThirdPartyVersionResponse(body []byte) ([]string, map[string]VersionMe
 			ver = vid
 		}
 
-		sz := anyToInt64(item.Size)
+		sz := parseFlexibleSizeBytes(item.Size)
 		if sz <= 0 {
-			sz = anyToInt64(item.SizeBytes)
+			sz = parseFlexibleSizeBytes(item.SizeBytes)
 		}
 		if sz <= 0 {
-			sz = anyToInt64(item.FileSize)
+			sz = parseFlexibleSizeBytes(item.FileSize)
 		}
 		if sz <= 0 {
-			sz = anyToInt64(item.FileSizeBytes)
+			sz = parseFlexibleSizeBytes(item.FileSizeBytes)
 		}
 
 		dateStr := parseFlexibleDate(anyToCleanString(item.CreatedAt))

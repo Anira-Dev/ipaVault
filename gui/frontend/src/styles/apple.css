@@ -896,6 +896,36 @@ input[type="search"]::-webkit-search-results-decoration {
   padding: 4px 0;
 }
 
+/* Keep search history popover crisp & legible above page content in frosted and liquid modes */
+html:not([data-glass-mode="solid"]) .search-popover.glass-panel {
+  background: rgba(252, 252, 255, 0.92);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  backdrop-filter: blur(28px) saturate(180%);
+  border: 0.5px solid var(--card-border);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 14px 36px rgba(0, 0, 0, 0.16),
+    0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-glass-mode="solid"]) .search-popover.glass-panel {
+    background: rgba(36, 36, 40, 0.92);
+    border: 0.5px solid rgba(255, 255, 255, 0.14);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.1),
+      0 16px 40px rgba(0, 0, 0, 0.45);
+  }
+}
+
+html[data-theme="dark"]:not([data-glass-mode="solid"]) .search-popover.glass-panel {
+  background: rgba(36, 36, 40, 0.92);
+  border: 0.5px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 16px 40px rgba(0, 0, 0, 0.45);
+}
+
 .search-popover__header {
   display: flex;
   align-items: center;
@@ -1457,6 +1487,56 @@ html[data-glass-mode="liquid"] .icon-btn.glass-pill--icon {
 }
 
 /* ---------- Version History Rows & Collapsible Release Notes ---------- */
+.version-hint-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 2px 0 10px;
+  padding: 8px 11px;
+  border-radius: var(--radius-sm);
+  background: rgba(245, 158, 11, 0.11);
+  border: 0.5px solid rgba(245, 158, 11, 0.34);
+  color: #b45309;
+  font-size: var(--text-caption);
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.version-hint-banner__icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: #d97706;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .version-hint-banner {
+    background: rgba(255, 214, 10, 0.12);
+    border-color: rgba(255, 214, 10, 0.3);
+    color: #ffd60a;
+  }
+
+  :root:not([data-theme="light"]) .version-hint-banner__icon {
+    color: #ffd60a;
+  }
+}
+
+html[data-theme="dark"] .version-hint-banner {
+  background: rgba(255, 214, 10, 0.12);
+  border-color: rgba(255, 214, 10, 0.3);
+  color: #ffd60a;
+}
+
+html[data-theme="dark"] .version-hint-banner__icon {
+  color: #ffd60a;
+}
+
+.version-status-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
 .version-row {
   flex-direction: column;
   align-items: stretch;

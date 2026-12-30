@@ -27,6 +27,8 @@ import type {
   VersionBookmark,
   VersionListResult,
   VersionMetadata,
+  VersionMetadataBatchEvent,
+  VersionMetadataDoneEvent,
   VersionMetadataEvent,
   VersionReleaseNote,
   VersionSourceCheckResult,
@@ -314,6 +316,20 @@ export const wailsBridge = {
     if (!isWailsRuntime()) return () => {};
     return Events.On('version:meta', (ev) => {
       cb(ev.data as VersionMetadataEvent);
+    });
+  },
+
+  onVersionMetadataBatch(cb: (evt: VersionMetadataBatchEvent) => void): () => void {
+    if (!isWailsRuntime()) return () => {};
+    return Events.On('version:meta:batch', (ev) => {
+      cb(ev.data as VersionMetadataBatchEvent);
+    });
+  },
+
+  onVersionMetadataDone(cb: (evt: VersionMetadataDoneEvent) => void): () => void {
+    if (!isWailsRuntime()) return () => {};
+    return Events.On('version:meta:done', (ev) => {
+      cb(ev.data as VersionMetadataDoneEvent);
     });
   },
 

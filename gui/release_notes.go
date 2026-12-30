@@ -6,16 +6,21 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"time"
 )
 
 const (
-	appStoreWebUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
-	releaseNotesHitTTL   = 6 * time.Hour
-	releaseNotesMissTTL  = 2 * time.Minute
-	maxReleaseNotesBytes = 8 * 1024 * 1024
+	appStoreWebUserAgent       = "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
+	releaseNotesHitTTL         = 6 * time.Hour
+	releaseNotesMissTTL        = 2 * time.Minute
+	releaseNotesPerCountryWait = 6 * time.Second
+	releaseNotesDiskCacheMax   = 200
+	maxReleaseNotesBytes       = 8 * 1024 * 1024
 )
 
 type VersionReleaseNoteDTO struct {
@@ -25,13 +30,15 @@ type VersionReleaseNoteDTO struct {
 }
 
 type cachedReleaseNotes struct {
-	fetchedAt time.Time
-	notes     map[string]VersionReleaseNoteDTO
+	FetchedAt time.Time                        `json:"fetchedAt"`
+	Notes     map[string]VersionReleaseNoteDTO `json:"notes"`
 }
 
 var (
-	releaseNotesCacheMu sync.RWMutex
-	releaseNotesCache   = make(map[string]cachedReleaseNotes)
+	releaseNotesCacheMu   sync.RWMutex
+	releaseNotesCache     = make(map[string]cachedReleaseNotes)
+	releaseNotesLoadOnce  sync.Once
+	releaseNotesSaveTimer *time.Timer
 )
 
 // GetVersionReleaseNotes fetches version history release notes for an App Store app
@@ -59,7 +66,7 @@ func (a *App) GetVersionReleaseNotes(appID int64, country string, language strin
 			continue
 		}
 
-		ctx, cancel := context.WithTimeout(parent, 15*time.Second)
+		ctx, cancel := context.WithTimeout(parent, releaseNotesPerCountryWait)
 		notes, err := fetchAppStorePageReleaseNotes(ctx, appID, cc, lang)
 		cancel()
 
@@ -72,11 +79,14 @@ func (a *App) GetVersionReleaseNotes(appID int64, country string, language strin
 
 	// Fallback: fetch latest version releaseNotes from iTunes Lookup API.
 	for _, cc := range countries {
-		ctx, cancel := context.WithTimeout(parent, 8*time.Second)
+		ctx, cancel := context.WithTimeout(parent, 5*time.Second)
 		note, ok := fetchLookupLatestReleaseNote(ctx, appID, cc)
 		cancel()
 		if ok {
 			out := map[string]VersionReleaseNoteDTO{note.Version: note}
+			if len(countries) > 0 {
+				putCachedReleaseNotes(fmt.Sprintf("%d|%s|%s", appID, countries[0], lang), out)
+			}
 			return out, nil
 		}
 	}
@@ -128,7 +138,88 @@ func normalizeReleaseNoteLanguage(language string) string {
 	}
 }
 
+func releaseNotesCachePath() string {
+	return filepath.Join(appConfigDir(), "release-notes-cache.json")
+}
+
+func ensureReleaseNotesDiskLoaded() {
+	releaseNotesLoadOnce.Do(func() {
+		data, err := os.ReadFile(releaseNotesCachePath())
+		if err != nil || len(data) == 0 {
+			return
+		}
+		var disk map[string]cachedReleaseNotes
+		if err := json.Unmarshal(data, &disk); err != nil {
+			return
+		}
+		now := time.Now()
+		releaseNotesCacheMu.Lock()
+		for k, v := range disk {
+			if len(v.Notes) > 0 && now.Sub(v.FetchedAt) <= releaseNotesHitTTL {
+				releaseNotesCache[k] = v
+			}
+		}
+		releaseNotesCacheMu.Unlock()
+	})
+}
+
+func scheduleReleaseNotesCacheSave() {
+	releaseNotesCacheMu.Lock()
+	if releaseNotesSaveTimer != nil {
+		releaseNotesSaveTimer.Stop()
+	}
+	releaseNotesSaveTimer = time.AfterFunc(800*time.Millisecond, func() {
+		saveReleaseNotesCacheToDisk()
+	})
+	releaseNotesCacheMu.Unlock()
+}
+
+func saveReleaseNotesCacheToDisk() {
+	now := time.Now()
+	type item struct {
+		key   string
+		entry cachedReleaseNotes
+	}
+	releaseNotesCacheMu.RLock()
+	items := make([]item, 0, len(releaseNotesCache))
+	for k, v := range releaseNotesCache {
+		if len(v.Notes) > 0 && now.Sub(v.FetchedAt) <= releaseNotesHitTTL {
+			items = append(items, item{key: k, entry: v})
+		}
+	}
+	releaseNotesCacheMu.RUnlock()
+
+	if len(items) == 0 {
+		return
+	}
+	if len(items) > releaseNotesDiskCacheMax {
+		sort.Slice(items, func(i, j int) bool {
+			return items[i].entry.FetchedAt.After(items[j].entry.FetchedAt)
+		})
+		items = items[:releaseNotesDiskCacheMax]
+	}
+
+	out := make(map[string]cachedReleaseNotes, len(items))
+	for _, it := range items {
+		out[it.key] = it.entry
+	}
+	raw, err := json.Marshal(out)
+	if err != nil {
+		return
+	}
+	target := releaseNotesCachePath()
+	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+		return
+	}
+	tmp := target + ".tmp"
+	if err := os.WriteFile(tmp, raw, 0o600); err != nil {
+		return
+	}
+	_ = os.Rename(tmp, target)
+}
+
 func getCachedReleaseNotes(key string) (map[string]VersionReleaseNoteDTO, bool) {
+	ensureReleaseNotesDiskLoaded()
 	releaseNotesCacheMu.RLock()
 	entry, ok := releaseNotesCache[key]
 	releaseNotesCacheMu.RUnlock()
@@ -136,46 +227,54 @@ func getCachedReleaseNotes(key string) (map[string]VersionReleaseNoteDTO, bool) 
 		return nil, false
 	}
 	ttl := releaseNotesHitTTL
-	if len(entry.notes) == 0 {
+	if len(entry.Notes) == 0 {
 		ttl = releaseNotesMissTTL
 	}
-	if time.Since(entry.fetchedAt) > ttl {
+	if time.Since(entry.FetchedAt) > ttl {
 		return nil, false
 	}
-	out := make(map[string]VersionReleaseNoteDTO, len(entry.notes))
-	for k, v := range entry.notes {
+	out := make(map[string]VersionReleaseNoteDTO, len(entry.Notes))
+	for k, v := range entry.Notes {
 		out[k] = v
 	}
 	return out, true
 }
 
 func putCachedReleaseNotes(key string, notes map[string]VersionReleaseNoteDTO) {
+	ensureReleaseNotesDiskLoaded()
 	cp := make(map[string]VersionReleaseNoteDTO, len(notes))
 	for k, v := range notes {
 		cp[k] = v
 	}
 	releaseNotesCacheMu.Lock()
-	if len(releaseNotesCache) > 128 {
+	if len(releaseNotesCache) > releaseNotesDiskCacheMax {
 		now := time.Now()
 		for k, v := range releaseNotesCache {
 			ttl := releaseNotesHitTTL
-			if len(v.notes) == 0 {
+			if len(v.Notes) == 0 {
 				ttl = releaseNotesMissTTL
 			}
-			if now.Sub(v.fetchedAt) > ttl {
+			if now.Sub(v.FetchedAt) > ttl {
 				delete(releaseNotesCache, k)
 			}
 		}
 	}
 	releaseNotesCache[key] = cachedReleaseNotes{
-		fetchedAt: time.Now(),
-		notes:     cp,
+		FetchedAt: time.Now(),
+		Notes:     cp,
 	}
 	releaseNotesCacheMu.Unlock()
+	if len(cp) > 0 {
+		scheduleReleaseNotesCacheSave()
+	}
 }
 
 func fetchAppStorePageReleaseNotes(ctx context.Context, appID int64, country string, language string) (map[string]VersionReleaseNoteDTO, error) {
 	endpoint := fmt.Sprintf("https://apps.apple.com/%s/app/id%d?l=%s", country, appID, language)
+	return fetchAppStorePageReleaseNotesFromURL(ctx, endpoint, country, language)
+}
+
+func fetchAppStorePageReleaseNotesFromURL(ctx context.Context, endpoint string, country string, language string) (map[string]VersionReleaseNoteDTO, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return nil, err

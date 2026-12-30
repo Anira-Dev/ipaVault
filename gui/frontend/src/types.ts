@@ -105,6 +105,17 @@ export interface VersionMetadataEvent {
   error?: string;
 }
 
+export interface VersionMetadataBatchEvent {
+  requestId: string;
+  items: Record<string, VersionMetadata>;
+}
+
+export interface VersionMetadataDoneEvent {
+  requestId: string;
+  pausedByRateLimit?: boolean;
+  skippedAssetsCar?: boolean;
+}
+
 export type DownloadStatus =
   | 'queued'
   | 'acquiring-license'

@@ -198,10 +198,13 @@ type App struct {
 	localPkgMu    sync.RWMutex
 	localPkgCache map[string]cachedLocalPackage
 
-	verMetaMu       sync.RWMutex
-	verMetaCache    map[string]VersionMetadataDTO
-	verMetaCancelMu sync.Mutex
-	verMetaCancel   context.CancelFunc
+	verMetaMu        sync.RWMutex
+	verMetaCache     map[string]VersionMetadataDTO
+	verMetaSeenAt    map[string]int64
+	verMetaPersist   bool
+	verMetaSaveTimer *time.Timer
+	verMetaCancelMu  sync.Mutex
+	verMetaCancel    context.CancelFunc
 }
 
 func NewApp() *App {
@@ -209,6 +212,7 @@ func NewApp() *App {
 	ps := loadProfilesFromDisk()
 	cfg := loadSettings()
 	_ = applyProxySetting(cfg.ProxyMode, cfg.ProxyURL)
+	verCache, verSeenAt := loadVersionMetaCacheFromDisk()
 	return &App{
 		settings:        cfg,
 		itunes:          newItunesCache(),
@@ -221,7 +225,9 @@ func NewApp() *App {
 		activeProfileID: ps.ActiveID,
 		profiles:        ps.Profiles,
 		localPkgCache:   make(map[string]cachedLocalPackage, 32),
-		verMetaCache:    make(map[string]VersionMetadataDTO, 128),
+		verMetaCache:    verCache,
+		verMetaSeenAt:   verSeenAt,
+		verMetaPersist:  true,
 	}
 }
 
@@ -245,6 +251,8 @@ func (a *App) startup() {
 func (a *App) shutdown() {
 	a.quitting.Store(true)
 	a.CancelVersionMetadataResolution()
+	a.flushVersionMetaCache()
+	saveReleaseNotesCacheToDisk()
 	a.downloadsMu.Lock()
 	for _, cancel := range a.cancels {
 		cancel()
@@ -831,6 +839,27 @@ func (a *App) SearchPurchases(query string, page int, maxResults int, platformVa
 	}, nil
 }
 
+func (a *App) isDefinitelyUnowned(email string, appID int64, bundleID string) bool {
+	if strings.TrimSpace(email) == "" || (appID <= 0 && strings.TrimSpace(bundleID) == "") {
+		return false
+	}
+	a.purchasesMu.RLock()
+	defer a.purchasesMu.RUnlock()
+	if len(a.purchasesCache) == 0 || !strings.EqualFold(a.purchasesCacheEmail, email) {
+		return false
+	}
+	bidLower := strings.ToLower(strings.TrimSpace(bundleID))
+	for _, owned := range a.purchasesCache {
+		if appID > 0 && owned.ID == appID {
+			return false
+		}
+		if bidLower != "" && strings.ToLower(strings.TrimSpace(owned.BundleID)) == bidLower {
+			return false
+		}
+	}
+	return true
+}
+
 func (a *App) ListVersions(appID int64, bundleID string, platformValue string) (VersionListDTO, error) {
 	return a.ListVersionsFromSource(appID, bundleID, platformValue, "")
 }
@@ -886,6 +915,37 @@ func (a *App) ListVersionsFromSource(appID int64, bundleID string, platformValue
 		}
 	}
 
+	// Start parallel race across all enabled third-party sources right away in Auto mode
+	// so both Apple enrichment AND unpurchased-app fallback reuse the exact same fast race.
+	var sharedRace *thirdPartyRaceSession
+	if requestedID == "" && platform != appstore.PlatformMacOS && target.ID > 0 {
+		sharedRace = startThirdPartyRace(a.ctx, sources, target.ID)
+	}
+
+	returnFromRace := func(race *thirdPartyRaceSession) (VersionListDTO, bool) {
+		ids, preloaded, winID, winName := race.waitAndSnapshotList(a.ctx)
+		if len(ids) == 0 {
+			return VersionListDTO{}, false
+		}
+		for _, vid := range ids {
+			if m, ok := preloaded[vid]; ok {
+				a.putCachedVersionMeta(target.ID, target.BundleID, string(platform), vid, m)
+			}
+			if cached, ok := a.getCachedVersionMeta(target.ID, target.BundleID, string(platform), vid); ok {
+				preloaded[vid] = mergeVersionMeta(preloaded[vid], cached)
+			}
+		}
+		a.streamRemainingToFallback(target.ID, target.BundleID, string(platform), race)
+		a.addLog("info", "system", "Loaded version history from parallel third-party sources", fmt.Sprintf("%s -> %s (%d versions)", winName, target.BundleID, len(ids)))
+		return VersionListDTO{
+			BundleID:                   target.BundleID,
+			ExternalVersionIdentifiers: ids,
+			SourceID:                   winID,
+			SourceName:                 winName,
+			PreloadedMetadata:          preloaded,
+		}, true
+	}
+
 	var lastErr error
 	for _, src := range sources {
 		if !src.Enabled {
@@ -895,18 +955,23 @@ func (a *App) ListVersionsFromSource(appID int64, bundleID string, platformValue
 		if src.Type == "apple" {
 			if !hasAuth {
 				lastErr = errors.New("sign in with your Apple Account to query Apple App Store")
+				if sharedRace != nil {
+					if dto, ok := returnFromRace(sharedRace); ok {
+						return dto, nil
+					}
+					return VersionListDTO{BundleID: target.BundleID, ExternalVersionIdentifiers: []string{}}, lastErr
+				}
 				continue
 			}
 
-			// Race a fast third-party metadata prefetch in parallel with Apple's ID list
-			// so version numbers, dates, and sizes can appear instantaneously while our
-			// Go goroutine pool streams real per-version IPA icons in the background.
-			var prefetchCh chan map[string]VersionMetadataDTO
-			if platform != appstore.PlatformMacOS && target.ID > 0 && requestedID == "" {
-				prefetchCh = make(chan map[string]VersionMetadataDTO, 1)
-				go func(allSources []VersionSourceConfig, id int64) {
-					prefetchCh <- prefetchFastThirdPartyMetadata(a.ctx, allSources, id)
-				}(sources, target.ID)
+			// Fast-path for unpurchased apps in Auto mode: when the account's owned-apps
+			// cache is hydrated and confirms this app is not purchased, skip Apple's
+			// multi-round-trip failure chain (saving 4–5s and unnecessary Apple API calls)
+			// and return straight from the already-running parallel third-party race.
+			if requestedID == "" && sharedRace != nil && a.isDefinitelyUnowned(acc.Email, target.ID, target.BundleID) {
+				if dto, ok := returnFromRace(sharedRace); ok {
+					return dto, nil
+				}
 			}
 
 			out, aErr := store.ListVersions(appstore.ListVersionsInput{
@@ -917,22 +982,25 @@ func (a *App) ListVersionsFromSource(appID int64, bundleID string, platformValue
 			})
 			if aErr == nil && len(out.ExternalVersionIdentifiers) > 0 {
 				preloaded := make(map[string]VersionMetadataDTO)
-				if prefetchCh != nil {
+				if sharedRace != nil {
 					select {
-					case fastMeta := <-prefetchCh:
+					case <-sharedRace.firstCh:
+					case <-time.After(150 * time.Millisecond):
+						// Do not hold up Apple's response; remaining sources stream via version:meta:batch.
+					}
+					if fastMeta := sharedRace.snapshot(); len(fastMeta) > 0 {
 						for _, vid := range out.ExternalVersionIdentifiers {
 							if m, ok := fastMeta[vid]; ok {
 								preloaded[vid] = m
+								a.putCachedVersionMeta(target.ID, target.BundleID, string(platform), vid, m)
 							}
 						}
-					case <-time.After(220 * time.Millisecond):
-						// Do not hold up Apple's response if third-party is slower than Apple
 					}
 				}
-				// Always overlay immutable cached Apple metadata (includes real IPA icons)
+				// Always overlay persistent cached metadata (includes Apple-verified icons/sizes)
 				for _, vid := range out.ExternalVersionIdentifiers {
 					if cached, ok := a.getCachedVersionMeta(target.ID, target.BundleID, string(platform), vid); ok {
-						preloaded[vid] = cached
+						preloaded[vid] = mergeVersionMeta(preloaded[vid], cached)
 					}
 				}
 				return VersionListDTO{
@@ -946,15 +1014,29 @@ func (a *App) ListVersionsFromSource(appID int64, bundleID string, platformValue
 			if aErr != nil {
 				lastErr = aErr
 			}
+			// Reuse the already-running parallel third-party race immediately instead of
+			// starting a slow serial fallback loop (e.g. waiting seconds on Bilin before Timbrd).
+			if sharedRace != nil {
+				if dto, ok := returnFromRace(sharedRace); ok {
+					return dto, nil
+				}
+				break
+			}
 			continue
 		}
 
-		// Third-party historical version archive source (iOS / iPadOS / etc.)
+		// Explicit single third-party source selection (or Apple disabled in Auto mode)
 		if platform == appstore.PlatformMacOS {
 			if requestedID != "" {
 				lastErr = errors.New("third-party version archives only index iOS/iPadOS apps")
 			}
 			continue
+		}
+		if requestedID == "" && sharedRace != nil {
+			if dto, ok := returnFromRace(sharedRace); ok {
+				return dto, nil
+			}
+			break
 		}
 		ids, preloaded, tErr := fetchThirdPartyVersions(a.ctx, src, target.ID)
 		if tErr == nil && len(ids) > 0 {

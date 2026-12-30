@@ -134,6 +134,7 @@ const searchInputRef = ref<HTMLInputElement | null>(null);
 const searchTerm = ref('');
 const lastSearchedTerm = ref('');
 const searchFocused = ref(false);
+const searchComposing = ref(false);
 const searchHistory = ref<string[]>(loadSearchHistory());
 const platform = ref<Platform>('iphone');
 const searchResults = ref<AppInfo[]>([]);
@@ -180,6 +181,17 @@ const filteredSearchHistory = computed(() => {
   const q = searchTerm.value.trim().toLowerCase();
   if (!q) return searchHistory.value.slice(0, 8);
   return searchHistory.value.filter((item) => item.toLowerCase().includes(q)).slice(0, 8);
+});
+
+const showSearchPopover = computed(() => {
+  if (!searchFocused.value || searchComposing.value) return false;
+  if (filteredSearchHistory.value.length === 0) return false;
+  // On the Search home view with empty query, the full Recent Searches card is
+  // already rendered directly below the toolbar — avoid a duplicate overlapping list.
+  if (activeTab.value === 'search' && !hasSearched.value && !searchTerm.value.trim()) {
+    return false;
+  }
+  return true;
 });
 
 // Purchases state
@@ -524,6 +536,7 @@ async function refreshAccount() {
 }
 
 async function runSearch(overrideTerm?: string) {
+  if (overrideTerm === undefined && searchComposing.value) return;
   const query = (overrideTerm ?? searchTerm.value).trim();
   if (overrideTerm !== undefined) {
     searchTerm.value = overrideTerm;
@@ -1660,7 +1673,10 @@ watch(platform, () => {
               :placeholder="t('search.placeholder')"
               :aria-label="t('search.title')"
               @focus="searchFocused = true"
-              @blur="searchFocused = false"
+              @blur="searchFocused = false; searchComposing = false"
+              @compositionstart="searchComposing = true"
+              @compositionend="searchComposing = false"
+              @keydown.esc="searchFocused = false; searchInputRef?.blur()"
             />
             <button
               v-if="searchTerm"
@@ -1673,7 +1689,7 @@ watch(platform, () => {
             </button>
 
             <div
-              v-if="searchFocused && filteredSearchHistory.length > 0"
+              v-if="showSearchPopover"
               class="search-popover glass-panel"
               @mousedown.prevent
             >

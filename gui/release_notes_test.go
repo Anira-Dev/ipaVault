@@ -155,3 +155,60 @@ func TestBlockUpdatesInIPAPreservesPurchaseMetadata(t *testing.T) {
 		t.Fatal("com.apple.iTunesStore.downloadInfo lost during blockUpdatesInIPA")
 	}
 }
+
+func TestParseFlexibleSizeBytesAndMetaMergeAndRateLimit(t *testing.T) {
+	if got := parseFlexibleSizeBytes("925.9 MB"); got < 970_000_000 || got > 971_500_000 {
+		t.Fatalf("parseFlexibleSizeBytes(925.9 MB) = %d", got)
+	}
+	if got := parseFlexibleSizeBytes("1.5 GB"); got != int64(1.5*1024*1024*1024) {
+		t.Fatalf("parseFlexibleSizeBytes(1.5 GB) = %d", got)
+	}
+	if got := parseFlexibleSizeBytes(int64(123456)); got != 123456 {
+		t.Fatalf("parseFlexibleSizeBytes(123456) = %d", got)
+	}
+
+	// Merge: fast Timbrd (version+date, size=0) + Agzy/Bilin (size) -> complete third-party record
+	timbrd := VersionMetadataDTO{
+		ExternalVersionID: "898025351",
+		DisplayVersion:    "9.5.0",
+		ReleaseDate:       "2026-12-19T01:40:30Z",
+	}
+	agzy := VersionMetadataDTO{
+		ExternalVersionID: "898025351",
+		DisplayVersion:    "9.5.0",
+		SizeBytes:         970831872,
+	}
+	merged := mergeVersionMeta(timbrd, agzy)
+	if !isCompleteThirdPartyMeta(merged) || merged.SizeBytes != 970831872 || merged.ReleaseDate != "2026-12-19T01:40:30Z" {
+		t.Fatalf("unexpected merged third-party meta: %+v", merged)
+	}
+
+	// Apple authoritative entry must not be downgraded by third-party merge
+	apple := VersionMetadataDTO{
+		ExternalVersionID: "898025351",
+		DisplayVersion:    "9.5.0",
+		SizeBytes:         970900000,
+		ArtworkURL:        "data:image/png;base64,abc",
+		FromApple:         true,
+	}
+	kept := mergeVersionMeta(apple, timbrd)
+	if !kept.FromApple || kept.SizeBytes != 970900000 || kept.ArtworkURL != "data:image/png;base64,abc" {
+		t.Fatalf("Apple metadata overwritten by third-party: %+v", kept)
+	}
+
+	if !isAppleRateLimitError(os.ErrDeadlineExceeded) {
+		// expected false
+	} else {
+		t.Fatal("deadline exceeded should not trigger rate limit")
+	}
+	if !isAppleRateLimitError(errString("unexpected response from Apple (HTTP 503): Service Unavailable")) {
+		t.Fatal("HTTP 503 must trigger rate-limit circuit breaker")
+	}
+	if !isAppleRateLimitError(errString("HTTP 429 Too Many Requests")) {
+		t.Fatal("HTTP 429 must trigger rate-limit circuit breaker")
+	}
+}
+
+type errString string
+
+func (e errString) Error() string { return string(e) }

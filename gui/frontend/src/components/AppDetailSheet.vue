@@ -86,12 +86,15 @@ const availableSources = computed<VersionSourceConfig[]>(() => {
 const metadataMap = reactive<Record<string, VersionMetadata>>({});
 const loadingMeta = reactive<Record<string, boolean>>({});
 const failedAppleMeta = reactive<Record<string, boolean>>({});
+const rateLimitPaused = ref(false);
 const releaseNotesMap = reactive<Record<string, VersionReleaseNote>>({});
 const expandedNotes = reactive<Record<string, boolean>>({});
 let activeRunToken = 0;
 let activeNotesToken = 0;
 let activeRequestId = '';
 let unsubVersionMeta = () => {};
+let unsubVersionMetaBatch = () => {};
+let unsubVersionMetaDone = () => {};
 
 const visibleVersionIds = computed(() => versionIds.value.slice(0, visibleCount.value));
 const remainingVersionCount = computed(() => Math.max(0, versionIds.value.length - visibleCount.value));
@@ -149,55 +152,71 @@ const showAssetsCarIconHint = computed(() => {
   return !appleResolved.some((m) => Boolean(m.artworkUrl && m.artworkUrl.startsWith('data:')));
 });
 
+const failedAppleCount = computed(() => {
+  if (!isAppleOfficialSource.value || showRegionUnavailable.value) return 0;
+  return visibleVersionIds.value.filter(
+    (id) => Boolean(failedAppleMeta[id]) && !metadataMap[id]?.fromApple && !loadingMeta[id],
+  ).length;
+});
+
 async function resolveVisibleMetadata(ids: string[], token: number) {
   if (!props.autoLoadVersions || props.demoMode || !wailsBridge.isNative()) return;
   // When viewing a third-party source directly (not Apple official), preloaded metadata is already complete.
   if (versionSourceName.value && versionSourceName.value !== 'Apple App Store') return;
+  if (ids.length === 0) return;
 
-  // Resolve any row that has not yet been enriched by Apple (including rows that only have
-  // fast third-party displayVersion/date/size so their real per-version IPA icon streams in!).
-  // Each batch cancels any previous in-flight Go batch cleanly, so re-include all unresolved IDs.
-  const pending = ids.filter((id) => !metadataMap[id]?.fromApple && !failedAppleMeta[id]);
-  if (pending.length === 0) return;
+  // Pass the entire current page slice (including already-cached Apple rows on this page)
+  // so the backend can evaluate per-page Assets.car telemetry accurately without re-probing
+  // cached pages, while still probing newly expanded older pages independently.
+  const unresolved = ids.filter((id) => !metadataMap[id]?.fromApple && !failedAppleMeta[id]);
+  if (unresolved.length === 0) return;
 
+  // Clear any in-flight spinners from a superseded batch (e.g. rapid "Load More" clicks)
+  // so cancelled rows never remain stuck in a loading state.
+  rateLimitPaused.value = false;
   for (const key of Object.keys(loadingMeta)) {
-    delete loadingMeta[key];
-  }
-  for (const key of Object.keys(failedAppleMeta)) {
-    delete failedAppleMeta[key];
+    if (loadingMeta[key]) {
+      loadingMeta[key] = false;
+    }
   }
 
   const reqId = `vm-${token}-${Date.now()}`;
   activeRequestId = reqId;
-  for (const vid of pending) {
-    if (!metadataMap[vid]) {
-      loadingMeta[vid] = true;
-    }
+  for (const vid of unresolved) {
+    loadingMeta[vid] = true;
   }
 
   try {
     const cached = await wailsBridge.resolveVersionMetadataBatch(
       reqId,
       props.app,
-      pending,
+      ids,
       props.platform,
     );
     if (token !== activeRunToken) return;
     for (const [vid, meta] of Object.entries(cached)) {
       metadataMap[vid] = meta;
-      loadingMeta[vid] = false;
+      if (meta.fromApple) {
+        loadingMeta[vid] = false;
+      }
+    }
+    if (unresolved.every((vid) => metadataMap[vid]?.fromApple)) {
+      for (const vid of unresolved) {
+        loadingMeta[vid] = false;
+      }
     }
   } catch {
-    for (const vid of pending) {
+    for (const vid of unresolved) {
       loadingMeta[vid] = false;
     }
   }
 }
 
 function loadMoreVersions() {
+  const prevCount = visibleCount.value;
   visibleCount.value += 20;
   const token = activeRunToken;
-  void resolveVisibleMetadata(visibleVersionIds.value, token);
+  void resolveVisibleMetadata(versionIds.value.slice(prevCount, visibleCount.value), token);
 }
 
 function localizedPrice(app: AppInfo): string {
@@ -289,6 +308,7 @@ async function loadVersions() {
   void wailsBridge.cancelVersionMetadataResolution();
   loadingVersions.value = true;
   versionsError.value = '';
+  rateLimitPaused.value = false;
   versionIds.value = [];
   versionSourceName.value = '';
   visibleCount.value = 20;
@@ -345,16 +365,37 @@ async function loadVersions() {
 }
 
 async function inspectVersion(versionId: string) {
-  if (metadataMap[versionId] || loadingMeta[versionId]) return;
+  if (metadataMap[versionId]?.fromApple || loadingMeta[versionId]) return;
   loadingMeta[versionId] = true;
+  delete failedAppleMeta[versionId];
   try {
     const meta = await wailsBridge.getVersionMetadata(props.app, versionId, props.platform);
     metadataMap[versionId] = meta;
+    if (
+      rateLimitPaused.value &&
+      visibleVersionIds.value.every((id) => metadataMap[id]?.fromApple)
+    ) {
+      rateLimitPaused.value = false;
+    }
   } catch (err) {
+    failedAppleMeta[versionId] = true;
     emit('notify', err instanceof Error ? err.message : t('detail.noVersions'));
   } finally {
     loadingMeta[versionId] = false;
   }
+}
+
+const isAppleOfficialSource = computed(
+  () => !props.demoMode && (!versionSourceName.value || versionSourceName.value === 'Apple App Store'),
+);
+
+function isRowVerifiedDone(vid: string): boolean {
+  const meta = metadataMap[vid];
+  if (!meta) return false;
+  if (meta.fromApple) return true;
+  if (!isAppleOfficialSource.value) return true;
+  if (showAssetsCarIconHint.value && !loadingMeta[vid] && !failedAppleMeta[vid]) return true;
+  return false;
 }
 
 async function handlePurchase() {
@@ -387,6 +428,37 @@ onMounted(() => {
       metadataMap[evt.externalVersionID] = evt.metadata;
     }
   });
+  unsubVersionMetaBatch = wailsBridge.onVersionMetadataBatch((evt) => {
+    if (!evt || !evt.items) return;
+    const isFallbackForApp = evt.requestId === `fallback-${props.app.id}`;
+    if (evt.requestId !== activeRequestId && !isFallbackForApp) return;
+    for (const [vid, meta] of Object.entries(evt.items)) {
+      if (!meta || !meta.displayVersion) continue;
+      const existing = metadataMap[vid];
+      if (existing?.fromApple && !meta.fromApple) continue;
+      metadataMap[vid] = {
+        ...existing,
+        ...meta,
+        sizeBytes: meta.sizeBytes || existing?.sizeBytes,
+        releaseDate: meta.releaseDate || existing?.releaseDate || '',
+        artworkUrl: meta.artworkUrl || existing?.artworkUrl,
+      };
+      if (meta.fromApple || isFallbackForApp) {
+        loadingMeta[vid] = false;
+      }
+    }
+  });
+  unsubVersionMetaDone = wailsBridge.onVersionMetadataDone((evt) => {
+    if (!evt || evt.requestId !== activeRequestId) return;
+    if (evt.pausedByRateLimit) {
+      rateLimitPaused.value = true;
+    }
+    for (const key of Object.keys(loadingMeta)) {
+      if (loadingMeta[key]) {
+        loadingMeta[key] = false;
+      }
+    }
+  });
   void loadVersions();
   void loadReleaseNotes();
 });
@@ -395,6 +467,8 @@ onBeforeUnmount(() => {
   activeNotesToken++;
   activeRequestId = '';
   unsubVersionMeta();
+  unsubVersionMetaBatch();
+  unsubVersionMetaDone();
   void wailsBridge.cancelVersionMetadataResolution();
 });
 watch(
@@ -647,19 +721,16 @@ watch(
         </div>
 
         <template v-else>
-          <div
-            v-if="showAssetsCarIconHint"
-            style="
-              display: flex;
-              align-items: flex-start;
-              gap: 6px;
-              margin: 2px 4px 10px;
-              color: var(--label-2);
-              font-size: var(--text-caption);
-              line-height: 1.45;
-            "
-          >
-            <Info :size="13" style="flex-shrink: 0; margin-top: 2px; color: var(--label-3)" />
+          <div v-if="rateLimitPaused" class="version-hint-banner" role="status">
+            <AlertCircle :size="14" class="version-hint-banner__icon" />
+            <span>{{ t('detail.rateLimitPausedHint') }}</span>
+          </div>
+          <div v-else-if="failedAppleCount > 0" class="version-hint-banner" role="status">
+            <AlertCircle :size="14" class="version-hint-banner__icon" />
+            <span>{{ t('detail.partialMetaFailedHint', { count: failedAppleCount }) }}</span>
+          </div>
+          <div v-else-if="showAssetsCarIconHint" class="version-hint-banner" role="note">
+            <Info :size="14" class="version-hint-banner__icon" />
             <span>{{ t('detail.assetsCarIconHint') }}</span>
           </div>
 
@@ -706,16 +777,30 @@ watch(
                   </div>
                 </div>
                 <div class="list-row__trailing">
+                  <span
+                    v-if="loadingMeta[vid] && metadataMap[vid]"
+                    class="version-status-icon"
+                    :title="t('detail.enrichingMetaTip')"
+                  >
+                    <Loader2 :size="14" class="spin" style="color: var(--label-3)" aria-hidden="true" />
+                  </span>
+                  <span
+                    v-else-if="isRowVerifiedDone(vid)"
+                    class="version-status-icon"
+                    :title="t('detail.verifiedMetaTip')"
+                  >
+                    <CheckCircle2 :size="14" style="color: var(--green)" aria-hidden="true" />
+                  </span>
                   <button
-                    v-if="!metadataMap[vid] && !loadingMeta[vid]"
+                    v-else-if="!loadingMeta[vid] && isAppleOfficialSource"
                     type="button"
                     class="btn btn--plain"
+                    :title="metadataMap[vid] ? t('detail.retryIconTip') : undefined"
                     @click="inspectVersion(vid)"
                   >
                     <Info :size="14" />
-                    {{ t('detail.infoBtn') }}
+                    {{ metadataMap[vid] ? t('detail.retryIconBtn') : t('detail.infoBtn') }}
                   </button>
-                  <CheckCircle2 v-else-if="metadataMap[vid]" :size="14" style="color: var(--green)" aria-hidden="true" />
                   <button
                     type="button"
                     class="icon-btn"
