@@ -44,6 +44,16 @@
   --glass-bg: rgba(255, 255, 255, 0.55);
   --glass-border: rgba(255, 255, 255, 0.6);
   --glass-highlight: rgba(255, 255, 255, 0.7);
+  --lg-pill-bg: rgba(255, 255, 255, 0.52);
+  --lg-sidebar-bg: rgba(250, 250, 253, 0.58);
+  --lg-shell-canvas: rgba(242, 242, 247, 0.56);
+  --lg-content-bg: rgba(242, 242, 247, 0.88);
+  --lg-rim-top: rgba(255, 255, 255, 0.92);
+  --lg-rim-bottom: rgba(255, 255, 255, 0.34);
+  --lg-shadow: 0 2px 10px rgba(0, 0, 0, 0.06), 0 10px 28px rgba(0, 0, 0, 0.08);
+  --lg-sheen: rgba(255, 255, 255, 0.58);
+  --scroll-edge-top: rgba(242, 242, 247, 0.86);
+  --scroll-edge-mid: rgba(242, 242, 247, 0.42);
 
   /* Radii & spacing */
   --radius-sm: 10px;
@@ -110,6 +120,16 @@
     --glass-bg: rgba(30, 30, 32, 0.55);
     --glass-border: rgba(255, 255, 255, 0.12);
     --glass-highlight: rgba(255, 255, 255, 0.12);
+    --lg-pill-bg: rgba(38, 38, 42, 0.54);
+    --lg-sidebar-bg: rgba(24, 24, 28, 0.56);
+    --lg-shell-canvas: rgba(12, 12, 14, 0.52);
+    --lg-content-bg: rgba(10, 10, 12, 0.84);
+    --lg-rim-top: rgba(255, 255, 255, 0.34);
+    --lg-rim-bottom: rgba(255, 255, 255, 0.1);
+    --lg-shadow: 0 2px 12px rgba(0, 0, 0, 0.36), 0 12px 32px rgba(0, 0, 0, 0.44);
+    --lg-sheen: rgba(255, 255, 255, 0.18);
+    --scroll-edge-top: rgba(10, 10, 12, 0.84);
+    --scroll-edge-mid: rgba(10, 10, 12, 0.42);
   }
 }
 
@@ -141,6 +161,16 @@
   --glass-bg: rgba(30, 30, 32, 0.55);
   --glass-border: rgba(255, 255, 255, 0.12);
   --glass-highlight: rgba(255, 255, 255, 0.12);
+  --lg-pill-bg: rgba(38, 38, 42, 0.54);
+  --lg-sidebar-bg: rgba(24, 24, 28, 0.56);
+  --lg-shell-canvas: rgba(12, 12, 14, 0.52);
+  --lg-content-bg: rgba(10, 10, 12, 0.84);
+  --lg-rim-top: rgba(255, 255, 255, 0.34);
+  --lg-rim-bottom: rgba(255, 255, 255, 0.1);
+  --lg-shadow: 0 2px 12px rgba(0, 0, 0, 0.36), 0 12px 32px rgba(0, 0, 0, 0.44);
+  --lg-sheen: rgba(255, 255, 255, 0.18);
+  --scroll-edge-top: rgba(10, 10, 12, 0.84);
+  --scroll-edge-mid: rgba(10, 10, 12, 0.42);
 }
 
 /* ---------- Base ---------- */
@@ -166,10 +196,18 @@ body {
   font-size: var(--text-body);
   line-height: 1.45;
   color: var(--label);
-  background: var(--bg-grouped);
+  background: transparent;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   user-select: none;
+}
+
+.liquid-glass-svg-defs {
+  position: fixed;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  overflow: hidden;
 }
 
 input, textarea, code, pre, .selectable {
@@ -218,13 +256,96 @@ html[data-kb-nav="true"] .segmented button:focus-visible {
   box-shadow: inset 0 1px 0 var(--glass-highlight), 0 1px 2px rgba(0, 0, 0, 0.06);
 }
 
+.glass-pill {
+  position: relative;
+  background: var(--lg-pill-bg);
+  -webkit-backdrop-filter: blur(22px) saturate(185%);
+  backdrop-filter: blur(22px) saturate(185%);
+  border: 0.5px solid var(--glass-border);
+  box-shadow:
+    inset 0 1px 0 var(--lg-rim-top),
+    inset 0 -0.5px 0 var(--lg-rim-bottom),
+    var(--lg-shadow);
+  isolation: isolate;
+}
+
+.glass-panel {
+  background: var(--lg-sidebar-bg);
+  -webkit-backdrop-filter: blur(24px) saturate(185%);
+  backdrop-filter: blur(24px) saturate(185%);
+  border: 0.5px solid var(--glass-border);
+  box-shadow:
+    inset 0 1px 0 var(--lg-rim-top),
+    0 18px 44px rgba(0, 0, 0, 0.24),
+    0 2px 8px rgba(0, 0, 0, 0.12);
+}
+
+/* Advanced Liquid Glass Optical Refraction (Windows WebView2 / Chromium) */
+html[data-glass-mode="liquid"][data-liquid-refract="true"] .glass-pill {
+  -webkit-backdrop-filter: blur(12px) url(#liquid-glass-pill) saturate(195%) brightness(1.03);
+  backdrop-filter: blur(12px) url(#liquid-glass-pill) saturate(195%) brightness(1.03);
+}
+
+html[data-glass-mode="liquid"][data-liquid-refract="true"] .glass-panel {
+  -webkit-backdrop-filter: blur(18px) url(#liquid-glass-panel) saturate(185%);
+  backdrop-filter: blur(18px) url(#liquid-glass-panel) saturate(185%);
+}
+
+/* Specular directional bevel rim */
+.glass-pill::before,
+.sidebar.glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    145deg,
+    var(--lg-rim-top) 0%,
+    rgba(255, 255, 255, 0.12) 38%,
+    rgba(255, 255, 255, 0.02) 64%,
+    var(--lg-rim-bottom) 100%
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* Subtle interactive pointer sheen gliding along curved glass */
+.glass-pill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    130px circle at var(--glass-mx, 50%) var(--glass-my, 0%),
+    var(--lg-sheen) 0%,
+    transparent 68%
+  );
+  opacity: 0;
+  transition: opacity 0.24s ease-out;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.glass-pill:hover::after {
+  opacity: 0.72;
+}
+
 /* ---------- Desktop Split-View Shell ---------- */
 .shell {
   display: grid;
-  grid-template-columns: var(--sidebar-width) 1fr;
+  grid-template-columns: calc(var(--sidebar-width) + 10px) 1fr;
   height: 100vh;
   background: var(--bg-grouped);
   transition: grid-template-columns var(--dur-base) var(--ease-sheet);
+}
+
+.shell.shell--native {
+  background: var(--lg-shell-canvas);
 }
 
 .shell--sidebar-hidden {
@@ -235,27 +356,32 @@ html[data-kb-nav="true"] .segmented button:focus-visible {
   opacity: 0;
   pointer-events: none;
   overflow: hidden;
-  border-right-width: 0;
+  margin: 0;
+  border-width: 0;
   padding-inline: 0;
 }
 
-/* ---------- Sidebar (Functional Layer — Liquid Glass) ---------- */
+/* ---------- Sidebar (Floating Inset Liquid Glass) ---------- */
 .sidebar {
+  position: relative;
   display: flex;
   flex-direction: column;
-  height: 100vh;
-  padding: 0 var(--space-3) var(--space-4);
-  border-radius: 0;
-  border-top: 0;
-  border-bottom: 0;
-  border-left: 0;
-  border-right: 0.5px solid var(--separator);
+  height: calc(100vh - 20px);
+  margin: 10px 0 10px 10px;
+  padding: 0 var(--space-3) var(--space-3);
+  border-radius: 18px;
+  background: var(--lg-sidebar-bg);
+  border: 0.5px solid var(--glass-border);
+  box-shadow:
+    inset 0 1px 0 var(--lg-rim-top),
+    inset 0 -0.5px 0 var(--lg-rim-bottom),
+    var(--lg-shadow);
   z-index: 12;
-  transition: opacity var(--dur-fast) ease-out;
+  transition: opacity var(--dur-fast) ease-out, margin var(--dur-base) var(--ease-sheet);
 }
 
 .sidebar__drag {
-  height: var(--toolbar-height);
+  height: 44px;
   display: flex;
   align-items: center;
   padding: 0 var(--space-2);
@@ -430,53 +556,72 @@ html[data-kb-nav="true"] .segmented button:focus-visible {
 
 /* ---------- Main Content Pane ---------- */
 .main {
-  display: flex;
-  flex-direction: column;
   min-width: 0;
   height: 100vh;
   position: relative;
+  overflow: hidden;
+  background: var(--lg-content-bg);
 }
 
-/* ---------- Top Toolbar (Functional Layer — Liquid Glass) ---------- */
-.toolbar {
-  position: sticky;
+/* Scroll Edge Effect: soft progressive feather where scrolled content meets floating glass toolbar */
+.scroll-edge-top {
+  position: absolute;
   top: 0;
+  left: 0;
+  right: 0;
+  height: 76px;
   z-index: 10;
-  height: var(--toolbar-height);
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    var(--scroll-edge-top) 0%,
+    var(--scroll-edge-mid) 54%,
+    transparent 100%
+  );
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 42%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 42%, transparent 100%);
+}
+
+/* ---------- Top Toolbar (Floating Liquid Glass Capsules) ---------- */
+.toolbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 14;
+  height: 60px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: 0 var(--space-4);
-  border-radius: 0;
-  border-top: 0;
-  border-left: 0;
-  border-right: 0;
-  border-bottom: 0.5px solid var(--separator);
+  padding: 10px var(--space-5) 0;
+  background: transparent;
+  border: 0;
   --wails-draggable: drag;
   -webkit-app-region: drag;
-  flex-shrink: 0;
 }
 
 .platform-darwin .shell--sidebar-hidden .toolbar {
   padding-left: 80px;
 }
 
-/* Frameless Windows integrated window controls */
+/* Frameless Windows integrated window controls (Floating Glass Capsule) */
 .window-controls {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  margin-left: 6px;
-  padding-left: 8px;
-  border-left: 0.5px solid var(--separator);
+  height: 38px;
+  padding: 0 4px;
+  border-radius: var(--radius-pill);
 }
 
 .win-btn {
   width: 30px;
-  height: 28px;
+  height: 30px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 50%;
   background: transparent;
   color: var(--label-2);
   display: inline-flex;
@@ -524,6 +669,25 @@ html[data-kb-nav="true"] .segmented button:focus-visible {
   -webkit-app-region: no-drag;
 }
 
+.toolbar__left.glass-pill {
+  height: 38px;
+  padding: 0 14px 0 4px;
+  border-radius: var(--radius-pill);
+  gap: 4px;
+}
+
+.icon-btn--pill {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+}
+
+.glass-pill--icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+}
+
 .toolbar__title {
   margin: 0;
   font-size: var(--text-headline);
@@ -537,24 +701,29 @@ html[data-kb-nav="true"] .segmented button:focus-visible {
   display: flex;
   align-items: center;
   width: clamp(260px, 30vw, 360px);
+  height: 38px;
+  border-radius: var(--radius-pill);
 }
 
 .toolbar__search-icon {
   position: absolute;
-  left: 10px;
+  left: 13px;
   color: var(--label-2);
   pointer-events: none;
+  z-index: 3;
 }
 
 .toolbar__search-input {
   width: 100%;
-  height: 32px;
-  padding: 0 28px 0 30px;
+  height: 38px;
+  padding: 0 32px 0 34px;
   border: 0;
-  border-radius: var(--radius-sm);
-  background: var(--fill-2);
+  border-radius: var(--radius-pill);
+  background: transparent;
   color: var(--label);
   font: 400 var(--text-subhead) / 1 var(--font);
+  position: relative;
+  z-index: 3;
 }
 
 .toolbar__search-input::placeholder {
@@ -577,7 +746,7 @@ input[type="search"]::-webkit-search-results-decoration {
 
 .toolbar__search-clear {
   position: absolute;
-  right: 4px;
+  right: 7px;
   width: 24px;
   height: 24px;
   border: 0;
@@ -588,6 +757,7 @@ input[type="search"]::-webkit-search-results-decoration {
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  z-index: 3;
 }
 
 .toolbar__search-clear:hover {
@@ -597,17 +767,14 @@ input[type="search"]::-webkit-search-results-decoration {
 
 .search-popover {
   position: absolute;
-  top: calc(100% + 6px);
+  top: calc(100% + 8px);
   right: 0;
   width: 100%;
   min-width: 280px;
   border-radius: var(--radius-md);
-  background: var(--bg-cell);
-  border: 0.5px solid var(--separator);
   overflow: hidden;
   z-index: 50;
   padding: 4px 0;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.34), 0 2px 8px rgba(0, 0, 0, 0.16);
 }
 
 .search-popover__header {
@@ -712,12 +879,32 @@ input[type="search"]::-webkit-search-results-decoration {
   transform: scale(0.95);
 }
 
-/* ---------- Content Scroll Area (Opaque Content Layer) ---------- */
+.icon-btn.icon-btn--pill {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+}
+
+.icon-btn.glass-pill--icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--lg-pill-bg);
+  border: 0.5px solid var(--glass-border);
+}
+
+.icon-btn.glass-pill--icon:hover {
+  background: var(--lg-pill-bg);
+  filter: brightness(1.04);
+}
+
+/* ---------- Content Scroll Area (Full-Height Scroll-Through Beneath Floating Glass) ---------- */
 .content {
-  flex: 1;
+  position: absolute;
+  inset: 0;
   overflow-y: auto;
   overscroll-behavior: none;
-  padding: var(--space-5) var(--space-6) var(--space-8);
+  padding: 74px var(--space-6) var(--space-8);
 }
 
 .content__inner {
@@ -1453,15 +1640,15 @@ input[type="search"]::-webkit-search-results-decoration {
   word-break: break-all;
 }
 
-/* ---------- Inline Toast (Functional Layer — Liquid Glass) ---------- */
+/* ---------- Inline Toast (Functional Layer — Floating Liquid Glass) ---------- */
 .toast {
   position: fixed;
   right: var(--space-5);
   bottom: var(--space-5);
   z-index: 60;
   max-width: 380px;
-  padding: 10px var(--space-4);
-  border-radius: var(--radius-md);
+  padding: 10px 16px;
+  border-radius: var(--radius-pill);
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -1518,6 +1705,88 @@ input[type="search"]::-webkit-search-results-decoration {
   }
 }
 
+/* ---------- Glass Mode Overrides (Settings -> Appearance Material) ---------- */
+html[data-glass-mode="solid"] .shell,
+html[data-glass-mode="solid"] .shell.shell--native {
+  grid-template-columns: var(--sidebar-width) 1fr;
+  background: var(--bg-grouped);
+}
+
+html[data-glass-mode="solid"] .shell--sidebar-hidden {
+  grid-template-columns: 0px 1fr;
+}
+
+html[data-glass-mode="solid"] .main {
+  background: var(--bg-grouped);
+}
+
+html[data-glass-mode="solid"] .scroll-edge-top {
+  display: none;
+}
+
+html[data-glass-mode="solid"] .sidebar {
+  height: 100vh;
+  margin: 0;
+  border-radius: 0;
+  background: var(--bg-elevated);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border: 0;
+  border-right: 0.5px solid var(--separator);
+  box-shadow: none;
+}
+
+html[data-glass-mode="solid"] .toolbar {
+  height: var(--toolbar-height);
+  padding: 0 var(--space-4);
+  background: var(--bg-elevated);
+  border-bottom: 0.5px solid var(--separator);
+}
+
+html[data-glass-mode="solid"] .content {
+  padding-top: calc(var(--toolbar-height) + var(--space-5));
+}
+
+html[data-glass-mode="solid"] .glass-pill,
+html[data-glass-mode="solid"] .glass-panel,
+html[data-glass-mode="solid"] .glass {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+html[data-glass-mode="solid"] .glass-pill::before,
+html[data-glass-mode="solid"] .glass-pill::after,
+html[data-glass-mode="solid"] .sidebar.glass::before {
+  display: none;
+}
+
+html[data-glass-mode="solid"] .toolbar__left.glass-pill,
+html[data-glass-mode="solid"] .glass-pill--icon,
+html[data-glass-mode="solid"] .window-controls.glass-pill {
+  background: transparent;
+  border: 0;
+}
+
+html[data-glass-mode="solid"] .toolbar__search.glass-pill {
+  height: 32px;
+  border-radius: var(--radius-sm);
+  background: var(--fill-2);
+  border: 0;
+}
+
+html[data-glass-mode="solid"] .toolbar__search-input {
+  height: 32px;
+  border-radius: var(--radius-sm);
+}
+
+html[data-glass-mode="solid"] .search-popover.glass-panel,
+html[data-glass-mode="solid"] .toast.glass-pill {
+  background: var(--bg-cell);
+  border: 0.5px solid var(--separator);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2);
+}
+
 /* ---------- Accessibility Media Queries ---------- */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -1525,10 +1794,24 @@ input[type="search"]::-webkit-search-results-decoration {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+
+  .glass-pill::after {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  .glass, .sidebar, .toolbar, .tabbar, .toast {
+  .shell,
+  .shell.shell--native,
+  .main {
+    background: var(--bg-grouped);
+  }
+
+  .scroll-edge-top {
+    display: none;
+  }
+
+  .glass, .glass-pill, .glass-panel, .sidebar, .tabbar, .toast {
     background: var(--bg-elevated);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;

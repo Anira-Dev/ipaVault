@@ -8,6 +8,21 @@ import (
 
 const currentSettingsSchemaVersion = 2
 
+const (
+	GlassModeLiquid  = "liquid"
+	GlassModeFrosted = "frosted"
+	GlassModeSolid   = "solid"
+)
+
+func normalizeGlassMode(mode string) string {
+	switch mode {
+	case GlassModeFrosted, GlassModeSolid:
+		return mode
+	default:
+		return GlassModeLiquid
+	}
+}
+
 type AppSettings struct {
 	SchemaVersion            int                   `json:"schemaVersion,omitempty"`
 	DownloadDir              string `json:"downloadDir"`
@@ -22,6 +37,7 @@ type AppSettings struct {
 	StripMetadataOnDownload  bool                  `json:"stripMetadataOnDownload"`
 	AutoCheckUpdates         bool                  `json:"autoCheckUpdates"`
 	CloseToTray              bool                  `json:"closeToTray"`
+	GlassMode                string                `json:"glassMode,omitempty"`
 	ProxyMode                string                `json:"proxyMode,omitempty"`
 	ProxyURL                 string                `json:"proxyUrl,omitempty"`
 	VersionSources           []VersionSourceConfig `json:"versionSources,omitempty"`
@@ -42,6 +58,7 @@ func defaultSettings() AppSettings {
 		StripMetadataOnDownload:  false,
 		AutoCheckUpdates:         true,
 		CloseToTray:              false,
+		GlassMode:                GlassModeLiquid,
 		ProxyMode:                ProxyModeDirect,
 		ProxyURL:                 "",
 		VersionSources:           defaultVersionSources(),
@@ -64,6 +81,7 @@ func loadSettings() AppSettings {
 	if cfg.DownloadDir == "" {
 		cfg.DownloadDir = defaultSettings().DownloadDir
 	}
+	cfg.GlassMode = normalizeGlassMode(cfg.GlassMode)
 	cfg.ProxyMode = normalizeProxyMode(cfg.ProxyMode, cfg.ProxyURL)
 	cfg.VersionSources = normalizeVersionSources(cfg.VersionSources)
 	if cfg.SchemaVersion < currentSettingsSchemaVersion {

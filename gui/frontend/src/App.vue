@@ -43,6 +43,7 @@ import BatchDownloadSheet from './components/BatchDownloadSheet.vue';
 import BookmarkSheet from './components/BookmarkSheet.vue';
 import DirectDownloadSheet from './components/DirectDownloadSheet.vue';
 import InstallSheet from './components/InstallSheet.vue';
+import LiquidGlassFilter from './components/LiquidGlassFilter.vue';
 import PackageDetailSheet from './components/PackageDetailSheet.vue';
 import SettingsSheet from './components/SettingsSheet.vue';
 import SignInSheet from './components/SignInSheet.vue';
@@ -103,6 +104,7 @@ const settings = ref<AppSettings>({
   stripMetadataOnDownload: false,
   autoCheckUpdates: true,
   closeToTray: false,
+  glassMode: 'liquid',
   proxyMode: 'direct',
   proxyUrl: '',
 });
@@ -1399,6 +1401,34 @@ onBeforeUnmount(() => {
   unsubFilesDropped();
 });
 
+watch(
+  () => settings.value.glassMode,
+  (mode) => {
+    const resolved = mode === 'frosted' || mode === 'solid' ? mode : 'liquid';
+    document.documentElement.dataset.glassMode = resolved;
+  },
+  { immediate: true },
+);
+
+function handleGlassPointerMove(e: PointerEvent) {
+  if (settings.value.glassMode === 'solid') return;
+  const el = e.currentTarget as HTMLElement | null;
+  if (!el) return;
+  const rect = el.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return;
+  const x = ((e.clientX - rect.left) / rect.width) * 100;
+  const y = ((e.clientY - rect.top) / rect.height) * 100;
+  el.style.setProperty('--glass-mx', `${x.toFixed(1)}%`);
+  el.style.setProperty('--glass-my', `${y.toFixed(1)}%`);
+}
+
+function handleGlassPointerLeave(e: PointerEvent) {
+  const el = e.currentTarget as HTMLElement | null;
+  if (!el) return;
+  el.style.removeProperty('--glass-mx');
+  el.style.removeProperty('--glass-my');
+}
+
 watch(locale, (nextLocale) => {
   void wailsBridge.setUILocale(nextLocale);
 });
@@ -1426,16 +1456,23 @@ watch(platform, () => {
 </script>
 
 <template>
+  <LiquidGlassFilter />
   <div
     class="shell"
     data-file-drop-target
     :class="[
       `platform-${hostPlatform}`,
+      { 'shell--native': isNative },
       { 'shell--sidebar-hidden': !sidebarOpen },
     ]"
   >
-    <!-- Functional Layer: Liquid Glass Sidebar -->
-    <aside class="sidebar glass" :aria-label="t('nav.primary')">
+    <!-- Functional Layer: Floating Liquid Glass Sidebar -->
+    <aside
+      class="sidebar glass"
+      :aria-label="t('nav.primary')"
+      @pointermove="handleGlassPointerMove"
+      @pointerleave="handleGlassPointerLeave"
+    >
       <div class="sidebar__drag">
         <div class="sidebar__brand">
           <img :src="appIconUrl" alt="" class="sidebar__brand-mark" aria-hidden="true" />
@@ -1560,12 +1597,19 @@ watch(platform, () => {
 
     <!-- Content Pane -->
     <div class="main">
-      <!-- Functional Layer: Liquid Glass Top Toolbar -->
-      <header class="toolbar glass" @dblclick="handleToolbarDblClick">
-        <div class="toolbar__left">
+      <!-- Scroll Edge Effect (Apple HIG liquid-glass.md: soft feather beneath floating toolbar) -->
+      <div class="scroll-edge-top" aria-hidden="true" />
+
+      <!-- Functional Layer: Floating Liquid Glass Top Toolbar -->
+      <header class="toolbar" @dblclick="handleToolbarDblClick">
+        <div
+          class="toolbar__left glass-pill"
+          @pointermove="handleGlassPointerMove"
+          @pointerleave="handleGlassPointerLeave"
+        >
           <button
             type="button"
-            class="icon-btn"
+            class="icon-btn icon-btn--pill"
             :aria-label="t('nav.toggleSidebar')"
             :title="t('nav.toggleSidebarTip')"
             @click="sidebarOpen = !sidebarOpen"
@@ -1576,7 +1620,12 @@ watch(platform, () => {
         </div>
 
         <div class="toolbar__right">
-          <form class="toolbar__search" @submit.prevent="runSearch()">
+          <form
+            class="toolbar__search glass-pill"
+            @submit.prevent="runSearch()"
+            @pointermove="handleGlassPointerMove"
+            @pointerleave="handleGlassPointerLeave"
+          >
             <Search :size="14" class="toolbar__search-icon" />
             <input
               ref="searchInputRef"
@@ -1600,7 +1649,7 @@ watch(platform, () => {
 
             <div
               v-if="searchFocused && filteredSearchHistory.length > 0"
-              class="search-popover"
+              class="search-popover glass-panel"
               @mousedown.prevent
             >
               <div class="search-popover__header">
@@ -1638,17 +1687,21 @@ watch(platform, () => {
 
           <button
             type="button"
-            class="icon-btn"
+            class="icon-btn glass-pill glass-pill--icon"
             :aria-label="t('nav.settings')"
             :title="t('nav.settingsTip')"
             @click="showSettings = true"
+            @pointermove="handleGlassPointerMove"
+            @pointerleave="handleGlassPointerLeave"
           >
             <Settings :size="17" />
           </button>
 
           <div
             v-if="hostPlatform === 'windows' && isNative"
-            class="window-controls"
+            class="window-controls glass-pill"
+            @pointermove="handleGlassPointerMove"
+            @pointerleave="handleGlassPointerLeave"
           >
             <button
               type="button"
@@ -3102,7 +3155,7 @@ watch(platform, () => {
     </div>
 
     <!-- Non-intrusive Liquid Glass Toast -->
-    <div v-if="toastMessage" class="toast glass" role="status" aria-live="polite">
+    <div v-if="toastMessage" class="toast glass-pill" role="status" aria-live="polite">
       <CheckCircle2 :size="16" style="color: var(--accent-text); flex-shrink: 0" />
       <span>{{ toastMessage }}</span>
     </div>

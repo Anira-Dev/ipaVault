@@ -452,6 +452,7 @@ func (a *App) UpdateSettings(next AppSettings) (AppSettings, error) {
 	} else if next.MaxConcurrentDownloads > 5 {
 		next.MaxConcurrentDownloads = 5
 	}
+	next.GlassMode = normalizeGlassMode(next.GlassMode)
 	next.VersionSources = normalizeVersionSources(next.VersionSources)
 	next.ProxyURL = strings.TrimSpace(next.ProxyURL)
 	next.ProxyMode = normalizeProxyMode(next.ProxyMode, next.ProxyURL)

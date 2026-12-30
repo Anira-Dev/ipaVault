@@ -204,6 +204,16 @@ const messages = {
     'settings.ipaFileAssocDesc': '双击电脑上的 .ipa 文件时自动通过 ipaVault 打开安装包详情，并支持一键安装到 Apple 设备（无需管理员权限）',
     'settings.ipaFileAssocEnabled': '已将 .ipa 文件关联到 ipaVault',
     'settings.ipaFileAssocDisabled': '已取消 .ipa 文件关联',
+    'settings.glassSection': '外观材质',
+    'settings.glassModeLiquid': '液态玻璃',
+    'settings.glassModeFrosted': '标准磨砂',
+    'settings.glassModeSolid': '简洁不透明',
+    'settings.glassModeLiquidDesc':
+      '进阶 Liquid Glass：悬浮工具栏与侧边栏启用曲面边缘折射、镜面高光与滚动穿透（Windows 自动叠加 Acrylic 窗口材质，非 Chromium 平台平滑降级）',
+    'settings.glassModeFrostedDesc':
+      '标准高斯磨砂玻璃：保留悬浮穿透与镜面描边，关闭 SVG 边缘折射，兼顾通透质感与低 GPU 占用',
+    'settings.glassModeSolidDesc':
+      '纯色不透明功能层：完全关闭透明与模糊滤镜，最省电且对比度最高',
     'settings.networkSection': '网络与代理',
     'settings.proxyModeDirect': '系统直连',
     'settings.proxyModeSystem': '跟随系统代理',
@@ -646,6 +656,16 @@ const messages = {
       'Open local .ipa files directly in ipaVault when double-clicked in Explorer to inspect metadata or install to your device (no admin required)',
     'settings.ipaFileAssocEnabled': 'Associated .ipa files with ipaVault',
     'settings.ipaFileAssocDisabled': 'Removed .ipa file association',
+    'settings.glassSection': 'Appearance Material',
+    'settings.glassModeLiquid': 'Liquid Glass',
+    'settings.glassModeFrosted': 'Frosted',
+    'settings.glassModeSolid': 'Solid',
+    'settings.glassModeLiquidDesc':
+      'Advanced Liquid Glass: floating toolbar and sidebar with curved-edge optical refraction, specular rim highlights, scroll-through, and Windows Acrylic backdrop (gracefully falls back on non-Chromium engines)',
+    'settings.glassModeFrostedDesc':
+      'Standard frosted glass: keeps floating blur and specular edges without SVG refraction for lower GPU usage',
+    'settings.glassModeSolidDesc':
+      'Opaque solid surfaces: disables transparency and blur filters for maximum contrast and battery life',
     'settings.networkSection': 'Network & Proxy',
     'settings.proxyModeDirect': 'Direct',
     'settings.proxyModeSystem': 'System Proxy',

@@ -29,6 +29,7 @@ type BackupSettingsDTO struct {
 	StripMetadataOnDownload  bool                  `json:"stripMetadataOnDownload"`
 	AutoCheckUpdates         bool                  `json:"autoCheckUpdates"`
 	CloseToTray              bool                  `json:"closeToTray"`
+	GlassMode                string                `json:"glassMode,omitempty"`
 	ProxyMode                string                `json:"proxyMode,omitempty"`
 	ProxyURL                 string                `json:"proxyUrl,omitempty"`
 	VersionSources           []VersionSourceConfig `json:"versionSources,omitempty"`
@@ -101,6 +102,7 @@ func buildBackupPayload(cfg AppSettings, bookmarks []VersionBookmarkDTO) BackupF
 			StripMetadataOnDownload:  cfg.StripMetadataOnDownload,
 			AutoCheckUpdates:         cfg.AutoCheckUpdates,
 			CloseToTray:              cfg.CloseToTray,
+			GlassMode:                normalizeGlassMode(cfg.GlassMode),
 			ProxyMode:                normalizeProxyMode(cfg.ProxyMode, cfg.ProxyURL),
 			ProxyURL:                 backupURLUserinfoRe.ReplaceAllString(strings.TrimSpace(cfg.ProxyURL), "$1"),
 			VersionSources:           sanitizeVersionSourcesForBackup(cfg.VersionSources),
@@ -123,6 +125,7 @@ func parseBackupPayload(raw []byte, current AppSettings) (AppSettings, []Version
 		StripMetadataOnDownload  *bool                 `json:"stripMetadataOnDownload,omitempty"`
 		AutoCheckUpdates         *bool                 `json:"autoCheckUpdates,omitempty"`
 		CloseToTray              *bool                 `json:"closeToTray,omitempty"`
+		GlassMode                string                `json:"glassMode,omitempty"`
 		ProxyMode                string                `json:"proxyMode,omitempty"`
 		ProxyURL                 string                `json:"proxyUrl,omitempty"`
 		VersionSources           []VersionSourceConfig `json:"versionSources,omitempty"`
@@ -176,6 +179,9 @@ func parseBackupPayload(raw []byte, current AppSettings) (AppSettings, []Version
 		}
 		if s.CloseToTray != nil {
 			next.CloseToTray = *s.CloseToTray
+		}
+		if strings.TrimSpace(s.GlassMode) != "" {
+			next.GlassMode = normalizeGlassMode(s.GlassMode)
 		}
 		if strings.TrimSpace(s.ProxyURL) == "" {
 			next.ProxyURL = ""
