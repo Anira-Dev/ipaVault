@@ -15,7 +15,7 @@
       content="多区 Apple ID 切换、历史版本与真实图标预览、版本书签与 USB 直连 Apple 设备原生安装。"
     />
     <meta property="og:type" content="website" />
-    <meta property="og:image" content="./screenshots/01-purchases.jpg" />
+    <meta property="og:image" content="./screenshots/01-purchases-light.jpg" />
     <link rel="icon" type="image/png" href="./assets/appicon.png" />
     <link rel="apple-touch-icon" href="./assets/appicon.png" />
     <link rel="stylesheet" href="./styles.css" />
@@ -62,7 +62,7 @@
 
           <div class="hero__pill">
             <span class="hero__pill-dot" aria-hidden="true"></span>
-            <span id="version-pill-text">最新版本 v1.1.7 · MIT 免费开源</span>
+            <span id="version-pill-text">最新版本 v2.0.0 · MIT 免费开源</span>
           </div>
 
           <h1 class="hero__title" data-i18n="hero.title">
@@ -107,11 +107,14 @@
 
           <div class="hero__showcase">
             <div class="window-frame">
-              <img
-                src="./screenshots/01-purchases.jpg"
-                alt="ipaVault 已购项目全库检索与账号隐私模式界面"
-                class="window-frame__img"
-              />
+              <picture>
+                <source media="(prefers-color-scheme: dark)" srcset="./screenshots/01-purchases-dark.jpg" />
+                <img
+                  src="./screenshots/01-purchases-light.jpg"
+                  alt="ipaVault 已购项目全库检索与账号隐私模式界面"
+                  class="window-frame__img"
+                />
+              </picture>
             </div>
           </div>
         </div>
@@ -132,12 +135,13 @@
 
           <div class="gallery__tabs" role="tablist" aria-label="界面截图切换" id="gallery-tabs">
             <button type="button" role="tab" class="gallery__tab" data-index="0" aria-selected="true" data-i18n="gallery.tab0">已购项目</button>
-            <button type="button" role="tab" class="gallery__tab" data-index="1" aria-selected="false" data-i18n="gallery.tab1">应用详情</button>
+            <button type="button" role="tab" class="gallery__tab" data-index="1" aria-selected="false" data-i18n="gallery.tab1">安装包详情</button>
             <button type="button" role="tab" class="gallery__tab" data-index="2" aria-selected="false" data-i18n="gallery.tab2">全平台搜索</button>
             <button type="button" role="tab" class="gallery__tab" data-index="3" aria-selected="false" data-i18n="gallery.tab3">版本书签</button>
             <button type="button" role="tab" class="gallery__tab" data-index="4" aria-selected="false" data-i18n="gallery.tab4">下载管理</button>
-            <button type="button" role="tab" class="gallery__tab" data-index="5" aria-selected="false" data-i18n="gallery.tab5">设备安装</button>
-            <button type="button" role="tab" class="gallery__tab" data-index="6" aria-selected="false" data-i18n="gallery.tab6">偏好设置</button>
+            <button type="button" role="tab" class="gallery__tab" data-index="5" aria-selected="false" data-i18n="gallery.tab5">Apple 设备</button>
+            <button type="button" role="tab" class="gallery__tab" data-index="6" aria-selected="false" data-i18n="gallery.tab6">原生安装</button>
+            <button type="button" role="tab" class="gallery__tab" data-index="7" aria-selected="false" data-i18n="gallery.tab7">偏好设置</button>
           </div>
 
           <div class="gallery__stage">
@@ -150,7 +154,7 @@
               >
                 <img
                   id="gallery-image"
-                  src="./screenshots/01-purchases.jpg"
+                  src="./screenshots/01-purchases-light.jpg"
                   alt="已购项目全库检索与账号隐私模式"
                   class="window-frame__img"
                 />
@@ -287,13 +291,13 @@
                   <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
                 </svg>
               </div>
-              <h3 class="card__title" data-i18n="feat6.title">轻量原生架构 &amp; 应用内更新</h3>
+              <h3 class="card__title" data-i18n="feat6.title">进阶 Liquid Glass &amp; 原生轻量架构</h3>
               <p class="card__desc" data-i18n="feat6.desc">
-                Wails v3 复用系统原生 WebView，单文件低内存运行；提供可选系统托盘后台下载、直连 / 系统代理 / 自定义代理三段式切换，以及 Windows 应用内一键自动更新。
+                Wails v3 复用系统原生 WebView，提供「简洁不透明 / 标准磨砂 / 进阶液态玻璃」三档实时切换（Windows 支持 Acrylic 与曲面边缘光学折射），内置可选托盘、三段代理与应用内更新。
               </p>
               <div class="pill-row">
-                <span class="tag" data-i18n="feat6.tag1">Wails v3 + Vue 3</span>
-                <span class="tag" data-i18n="feat6.tag2">实时网速 &amp; ETA</span>
+                <span class="tag" data-i18n="feat6.tag1">Liquid Glass 折射</span>
+                <span class="tag" data-i18n="feat6.tag2">Wails v3 + Vue 3</span>
               </div>
             </article>
           </div>
@@ -558,7 +562,7 @@
           </button>
         </div>
         <div class="lightbox__body">
-          <img id="lightbox-img" src="./screenshots/01-purchases.jpg" alt="" class="lightbox__img" />
+          <img id="lightbox-img" src="./screenshots/01-purchases-light.jpg" alt="" class="lightbox__img" />
         </div>
       </div>
     </div>

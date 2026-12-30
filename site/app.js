@@ -5,11 +5,13 @@
   const RELEASES_URL = `https://github.com/${REPO}/releases/latest`;
   const RELEASE_CACHE_KEY = 'ipavault.pages.latestRelease.v1';
   const LANG_STORAGE_KEY = 'ipavault.pages.lang.v1';
-  const FALLBACK_VERSION = 'v1.1.7';
+  const FALLBACK_VERSION = 'v2.0.0';
+  const darkMedia = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
   const SCREENSHOTS = [
     {
-      src: './screenshots/01-purchases.jpg',
+      light: './screenshots/01-purchases-light.jpg',
+      dark: './screenshots/01-purchases-dark.jpg',
       title: {
         'zh-CN': '已购项目全库检索 & 隐私模式',
         en: 'Purchased Library Search & Privacy Mode',
@@ -20,18 +22,20 @@
       },
     },
     {
-      src: './screenshots/02-app-detail.jpg',
+      light: './screenshots/02-package-detail-light.jpg',
+      dark: './screenshots/02-package-detail-dark.jpg',
       title: {
-        'zh-CN': '应用详情与历史版本（居中 Page Sheet）',
-        en: 'App Details & Version History (Centered Sheet)',
+        'zh-CN': '安装包详情（液态玻璃 Page Sheet）',
+        en: 'Package Details (Liquid Glass Sheet)',
       },
       desc: {
-        'zh-CN': '并发解析历史版本号、发布日期、精确安装包体积及包内真实图标，支持临时切换 5 个历史版本源与一键收藏版本书签。',
-        en: 'Concurrently resolves display versions, release dates, exact package sizes, and real embedded version icons with 5 switchable version sources.',
+        'zh-CN': '本地解析 .ipa / .pkg 真实包内图标、SDK 版本、签名与 DRM 状态，支持一键无损阻止 App Store 更新及浏览包内文件列表。',
+        en: 'Inspects local .ipa / .pkg bundles for real embedded icons, SDK metadata, and DRM status, with 1-click Block App Store Updates and archive browsing.',
       },
     },
     {
-      src: './screenshots/03-search.jpg',
+      light: './screenshots/03-search-light.jpg',
+      dark: './screenshots/03-search-dark.jpg',
       title: {
         'zh-CN': '全平台搜索 & 历史记录',
         en: 'Full-Platform Search & History',
@@ -42,7 +46,8 @@
       },
     },
     {
-      src: './screenshots/04-bookmarks.jpg',
+      light: './screenshots/04-bookmarks-light.jpg',
+      dark: './screenshots/04-bookmarks-dark.jpg',
       title: {
         'zh-CN': '版本书签（多选标签、体积显示 & 批量下载）',
         en: 'Version Bookmarks (Tags, Sizes & Batch Download)',
@@ -53,7 +58,8 @@
       },
     },
     {
-      src: './screenshots/05-downloads.jpg',
+      light: './screenshots/05-downloads-light.jpg',
+      dark: './screenshots/05-downloads-dark.jpg',
       title: {
         'zh-CN': '下载队列与本地安装包管理',
         en: 'Downloads & Local Package Library',
@@ -64,25 +70,39 @@
       },
     },
     {
-      src: './screenshots/06-devices.jpg',
+      light: './screenshots/06-devices-light.jpg',
+      dark: './screenshots/06-devices-dark.jpg',
       title: {
-        'zh-CN': 'Apple 设备 USB 原生直连安装',
-        en: 'Native USB Installation to Apple Devices',
+        'zh-CN': 'Apple 设备 USB 直连管理',
+        en: 'Connected Apple Devices over USB',
       },
       desc: {
-        'zh-CN': '基于纯 Go 版 go-ios 直接将本地 .ipa 安装至已连接的 iPhone / iPad，侧边栏实时呈现安装百分比进度，并支持安装时自动阻止更新。',
-        en: 'Install local .ipa archives directly over USB using pure-Go go-ios, with live progress badges in the sidebar and optional update blocking.',
+        'zh-CN': '自动识别通过 USB 连接的 iPhone / iPad 设备与系统版本，支持侧边栏实时安装进度角标与隐私模式隐藏 UDID。',
+        en: 'Detects USB-connected iPhone and iPad devices with live install progress badges in the sidebar and UDID redaction under Privacy Mode.',
       },
     },
     {
-      src: './screenshots/07-settings.jpg',
+      light: './screenshots/07-install-light.jpg',
+      dark: './screenshots/07-install-dark.jpg',
       title: {
-        'zh-CN': '偏好设置（网络代理、多源排序与整机备份）',
-        en: 'Preferences (Proxy, Source Order & Backup)',
+        'zh-CN': '原生安装到设备（支持阻止商店更新）',
+        en: 'Native Device Install Sheet',
       },
       desc: {
-        'zh-CN': '支持三段式代理选择、5 个历史版本源拖拽排序与可用性测速、可选系统托盘、.ipa 文件关联以及脱敏配置一键导入/导出。',
-        en: 'Configure 3-mode proxy, reorder & test 5 version sources, opt-in system tray, .ipa file association, and sanitized full-config backup.',
+        'zh-CN': '基于纯 Go 版 go-ios 直接安装本地 .ipa，支持全窗口拖放或双击 .ipa 唤起，并可在安装前选择是否移除 iTunesMetadata.plist 阻止更新。',
+        en: 'Install local .ipa files natively via pure-Go go-ios—triggered via drag-and-drop or file association—with optional App Store update blocking.',
+      },
+    },
+    {
+      light: './screenshots/08-settings-light.jpg',
+      dark: './screenshots/08-settings-dark.jpg',
+      title: {
+        'zh-CN': '偏好设置（液态玻璃三档切换、网络代理与整机备份）',
+        en: 'Preferences (Liquid Glass, Proxy & Backup)',
+      },
+      desc: {
+        'zh-CN': '支持「简洁不透明 / 标准磨砂 / 液态玻璃」三档实时切换、5 个历史版本源拖拽排序与测速、可选托盘、.ipa 文件关联与脱敏备份。',
+        en: 'Switch live between Solid, Frosted, and Liquid Glass, reorder & test 5 version sources, toggle system tray and .ipa association, and export sanitized backups.',
       },
     },
   ];
@@ -107,12 +127,13 @@
       'gallery.desc':
         '自动跟随系统浅色与深色模式，Liquid Glass 导航层与不透明内容层严格分离，全部语义配色通过 WCAG AA 对比度校验。',
       'gallery.tab0': '已购项目',
-      'gallery.tab1': '应用详情',
+      'gallery.tab1': '安装包详情',
       'gallery.tab2': '全平台搜索',
       'gallery.tab3': '版本书签',
       'gallery.tab4': '下载管理',
-      'gallery.tab5': '设备安装',
-      'gallery.tab6': '偏好设置',
+      'gallery.tab5': 'Apple 设备',
+      'gallery.tab6': '原生安装',
+      'gallery.tab7': '偏好设置',
       'features.eyebrow': '核心特性',
       'features.title': '从查找、归档到直连安装，一气呵成',
       'features.desc':
@@ -142,11 +163,11 @@
         '覆盖 iOS、iPadOS、macOS、tvOS、watchOS 与 visionOS；搜索框直接粘贴 App Store 链接或数字 App ID 即可打开详情，并支持通过数字 ID 下载已下架的已购应用。',
       'feat5.tag1': '链接 / ID 直达',
       'feat5.tag2': 'macOS .pkg 原生解密',
-      'feat6.title': '轻量原生架构 & 应用内更新',
+      'feat6.title': '进阶 Liquid Glass & 原生轻量架构',
       'feat6.desc':
-        'Wails v3 复用系统原生 WebView，单文件低内存运行；提供可选系统托盘后台下载、直连 / 系统代理 / 自定义代理三段式切换，以及 Windows 应用内一键自动更新。',
-      'feat6.tag1': 'Wails v3 + Vue 3',
-      'feat6.tag2': '实时网速 & ETA',
+        'Wails v3 复用系统原生 WebView，提供「简洁不透明 / 标准磨砂 / 进阶液态玻璃」三档实时切换（Windows 支持 Acrylic 与曲面边缘光学折射），内置可选托盘、三段代理与应用内更新。',
+      'feat6.tag1': 'Liquid Glass 折射',
+      'feat6.tag2': 'Wails v3 + Vue 3',
       'download.eyebrow': '获取 ipaVault',
       'download.title': '选择你的平台下载',
       'download.desc': '自动同步 GitHub Releases 最新产物，免费开源，零遥测追踪。',
@@ -210,12 +231,13 @@
       'gallery.desc':
         'Automatically adapts to system Light and Dark Mode, separating Liquid Glass navigation from opaque content cards with WCAG AA verified contrast.',
       'gallery.tab0': 'Purchases',
-      'gallery.tab1': 'App Details',
+      'gallery.tab1': 'Package Info',
       'gallery.tab2': 'Search',
       'gallery.tab3': 'Bookmarks',
       'gallery.tab4': 'Downloads',
       'gallery.tab5': 'Devices',
-      'gallery.tab6': 'Settings',
+      'gallery.tab6': 'Install Sheet',
+      'gallery.tab7': 'Settings',
       'features.eyebrow': 'Core Capabilities',
       'features.title': 'Search, Archive, and Install—All in One Native App',
       'features.desc':
@@ -245,11 +267,11 @@
         'Covers iOS, iPadOS, macOS, tvOS, watchOS, and visionOS. Paste an App Store URL or numeric App ID straight into Search, and download delisted purchased apps by ID.',
       'feat5.tag1': 'URL / ID Direct Open',
       'feat5.tag2': 'macOS .pkg Decryption',
-      'feat6.title': 'Lightweight Native Runtime & Auto-Update',
+      'feat6.title': 'Advanced Liquid Glass & Native Runtime',
       'feat6.desc':
-        'Uses the OS native WebView via Wails v3 for low memory usage, featuring opt-in system tray background downloads, 3-mode proxy selector, and Windows 1-click auto-updates.',
-      'feat6.tag1': 'Wails v3 + Vue 3',
-      'feat6.tag2': 'Live Speed & ETA',
+        'Uses OS native WebViews via Wails v3 with live Solid / Frosted / Liquid Glass switching (Windows Acrylic + curved-edge optical refraction), opt-in tray, 3-mode proxy, and 1-click auto-updates.',
+      'feat6.tag1': 'Liquid Glass',
+      'feat6.tag2': 'Wails v3 + Vue 3',
       'download.eyebrow': 'Get ipaVault',
       'download.title': 'Download for Your Platform',
       'download.desc': 'Automatically linked to the latest GitHub Release. Free, MIT-licensed, zero telemetry.',
@@ -376,15 +398,17 @@
 
     const title = item.title[currentLang] || item.title['zh-CN'];
     const desc = item.desc[currentLang] || item.desc['zh-CN'];
+    const isDark = Boolean(darkMedia && darkMedia.matches);
+    const src = isDark ? item.dark : item.light;
 
     if (img) {
-      img.src = item.src;
+      img.src = src;
       img.alt = title;
     }
     if (titleEl) titleEl.textContent = title;
     if (textEl) textEl.textContent = desc;
     if (lbImg) {
-      lbImg.src = item.src;
+      lbImg.src = src;
       lbImg.alt = title;
     }
     if (lbTitle) lbTitle.textContent = title;
@@ -626,6 +650,10 @@
       applyTranslations();
     });
   });
+
+  if (darkMedia && typeof darkMedia.addEventListener === 'function') {
+    darkMedia.addEventListener('change', () => renderGallery(activeIndex));
+  }
 
   // Initialize
   applyTranslations();

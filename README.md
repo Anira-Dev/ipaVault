@@ -26,17 +26,22 @@
 
 ## 界面预览
 
+> 截图自动适配你的系统浅色 / 深色外观（开启「设置 → 外观材质 → 液态玻璃」实机效果）。
+
 <p align="center">
-  <img src="./docs/screenshots/01-purchases.jpg" alt="已购项目全库搜索与账号隐私模式" width="100%" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/01-purchases-dark.jpg" />
+    <img src="./docs/screenshots/01-purchases-light.jpg" alt="已购项目全库搜索与账号隐私模式" width="100%" />
+  </picture>
 </p>
 
-| 应用详情与历史版本（居中 Page Sheet） | 全平台搜索与历史搜索记录 |
+| 安装包详情（液态玻璃 Page Sheet） | 全平台搜索与历史搜索记录 |
 | :---: | :---: |
-| <img src="./docs/screenshots/02-app-detail.jpg" alt="应用详情与历史版本" /> | <img src="./docs/screenshots/03-search.jpg" alt="全平台搜索与历史搜索记录" /> |
-| **版本书签（多选标签、一键全下、导入导出）** | **下载与本地安装包管理** |
-| <img src="./docs/screenshots/04-bookmarks.jpg" alt="版本书签" /> | <img src="./docs/screenshots/05-downloads.jpg" alt="下载与本地安装包管理" /> |
-| **Apple 设备直连原生安装** | **偏好设置（多语言、接口优先级与隐私模式）** |
-| <img src="./docs/screenshots/06-devices.jpg" alt="Apple 设备直连原生安装" /> | <img src="./docs/screenshots/07-settings.jpg" alt="偏好设置" /> |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/02-package-detail-dark.jpg" /><img src="./docs/screenshots/02-package-detail-light.jpg" alt="安装包详情" /></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/03-search-dark.jpg" /><img src="./docs/screenshots/03-search-light.jpg" alt="全平台搜索与历史搜索记录" /></picture> |
+| **版本书签（多选标签、体积显示、一键全下）** | **下载与本地安装包管理** |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/04-bookmarks-dark.jpg" /><img src="./docs/screenshots/04-bookmarks-light.jpg" alt="版本书签" /></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/05-downloads-dark.jpg" /><img src="./docs/screenshots/05-downloads-light.jpg" alt="下载与本地安装包管理" /></picture> |
+| **Apple 设备与原生安装弹窗** | **偏好设置（外观材质三档切换与多源配置）** |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/07-install-dark.jpg" /><img src="./docs/screenshots/07-install-light.jpg" alt="原生安装到设备" /></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/08-settings-dark.jpg" /><img src="./docs/screenshots/08-settings-light.jpg" alt="偏好设置" /></picture> |
 
 ---
 
@@ -45,7 +50,7 @@
 - **苹果风格桌面体验**
   - 基于 **Wails v3 + 纯 Vue 3 + TypeScript**，直接复用系统原生 WebView（macOS `WKWebView` / Windows `WebView2` / Linux `WebKitGTK`），轻量低内存、单文件分发。
   - 支持可选 **系统托盘后台下载**（默认关闭，可在设置中开启；开启后关闭窗口可最小化至托盘继续下载、悬停查看后台任务数、点击恢复、右键菜单一键跳转下载或退出）、**全窗口原生拖放安装**（直接将本地 `.ipa` 拖入窗口即刻弹出设备安装弹窗，拖入 `.pkg` 自动打开安装包详情解析）以及 **`.ipa` 文件关联**（Windows 安装版自动注册、便携版可在设置页免管理员权限一键开关，双击本地 `.ipa` 直接在单实例 ipaVault 中打开安装包详情并支持一键安装）。
-  - Windows 11 无边框一体化窗口 + Mica 材质，macOS 原生 `TitleBarHiddenInset` 透明毛玻璃；自动跟随系统浅色 / 深色模式，全部配色通过 WCAG AA（≥ 4.5:1）对比度检验。
+  - **外观材质三档实时切换（默认简洁不透明 / 标准磨砂 / 进阶液态玻璃 Liquid Glass）**：Windows 11 搭配原生 `Acrylic` 窗口材质与 WebView2 曲面边缘 SVG 光学折射（macOS / Linux 自动无感降级为标准高斯磨砂），悬浮侧边栏、悬浮顶栏胶囊、滚动边缘柔化（Scroll Edge Effect）及全部 8 个二级弹窗统一支持，自动跟随系统浅色 / 深色模式与无障碍设置，全部配色通过 WCAG AA（≥ 4.5:1）对比度检验。
   - Go 侧像素级自动裁剪 macOS PNG 图标透明留白，全平台图标视觉尺寸统一对齐。
   - 内置中英文国际化（跟随系统 / 简体中文 / English）。
 - **多 Apple ID 账号一键切换 & 隐私模式**
@@ -128,14 +133,22 @@ go build -o ipatool .
 
 ## 更新日志
 
-### `v1.1.7`（2026-12-30）— 同步上游 `ipatool v2.8.3` & 标准 MIT 协议
+### `v2.0.0`（2026-12-30）— 进阶 Liquid Glass 液态玻璃 & 全界面 Apple HIG 焕新
+- **外观材质三档热切换**：在「设置 → 外观材质」新增 **简洁不透明（默认）/ 标准磨砂 / 液态玻璃（Liquid Glass）** 即时切换（支持配置备份导入导出，并自动尊重系统「减弱透明度 / 减弱动态」无障碍设置）。
+- **跨平台进阶 Liquid Glass 光学引擎**：
+  - Windows 11 窗口底材升级为原生 `Acrylic`，在 WebView2（Chromium）上通过离屏 Canvas 生成圆角胶囊法线置换图，实现**中心文字 100% 锐利、弧面边缘真实光学折射与微弱色散** + 动态镜面高光环（macOS `WKWebView` 与 Linux `WebKitGTK` 自动优雅降级为高斯磨砂玻璃）；
+  - 重构为 macOS 26 风格**悬浮圆角侧边栏 + 悬浮玻璃顶栏胶囊 + 正文全高滚动穿透 + Scroll Edge Effect 柔化羽化带**，并支持滚动感知顶栏标题（页面顶部自动收拢为极简圆钮，滚动后丝滑展开标题）；
+  - 全部 **8 个二级弹窗（Page Sheet）**、拖放浮层、搜索历史弹出层、Toast 通知与窄窗底部 Tab Bar 全面接入液态玻璃与深/浅双模式调优。
+- **全界面 Apple HIG 细节打磨**：统一浅/深双模式卡片柔边与悬浮阴影、升级已购项目胶囊搜索框、对称铺满设置页分段控件、精简搜索页（已有历史记录时直接展示历史搜索卡片并隐藏冗余新手引导）。
+
+<details>
+<summary>展开查看历史版本（v1.0.0 – v1.1.7）</summary>
+
+#### `v1.1.7`（2026-12-30）— 同步上游 `ipatool v2.8.3` & 标准 MIT 协议
 - **同步上游 `majd/ipatool v2.8.3`**：
   - 跨进程串行化认证状态更新（Anisette / AMD / kbsync 文件锁 `auth.lock` + 互斥锁），桌面端各账号独立状态目录同步启用 `StateDirectory` 保护，避免并发或与 CLI 共存时写坏登录态；
   - 改用 HTML 词法解析器提取 Apple 网关错误页文本，报错信息更清晰可读。
 - **许可证统一为标准 MIT License**：项目主协议切换为标准 MIT，清理冗余协议文件。
-
-<details>
-<summary>展开查看历史版本（v1.0.0 – v1.1.6）</summary>
 
 #### `v1.1.6`（2026-12-29）— 书签体积显示、安装进度角标 & 安全加固
 - **版本书签显示安装包体积**：收藏历史版本时自动记录并展示精确包体积（如 `240 MB`），已保存的旧书签打开「版本书签」页时会自动后台并发补齐体积并持久化缓存（同步支持备份导入/导出）。
