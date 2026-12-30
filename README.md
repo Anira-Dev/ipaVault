@@ -26,22 +26,22 @@
 
 ## 界面预览
 
-> 截图自动适配你的系统浅色 / 深色外观（开启「设置 → 外观材质 → 液态玻璃」实机效果）。
+> 开启「设置 → 外观材质 → 液态玻璃」实机效果（支持浅色 / 深色模式自适应）。
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/01-purchases-dark.jpg" />
-    <img src="./docs/screenshots/01-purchases-light.jpg" alt="已购项目全库搜索与账号隐私模式" width="100%" />
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/04-bookmarks-dark.jpg" />
+    <img src="./docs/screenshots/04-bookmarks-light.jpg" alt="版本书签（多选标签、体积显示、一键全下）" width="100%" />
   </picture>
 </p>
 
-| 安装包详情（液态玻璃 Page Sheet） | 全平台搜索与历史搜索记录 |
+| 全平台应用搜索与结果一览 | 全量历史版本查询（真实版本号、体积与图标） |
 | :---: | :---: |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/02-package-detail-dark.jpg" /><img src="./docs/screenshots/02-package-detail-light.jpg" alt="安装包详情" /></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/03-search-dark.jpg" /><img src="./docs/screenshots/03-search-light.jpg" alt="全平台搜索与历史搜索记录" /></picture> |
-| **版本书签（多选标签、体积显示、一键全下）** | **下载与本地安装包管理** |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/04-bookmarks-dark.jpg" /><img src="./docs/screenshots/04-bookmarks-light.jpg" alt="版本书签" /></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/05-downloads-dark.jpg" /><img src="./docs/screenshots/05-downloads-light.jpg" alt="下载与本地安装包管理" /></picture> |
-| **Apple 设备与原生安装弹窗** | **偏好设置（外观材质三档切换与多源配置）** |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/07-install-dark.jpg" /><img src="./docs/screenshots/07-install-light.jpg" alt="原生安装到设备" /></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/08-settings-dark.jpg" /><img src="./docs/screenshots/08-settings-light.jpg" alt="偏好设置" /></picture> |
+| <img src="./docs/screenshots/01-search-light.jpg" alt="全平台应用搜索与结果一览" /> | <img src="./docs/screenshots/02-history-versions-light.jpg" alt="全量历史版本查询" /> |
+| **安装包详情（液态玻璃 Page Sheet）** | **高速下载队列（实时网速、ETA 与侧栏角标）** |
+| <img src="./docs/screenshots/03-package-detail-light.jpg" alt="安装包详情" /> | <img src="./docs/screenshots/05-downloads-light.jpg" alt="高速下载队列" /> |
+| **原生安装到设备（支持阻止 App Store 更新）** | **偏好设置（外观材质三档切换与多源配置）** |
+| <img src="./docs/screenshots/07-install-light.jpg" alt="原生安装到设备" /> | <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/08-settings-dark.jpg" /><img src="./docs/screenshots/08-settings-light.jpg" alt="偏好设置" /></picture> |
 
 ---
 

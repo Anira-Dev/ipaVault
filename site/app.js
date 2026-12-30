@@ -5,25 +5,37 @@
   const RELEASES_URL = `https://github.com/${REPO}/releases/latest`;
   const RELEASE_CACHE_KEY = 'ipavault.pages.latestRelease.v1';
   const LANG_STORAGE_KEY = 'ipavault.pages.lang.v1';
-  const FALLBACK_VERSION = 'v2.0.0';
+  const FALLBACK_VERSION = 'v2.0.1';
   const darkMedia = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
   const SCREENSHOTS = [
     {
-      light: './screenshots/01-purchases-light.jpg',
-      dark: './screenshots/01-purchases-dark.jpg',
+      light: './screenshots/01-search-light.jpg',
+      dark: './screenshots/01-search-light.jpg',
       title: {
-        'zh-CN': '已购项目全库检索 & 隐私模式',
-        en: 'Purchased Library Search & Privacy Mode',
+        'zh-CN': '全平台搜索 & 隐私保护',
+        en: 'Full-Platform Search & Privacy Mode',
       },
       desc: {
-        'zh-CN': '单次拉取并加密缓存全部已购应用，支持按名称、Bundle ID 或 App ID 毫秒级检索；开启隐私模式后自动隐藏姓名、邮箱与设备 UDID。',
-        en: 'Fetches and caches your entire purchased library for instant search by name, Bundle ID, or App ID. Privacy Mode hides personal identifiers for clean screenshots.',
+        'zh-CN': '支持 iOS / iPadOS / macOS / tvOS / watchOS / visionOS 六大平台搜索，也可直接粘贴 App Store 链接或数字 App ID 打开详情。',
+        en: 'Search across iOS, iPadOS, macOS, tvOS, watchOS, and visionOS—or paste an App Store URL or numeric App ID directly into the toolbar.',
       },
     },
     {
-      light: './screenshots/02-package-detail-light.jpg',
-      dark: './screenshots/02-package-detail-dark.jpg',
+      light: './screenshots/02-history-versions-light.jpg',
+      dark: './screenshots/02-history-versions-light.jpg',
+      title: {
+        'zh-CN': '全量历史版本查询 & 真实图标',
+        en: 'Historical Versions Lookup & Real Icons',
+      },
+      desc: {
+        'zh-CN': '并发解析 App Store 全量历史版本号、安装包体积与真实包内图标，内置 5 大历史版本源自动回退并支持一键收藏书签。',
+        en: 'Concurrently resolves full App Store version history, exact package sizes, and real embedded icons with 5-source automatic fallback.',
+      },
+    },
+    {
+      light: './screenshots/03-package-detail-light.jpg',
+      dark: './screenshots/03-package-detail-light.jpg',
       title: {
         'zh-CN': '安装包详情（液态玻璃 Page Sheet）',
         en: 'Package Details (Liquid Glass Sheet)',
@@ -31,18 +43,6 @@
       desc: {
         'zh-CN': '本地解析 .ipa / .pkg 真实包内图标、SDK 版本、签名与 DRM 状态，支持一键无损阻止 App Store 更新及浏览包内文件列表。',
         en: 'Inspects local .ipa / .pkg bundles for real embedded icons, SDK metadata, and DRM status, with 1-click Block App Store Updates and archive browsing.',
-      },
-    },
-    {
-      light: './screenshots/03-search-light.jpg',
-      dark: './screenshots/03-search-dark.jpg',
-      title: {
-        'zh-CN': '全平台搜索 & 历史记录',
-        en: 'Full-Platform Search & History',
-      },
-      desc: {
-        'zh-CN': '支持 iOS / iPadOS / macOS / tvOS / watchOS / visionOS 六大平台搜索，也可直接粘贴 App Store 链接或数字 App ID 打开详情。',
-        en: 'Search across iOS, iPadOS, macOS, tvOS, watchOS, and visionOS—or paste an App Store URL or numeric App ID directly into the toolbar.',
       },
     },
     {
@@ -59,37 +59,37 @@
     },
     {
       light: './screenshots/05-downloads-light.jpg',
-      dark: './screenshots/05-downloads-dark.jpg',
+      dark: './screenshots/05-downloads-light.jpg',
       title: {
-        'zh-CN': '下载队列与本地安装包管理',
-        en: 'Downloads & Local Package Library',
+        'zh-CN': '下载队列与实时网速（侧栏角标联动）',
+        en: 'Downloads Queue & Live Transfer Speed',
       },
       desc: {
-        'zh-CN': '展示实时下载网速与预计剩余时间（ETA），支持按应用折叠分组、提取包内真实图标、查看包体详情及一键阻止 App Store 更新。',
-        en: 'Real-time download speed and ETA, collapsible app grouping, embedded bundle icon extraction, package inspection, and 1-click Block App Store Updates.',
+        'zh-CN': '展示实时下载网速、已下载体积与预计剩余时间（ETA），侧边栏自动显示活跃下载数量角标，支持按应用折叠分组管理。',
+        en: 'Real-time download speed, transferred size, ETA, live sidebar task badge, collapsible app grouping, and 1-click package inspection.',
       },
     },
     {
       light: './screenshots/06-devices-light.jpg',
       dark: './screenshots/06-devices-dark.jpg',
       title: {
-        'zh-CN': 'Apple 设备 USB 直连管理',
-        en: 'Connected Apple Devices over USB',
+        'zh-CN': 'Apple 设备 USB 直连 & 实时安装进度',
+        en: 'Connected Apple Devices & Live Install Progress',
       },
       desc: {
-        'zh-CN': '自动识别通过 USB 连接的 iPhone / iPad 设备与系统版本，支持侧边栏实时安装进度角标与隐私模式隐藏 UDID。',
+        'zh-CN': '自动识别通过 USB 连接的 iPhone / iPad 设备与系统版本，侧边栏实时显示安装百分比进度角标，隐私模式自动隐藏 UDID。',
         en: 'Detects USB-connected iPhone and iPad devices with live install progress badges in the sidebar and UDID redaction under Privacy Mode.',
       },
     },
     {
       light: './screenshots/07-install-light.jpg',
-      dark: './screenshots/07-install-dark.jpg',
+      dark: './screenshots/07-install-light.jpg',
       title: {
         'zh-CN': '原生安装到设备（支持阻止商店更新）',
         en: 'Native Device Install Sheet',
       },
       desc: {
-        'zh-CN': '基于纯 Go 版 go-ios 直接安装本地 .ipa，支持全窗口拖放或双击 .ipa 唤起，并可在安装前选择是否移除 iTunesMetadata.plist 阻止更新。',
+        'zh-CN': '基于纯 Go 版 go-ios 直接安装本地 .ipa，支持全窗口拖放或双击 .ipa 唤起，并可在安装前选择移除 iTunesMetadata.plist 阻止更新。',
         en: 'Install local .ipa files natively via pure-Go go-ios—triggered via drag-and-drop or file association—with optional App Store update blocking.',
       },
     },
@@ -126,9 +126,9 @@
       'gallery.title': '每一处细节，遵循 Apple 设计语言',
       'gallery.desc':
         '自动跟随系统浅色与深色模式，Liquid Glass 导航层与不透明内容层严格分离，全部语义配色通过 WCAG AA 对比度校验。',
-      'gallery.tab0': '已购项目',
-      'gallery.tab1': '安装包详情',
-      'gallery.tab2': '全平台搜索',
+      'gallery.tab0': '全平台搜索',
+      'gallery.tab1': '历史版本',
+      'gallery.tab2': '安装包详情',
       'gallery.tab3': '版本书签',
       'gallery.tab4': '下载管理',
       'gallery.tab5': 'Apple 设备',
@@ -230,9 +230,9 @@
       'gallery.title': 'Crafted Following Apple Human Interface Guidelines',
       'gallery.desc':
         'Automatically adapts to system Light and Dark Mode, separating Liquid Glass navigation from opaque content cards with WCAG AA verified contrast.',
-      'gallery.tab0': 'Purchases',
-      'gallery.tab1': 'Package Info',
-      'gallery.tab2': 'Search',
+      'gallery.tab0': 'Search',
+      'gallery.tab1': 'Versions',
+      'gallery.tab2': 'Package Info',
       'gallery.tab3': 'Bookmarks',
       'gallery.tab4': 'Downloads',
       'gallery.tab5': 'Devices',

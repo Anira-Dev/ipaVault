@@ -26,22 +26,22 @@
 
 ## Screenshots
 
-> Screenshots automatically adapt to your Light / Dark theme (captured with *Settings → Appearance Material → Liquid Glass*).
+> Captured with *Settings → Appearance Material → Liquid Glass* (supports adaptive Light / Dark Mode).
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/01-purchases-dark.jpg" />
-    <img src="./docs/screenshots/01-purchases-light.jpg" alt="Purchased Apps Library & Privacy Mode" width="100%" />
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/04-bookmarks-dark.jpg" />
+    <img src="./docs/screenshots/04-bookmarks-light.jpg" alt="Version Bookmarks (Tags, Sizes & Batch Download)" width="100%" />
   </picture>
 </p>
 
-| Package Details (Liquid Glass Page Sheet) | App Store Search & History |
+| Full-Platform App Store Search | Historical Versions Lookup (Sizes & Real Icons) |
 | :---: | :---: |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/02-package-detail-dark.jpg" /><img src="./docs/screenshots/02-package-detail-light.jpg" alt="Package Details" /></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/03-search-dark.jpg" /><img src="./docs/screenshots/03-search-light.jpg" alt="App Store Search & History" /></picture> |
-| **Version Bookmarks (Tags, Sizes & Batch Download)** | **Downloads & Local IPA/PKG Manager** |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/04-bookmarks-dark.jpg" /><img src="./docs/screenshots/04-bookmarks-light.jpg" alt="Version Bookmarks" /></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/05-downloads-dark.jpg" /><img src="./docs/screenshots/05-downloads-light.jpg" alt="Downloads & Local Packages" /></picture> |
+| <img src="./docs/screenshots/01-search-light.jpg" alt="Full-Platform App Store Search" /> | <img src="./docs/screenshots/02-history-versions-light.jpg" alt="Historical Versions Lookup" /> |
+| **Package Details (Liquid Glass Page Sheet)** | **High-Speed Downloads (Live Speed, ETA & Badge)** |
+| <img src="./docs/screenshots/03-package-detail-light.jpg" alt="Package Details" /> | <img src="./docs/screenshots/05-downloads-light.jpg" alt="High-Speed Downloads" /> |
 | **Native USB Device Install Sheet** | **Settings (Appearance Material, Proxy & Backup)** |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/07-install-dark.jpg" /><img src="./docs/screenshots/07-install-light.jpg" alt="Native USB Device Install" /></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/08-settings-dark.jpg" /><img src="./docs/screenshots/08-settings-light.jpg" alt="Settings" /></picture> |
+| <img src="./docs/screenshots/07-install-light.jpg" alt="Native USB Device Install" /> | <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/08-settings-dark.jpg" /><img src="./docs/screenshots/08-settings-light.jpg" alt="Settings" /></picture> |
 
 ---
 
