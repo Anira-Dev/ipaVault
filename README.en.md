@@ -130,6 +130,13 @@ go build -o ipatool .
 
 ## Changelog
 
+### `v2.0.2` (2026-12-30) — Offload → Reinstall Fix & Version History Release Notes
+- **Fixed Offload App → Reinstall App failure**:
+  - Populates complete App Store purchaser fields (`com.apple.iTunesStore.downloadInfo`, `DSPersonID`, `downloader-id`, `purchaser-id`, `appleId`, numeric `itemId`, and `purchaseDate`) in `iTunesMetadata.plist` on download so iOS recognizes the installed IPA as owned by your Apple Account and allows **Offload App → Reinstall App** directly;
+  - Runs `installation_proxy` `Lookup` before native USB install and automatically switches to `Upgrade` for existing or offloaded placeholder apps (preserving user data in place), while automatically backfilling missing purchaser metadata in memory for legacy IPAs;
+  - **Non-destructive "Block App Store Updates"**: Keeps the full `iTunesMetadata.plist` purchase record intact and only raises `softwareVersionExternalIdentifier` (passed via `ClientOptions.iTunesMetadata` without rewriting the `.ipa`), blocking App Store updates without breaking Offload → Reinstall.
+- **Version history release notes**: Asynchronously fetches App Store release notes and release dates per version in App Details, displaying a collapsible **Release Notes** row with an inline 1-line preview and selectable full changelog text.
+
 ### `v2.0.1` (2026-12-30) — Compact Tab Bar Fix & Global Show Logs Toggle
 - **Compact layout fix (`≤ 820px`)**: Automatically hides the top-left sidebar toggle button when the bottom floating Tab Bar is active; upgraded the bottom Tab Bar to a Liquid Glass capsule and added the Bookmarks tab.
 - **Global "Show Logs Tab" setting**: Added a setting (off by default, included in backups) that globally controls visibility of Activity Logs across the desktop sidebar, compact bottom Tab Bar, and `Cmd/Ctrl+6` shortcut.

@@ -130,6 +130,13 @@ go build -o ipatool .
 
 ## 更新日志
 
+### `v2.0.2`（2026-12-30）— 修复「卸载 App」后无法直接重装 & 历史版本更新日志
+- **修复卸载后无法直接重新安装 App**：
+  - 下载 `.ipa` 时写入完整的苹果官方购买记录字段（`com.apple.iTunesStore.downloadInfo`、`DSPersonID`、`downloader-id`、`purchaser-id`、`appleId`、数值型 `itemId` 与 `purchaseDate`），确保 App Store 正常识别已装应用，并在 iOS「设置 → iPhone 储存空间 → 卸载 App」后可直接点击「重新安装 App」恢复；
+  - USB 原生安装前新增 `installation_proxy` `Lookup` 检测，已安装或卸载占位的应用自动改用 `Upgrade` 原地覆盖/恢复并保留文稿与数据；安装旧版工具下载的 `.ipa` 时自动在内存中补全缺失的购买记录；
+  - **无损阻止 App Store 更新**：改为保留完整 `iTunesMetadata.plist` 购买记录、仅抬高 `softwareVersionExternalIdentifier`（通过 `ClientOptions.iTunesMetadata` 传入，不修改原包），阻止更新的同时仍支持卸载后直接重装。
+- **历史版本展示更新日志**：打开「应用详情」时异步抓取对应地区 App Store 历史版本更新说明与发布日期，在每条历史版本下方展示带单行摘要的「更新日志」折叠栏（点击可展开完整多行日志，支持复制）。
+
 ### `v2.0.1`（2026-12-30）— 窄窗导航栏修复 & 日志页全局开关
 - **窄窗模式修复**：窗口缩小至 `≤ 820px` 切换为底部悬浮 Tab Bar 时，自动隐藏左上角无效的侧边栏开关按钮；底部悬浮 Tab Bar 同步升级为液态玻璃胶囊并补齐「版本书签」入口。
 - **全局「显示『日志』导航页」开关**：设置中新增全局开关（默认关闭，支持配置备份），统一控制大窗侧边栏、窄窗底部 Tab Bar 及 `Ctrl/Cmd+6` 快捷键中的日志入口显示。
