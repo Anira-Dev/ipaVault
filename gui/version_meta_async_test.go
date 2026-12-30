@@ -304,8 +304,11 @@ func TestExecuteAppleMetadataStagesLoosePNGFetchesFullPage(t *testing.T) {
 	var calls atomic.Int32
 	fetchFn := func(ctx context.Context, vid string) (appstore.GetVersionMetadataOutput, error) {
 		calls.Add(1)
+		mu.RLock()
+		ver := known[vid].DisplayVersion
+		mu.RUnlock()
 		return appstore.GetVersionMetadataOutput{
-			DisplayVersion: known[vid].DisplayVersion,
+			DisplayVersion: ver,
 			ReleaseDate:    time.Date(2021, 1, 1, 0, 0, 0, 0, time.UTC),
 			SizeBytes:      220_000_000,
 			ArtworkURL:     "data:image/png;base64,oldIcon", // loose PNG discovered!

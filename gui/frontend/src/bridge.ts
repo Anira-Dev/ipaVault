@@ -498,7 +498,11 @@ export const wailsBridge = {
 
   async openExternalURL(targetURL: string): Promise<void> {
     if (!isWailsRuntime()) {
-      window.open(targetURL, '_blank', 'noopener');
+      const storeMatch = targetURL.match(/^ms-windows-store:\/\/pdp\/\?productid=([A-Za-z0-9]{8,16})$/i);
+      const webURL = storeMatch
+        ? `https://apps.microsoft.com/detail/${storeMatch[1].toLowerCase()}`
+        : targetURL;
+      window.open(webURL, '_blank', 'noopener');
       return;
     }
     return callApp<void>('OpenExternalURL', targetURL);

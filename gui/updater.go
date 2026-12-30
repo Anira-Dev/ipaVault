@@ -324,9 +324,41 @@ func (a *App) CheckForUpdates() (UpdateCheckDTO, error) {
 	}, nil
 }
 
+func isValidMicrosoftStoreProductID(id string) bool {
+	if len(id) < 8 || len(id) > 16 {
+		return false
+	}
+	for i := 0; i < len(id); i++ {
+		c := id[i]
+		isAlphaNum := (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')
+		if !isAlphaNum {
+			return false
+		}
+	}
+	return true
+}
+
 func (a *App) OpenExternalURL(targetURL string) error {
 	u, err := url.Parse(strings.TrimSpace(targetURL))
-	if err != nil || (u.Scheme != "https" && u.Scheme != "http") {
+	if err != nil {
+		return errors.New("invalid URL")
+	}
+	if runtime.GOOS == "windows" && strings.EqualFold(u.Scheme, "ms-windows-store") {
+		productID := strings.TrimSpace(u.Query().Get("productid"))
+		if !strings.EqualFold(u.Host, "pdp") || !isValidMicrosoftStoreProductID(productID) {
+			return errors.New("invalid Microsoft Store URL")
+		}
+		storeURI := "ms-windows-store://pdp/?productid=" + strings.ToUpper(productID)
+		if err := openURIOnOS(storeURI); err == nil {
+			return nil
+		}
+		fallback := "https://apps.microsoft.com/detail/" + strings.ToLower(productID)
+		if a.wailsApp != nil {
+			return a.wailsApp.Browser.OpenURL(fallback)
+		}
+		return openURIOnOS(fallback)
+	}
+	if u.Scheme != "https" && u.Scheme != "http" {
 		return errors.New("invalid URL")
 	}
 	if a.wailsApp != nil {

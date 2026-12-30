@@ -9,6 +9,7 @@ import {
   ChevronRight,
   Clock,
   Download,
+  ExternalLink,
   FileText,
   FolderOpen,
   Hash,
@@ -1144,6 +1145,16 @@ async function handleApplyUpdate() {
     applyingUpdate.value = false;
     updateError.value = err instanceof Error ? err.message : String(err);
     notify(t('settings.updateCheckFail', { error: updateError.value }));
+  }
+}
+
+const APPLE_DEVICES_STORE_URL = 'ms-windows-store://pdp/?productid=9NP83LWLPZ9K';
+
+async function openAppleDevicesStore() {
+  try {
+    await wailsBridge.openExternalURL(APPLE_DEVICES_STORE_URL);
+  } catch {
+    await wailsBridge.openExternalURL('https://apps.microsoft.com/detail/9np83lwlpz9k');
   }
 }
 
@@ -2852,10 +2863,22 @@ watch(platform, () => {
               </div>
               <h3 class="empty-state__title">{{ t('devices.emptyTitle') }}</h3>
               <p class="empty-state__desc">{{ devicesError || t('devices.emptyDesc') }}</p>
-              <button type="button" class="btn btn--tinted btn--lg" @click="refreshDevices">
-                <RefreshCw :size="15" />
-                {{ t('devices.refresh') }}
-              </button>
+              <div style="display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap">
+                <button type="button" class="btn btn--tinted btn--lg" @click="refreshDevices">
+                  <RefreshCw :size="15" />
+                  {{ t('devices.refresh') }}
+                </button>
+                <button
+                  v-if="hostPlatform === 'windows'"
+                  type="button"
+                  class="btn btn--tinted btn--lg"
+                  :title="t('devices.downloadAppleDevicesTip')"
+                  @click="openAppleDevicesStore"
+                >
+                  <ExternalLink :size="15" />
+                  {{ t('devices.downloadAppleDevices') }}
+                </button>
+              </div>
             </div>
 
             <div v-else class="list">
@@ -3095,6 +3118,7 @@ watch(platform, () => {
       :loading-devices="loadingDevices"
       :privacy-mode="settings.privacyMode"
       :account-email="account?.email"
+      :host-platform="hostPlatform"
       @close="installTarget = null"
       @refresh-devices="refreshDevices"
       @confirm="handleConfirmInstall"

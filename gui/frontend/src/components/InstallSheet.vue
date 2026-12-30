@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
-import { Check, RefreshCw, Smartphone, Tablet, X } from 'lucide-vue-next';
+import { Check, ExternalLink, RefreshCw, Smartphone, Tablet, X } from 'lucide-vue-next';
 import { wailsBridge } from '../bridge';
 import { useI18n } from '../i18n';
 import { maskEmailsInText, type AppleDevice } from '../types';
@@ -12,6 +12,7 @@ const props = defineProps<{
   loadingDevices: boolean;
   privacyMode: boolean;
   accountEmail?: string;
+  hostPlatform?: string;
 }>();
 
 const emit = defineEmits<{
@@ -77,6 +78,14 @@ watch(() => props.ipaPath, () => {
   void checkPackageMetadata();
 });
 
+async function openAppleDevicesStore() {
+  try {
+    await wailsBridge.openExternalURL('ms-windows-store://pdp/?productid=9NP83LWLPZ9K');
+  } catch {
+    await wailsBridge.openExternalURL('https://apps.microsoft.com/detail/9np83lwlpz9k');
+  }
+}
+
 function handleConfirm() {
   const target = selectedDevice.value;
   if (!target) return;
@@ -130,7 +139,18 @@ function handleConfirm() {
         </div>
 
         <div v-if="devices.length === 0" class="list" style="padding: 16px; color: var(--label-2); font-size: var(--text-footnote)">
-          {{ t('install.noDeviceHint') }}
+          <div>{{ t('install.noDeviceHint') }}</div>
+          <button
+            v-if="hostPlatform === 'windows'"
+            type="button"
+            class="btn btn--plain"
+            style="margin-top: 8px; padding-left: 0; padding-right: 0; min-height: 28px"
+            :title="t('devices.downloadAppleDevicesTip')"
+            @click="openAppleDevicesStore"
+          >
+            <ExternalLink :size="13" />
+            {{ t('devices.downloadAppleDevices') }}
+          </button>
         </div>
 
         <div v-else class="list">
