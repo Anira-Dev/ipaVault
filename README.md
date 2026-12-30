@@ -130,13 +130,18 @@ go build -o ipatool .
 
 ## 更新日志
 
-### `v2.0.5`（2026-12-30）— 紧急修复新设备首次登录失败（`AppleMediaServices` 校验不匹配）
+### `v2.0.6`（2026-12-30）— Windows 端一键直达 Microsoft Store 下载「Apple 设备」
+- **新增 Windows 端「下载 Apple 设备」直达入口**：
+  - 在「设备」页未检测到已连接设备以及「安装到设备」弹窗空设备提示中，针对 Windows 平台新增 **「下载 Apple 设备」** 快捷按钮；
+  - 通过原生 Win32 `ShellExecuteW` 直接唤起 Microsoft Store 协议（`ms-windows-store://pdp/?productid=9NP83LWLPZ9K`）直达苹果官方「Apple 设备」商品页（无自带商店的系统自动回退至网页版），并对协议白名单与 `productid` 做严格校验。
+
+<details>
+<summary>展开查看历史版本（v1.0.0 – v2.0.5）</summary>
+
+#### `v2.0.5`（2026-12-30）— 紧急修复新设备首次登录失败（`AppleMediaServices` 校验不匹配）
 - **修复新设备首次登录报错 `apple SAP asset AppleMediaServices has size 14819592, expected 14813888`**：
   - 将 `github.com/blacktop/go-macho` 与 `github.com/go-compressions/lzfse` 严格锁回上游 `majd/ipatool` 校验一致的版本（`v1.1.282` / `v0.3.0`），彻底修复全新环境首次从苹果恢复镜像提取 SAP 认证运行时资产时的 Mach-O 导出体积与 SHA-256 校验失败问题；
   - 在 `.github/dependabot.yml` 中屏蔽 SAP 资产提取相关核心依赖的自动升级，避免后续依赖更新再次破坏首次登录校验。
-
-<details>
-<summary>展开查看历史版本（v1.0.0 – v2.0.4）</summary>
 
 #### `v2.0.4`（2026-12-30）— 历史版本极速加载、Apple ID 防风控熔断 & 搜索浮层修复
 - **历史版本与更新日志加载大幅提速**：

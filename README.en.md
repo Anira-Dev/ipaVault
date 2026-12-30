@@ -130,13 +130,18 @@ go build -o ipatool .
 
 ## Changelog
 
-### `v2.0.5` (2026-12-30) — Hotfix: First-Time Sign-In Failure on Fresh Machines (`AppleMediaServices` Size Mismatch)
+### `v2.0.6` (2026-12-30) — Direct Microsoft Store Shortcut for Apple Devices on Windows
+- **Added 1-click "Get Apple Devices" shortcut on Windows**:
+  - Displays a **Get Apple Devices** button in both the Devices empty state and the Install to Device sheet when no iOS/iPadOS device is detected on Windows;
+  - Launches the official Microsoft Store **Apple Devices** page (`ms-windows-store://pdp/?productid=9NP83LWLPZ9K`) natively via Win32 `ShellExecuteW` with strict protocol/product-ID validation and automatic web fallback (`apps.microsoft.com`) on editions without the Store app.
+
+<details>
+<summary>View earlier releases (v1.0.0 – v2.0.5)</summary>
+
+#### `v2.0.5` (2026-12-30) — Hotfix: First-Time Sign-In Failure on Fresh Machines (`AppleMediaServices` Size Mismatch)
 - **Fixed first-time Apple sign-in error `apple SAP asset AppleMediaServices has size 14819592, expected 14813888`**:
   - Re-pinned `github.com/blacktop/go-macho` (`v1.1.282`) and `github.com/go-compressions/lzfse` (`v0.3.0`) to match upstream `majd/ipatool`, fixing Mach-O export size and SHA-256 verification failures when extracting Apple SAP runtime assets on fresh machines without a prior local cache;
   - Added SAP asset extraction dependencies to `.github/dependabot.yml` ignore rules so automated dependency bumps cannot break first-time authentication again.
-
-<details>
-<summary>View earlier releases (v1.0.0 – v2.0.4)</summary>
 
 #### `v2.0.4` (2026-12-30) — Faster Version History Loading, Apple ID Rate-Limit Protection & Search Popover Fixes
 - **Much faster version history & release notes loading**:
