@@ -130,27 +130,33 @@ go build -o ipatool .
 
 ## 更新日志
 
-### `v2.0.2`（2026-12-30）— 修复「卸载 App」后无法直接重装 & 历史版本更新日志
+### `v2.0.3`（2026-12-30）— 同步上游 `majd/ipatool#718`（`AltDSID` & 家庭共享购买记录）
+- **同步上游 `majd/ipatool` PR #718**：
+  - 登录时自动保存 Apple 返回的 `altDsPersonId`（`AltDSID`）并写入下载 `.ipa` 的 `com.apple.iTunesStore.downloadInfo.accountInfo["AltDSID"]`；
+  - 兼容 **家庭共享（Family Sharing）** 应用：仅补齐缺失的购买者/下载者字段，不再覆盖商店已返回的独立 `PurchaserID` / `DownloaderID` / `FamilyID` 与原始 `purchaseDate`；
+  - 桌面端安装旧包自动补齐元数据时同步接入上游逻辑，支持一并补全 `AltDSID` 并保留商店原始字段。
+
+<details>
+<summary>展开查看历史版本（v1.0.0 – v2.0.2）</summary>
+
+#### `v2.0.2`（2026-12-30）— 修复「卸载 App」后无法直接重装 & 历史版本更新日志
 - **修复卸载后无法直接重新安装 App**：
   - 下载 `.ipa` 时写入完整的苹果官方购买记录字段（`com.apple.iTunesStore.downloadInfo`、`DSPersonID`、`downloader-id`、`purchaser-id`、`appleId`、数值型 `itemId` 与 `purchaseDate`），确保 App Store 正常识别已装应用，并在 iOS「设置 → iPhone 储存空间 → 卸载 App」后可直接点击「重新安装 App」恢复；
   - USB 原生安装前新增 `installation_proxy` `Lookup` 检测，已安装或卸载占位的应用自动改用 `Upgrade` 原地覆盖/恢复并保留文稿与数据；安装旧版工具下载的 `.ipa` 时自动在内存中补全缺失的购买记录；
   - **无损阻止 App Store 更新**：改为保留完整 `iTunesMetadata.plist` 购买记录、仅抬高 `softwareVersionExternalIdentifier`（通过 `ClientOptions.iTunesMetadata` 传入，不修改原包），阻止更新的同时仍支持卸载后直接重装。
 - **历史版本展示更新日志**：打开「应用详情」时异步抓取对应地区 App Store 历史版本更新说明与发布日期，在每条历史版本下方展示带单行摘要的「更新日志」折叠栏（点击可展开完整多行日志，支持复制）。
 
-### `v2.0.1`（2026-12-30）— 窄窗导航栏修复 & 日志页全局开关
+#### `v2.0.1`（2026-12-30）— 窄窗导航栏修复 & 日志页全局开关
 - **窄窗模式修复**：窗口缩小至 `≤ 820px` 切换为底部悬浮 Tab Bar 时，自动隐藏左上角无效的侧边栏开关按钮；底部悬浮 Tab Bar 同步升级为液态玻璃胶囊并补齐「版本书签」入口。
 - **全局「显示『日志』导航页」开关**：设置中新增全局开关（默认关闭，支持配置备份），统一控制大窗侧边栏、窄窗底部 Tab Bar 及 `Ctrl/Cmd+6` 快捷键中的日志入口显示。
 
-### `v2.0.0`（2026-12-30）— 进阶 Liquid Glass 液态玻璃 & 全界面 Apple HIG 焕新
+#### `v2.0.0`（2026-12-30）— 进阶 Liquid Glass 液态玻璃 & 全界面 Apple HIG 焕新
 - **外观材质三档热切换**：在「设置 → 外观材质」新增 **简洁不透明（默认）/ 标准磨砂 / 液态玻璃（Liquid Glass）** 即时切换（支持配置备份导入导出，并自动尊重系统「减弱透明度 / 减弱动态」无障碍设置）。
 - **跨平台进阶 Liquid Glass 光学引擎**：
   - Windows 11 窗口底材升级为原生 `Acrylic`，在 WebView2（Chromium）上通过离屏 Canvas 生成圆角胶囊法线置换图，实现**中心文字 100% 锐利、弧面边缘真实光学折射与微弱色散** + 动态镜面高光环（macOS `WKWebView` 与 Linux `WebKitGTK` 自动优雅降级为高斯磨砂玻璃）；
   - 重构为 macOS 26 风格**悬浮圆角侧边栏 + 悬浮玻璃顶栏胶囊 + 正文全高滚动穿透 + Scroll Edge Effect 柔化羽化带**，并支持滚动感知顶栏标题（页面顶部自动收拢为极简圆钮，滚动后丝滑展开标题）；
   - 全部 **8 个二级弹窗（Page Sheet）**、拖放浮层、搜索历史弹出层、Toast 通知与窄窗底部 Tab Bar 全面接入液态玻璃与深/浅双模式调优。
 - **全界面 Apple HIG 细节打磨**：统一浅/深双模式卡片柔边与悬浮阴影、升级已购项目胶囊搜索框、对称铺满设置页分段控件、精简搜索页（已有历史记录时直接展示历史搜索卡片并隐藏冗余新手引导）。
-
-<details>
-<summary>展开查看历史版本（v1.0.0 – v1.1.7）</summary>
 
 #### `v1.1.7`（2026-12-30）— 同步上游 `ipatool v2.8.3` & 标准 MIT 协议
 - **同步上游 `majd/ipatool v2.8.3`**：

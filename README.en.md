@@ -130,27 +130,33 @@ go build -o ipatool .
 
 ## Changelog
 
-### `v2.0.2` (2026-12-30) — Offload → Reinstall Fix & Version History Release Notes
+### `v2.0.3` (2026-12-30) — Upstream `majd/ipatool#718` Sync (`AltDSID` & Family Sharing Metadata)
+- **Merged upstream `majd/ipatool` PR #718**:
+  - Saves `altDsPersonId` (`AltDSID`) returned during login and writes it into `com.apple.iTunesStore.downloadInfo.accountInfo["AltDSID"]` in downloaded `.ipa` packages;
+  - Preserves distinct Store-supplied `PurchaserID`, `DownloaderID`, `FamilyID`, and original `purchaseDate` fields for **Family Sharing** apps instead of overwriting them;
+  - Desktop legacy-IPA metadata repair during USB install now delegates to the same upstream helper, carrying `AltDSID` and preserving existing store fields.
+
+<details>
+<summary>View earlier releases (v1.0.0 – v2.0.2)</summary>
+
+#### `v2.0.2` (2026-12-30) — Offload → Reinstall Fix & Version History Release Notes
 - **Fixed Offload App → Reinstall App failure**:
   - Populates complete App Store purchaser fields (`com.apple.iTunesStore.downloadInfo`, `DSPersonID`, `downloader-id`, `purchaser-id`, `appleId`, numeric `itemId`, and `purchaseDate`) in `iTunesMetadata.plist` on download so iOS recognizes the installed IPA as owned by your Apple Account and allows **Offload App → Reinstall App** directly;
   - Runs `installation_proxy` `Lookup` before native USB install and automatically switches to `Upgrade` for existing or offloaded placeholder apps (preserving user data in place), while automatically backfilling missing purchaser metadata in memory for legacy IPAs;
   - **Non-destructive "Block App Store Updates"**: Keeps the full `iTunesMetadata.plist` purchase record intact and only raises `softwareVersionExternalIdentifier` (passed via `ClientOptions.iTunesMetadata` without rewriting the `.ipa`), blocking App Store updates without breaking Offload → Reinstall.
 - **Version history release notes**: Asynchronously fetches App Store release notes and release dates per version in App Details, displaying a collapsible **Release Notes** row with an inline 1-line preview and selectable full changelog text.
 
-### `v2.0.1` (2026-12-30) — Compact Tab Bar Fix & Global Show Logs Toggle
+#### `v2.0.1` (2026-12-30) — Compact Tab Bar Fix & Global Show Logs Toggle
 - **Compact layout fix (`≤ 820px`)**: Automatically hides the top-left sidebar toggle button when the bottom floating Tab Bar is active; upgraded the bottom Tab Bar to a Liquid Glass capsule and added the Bookmarks tab.
 - **Global "Show Logs Tab" setting**: Added a setting (off by default, included in backups) that globally controls visibility of Activity Logs across the desktop sidebar, compact bottom Tab Bar, and `Cmd/Ctrl+6` shortcut.
 
-### `v2.0.0` (2026-12-30) — Advanced Liquid Glass & Full Apple HIG Visual Overhaul
+#### `v2.0.0` (2026-12-30) — Advanced Liquid Glass & Full Apple HIG Visual Overhaul
 - **3-mode Appearance Material switcher**: Added instant live switching between **Solid (default)**, **Frosted**, and **Liquid Glass** in Settings (included in backups, honoring OS Reduce Transparency and Reduce Motion).
 - **Cross-platform Advanced Liquid Glass**:
   - Upgraded Windows 11 backdrop to native `Acrylic` paired with precomputed offscreen-canvas SVG optical bezel refraction on WebView2 (keeping center text 100% crisp while curving scrolling colors at the rim; automatic Gaussian frosted fallback on macOS `WKWebView` and Linux `WebKitGTK`).
   - Re-architected the shell into a macOS 26-inspired **floating inset sidebar**, **floating glass toolbar capsules**, **full-height scroll-through content**, **Scroll Edge Effect**, and **scroll-aware compact toolbar title**.
   - Extended Liquid Glass with tuned Light/Dark elevation across all **8 modal Page Sheets**, drag-and-drop overlay, search popover, toasts, and narrow-window tab bar.
 - **Full Apple HIG polish pass**: Softened card borders and elevation shadows for both Light and Dark Mode, upgraded Purchases search to a pill search field, made Settings segmented controls full-width symmetrical, and streamlined the Search page to show Recent Searches directly when history exists.
-
-<details>
-<summary>View earlier releases (v1.0.0 – v1.1.7)</summary>
 
 #### `v1.1.7` (2026-12-30) — Upstream `ipatool v2.8.3` Sync & Standard MIT License
 - **Merged upstream `majd/ipatool v2.8.3`**:
