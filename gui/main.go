@@ -98,6 +98,10 @@ func buildAppMenu(wailsApp *application.App, app *App) *application.Menu {
 }
 
 func main() {
+	if !ensureWebView2Runtime() {
+		os.Exit(1)
+	}
+
 	app := NewApp()
 	isWin := runtime.GOOS == "windows"
 
