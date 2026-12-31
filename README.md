@@ -130,16 +130,21 @@ go build -o ipatool .
 
 ## 更新日志
 
-### `v2.0.7`（2026-12-31）— Windows 缺失 WebView2 运行时引导弹窗 & macOS 布局优化
+### `v2.0.8`（2027-01-01）— Unicorn 认证运行库多镜像加速（国内无代理首次登录秒开）
+- **新增全平台 Unicorn 运行库多镜像阶梯竞速与自动回退**：
+  - 针对中国大陆直连 GitHub Releases / PyPI / MSYS2 首次登录时常超时失败的问题，优先请求官方源，若 `1.8s` 内未响应则自动并行启用高速国内镜像并依次容灾回退（Windows x64 支持 `cdn.gh-proxy.org` / `edgeone.gh-proxy.org` / `hk.gh-proxy.org` / `gh-proxy.org` / `gh-proxy.com`，macOS / Linux 支持阿里云与清华 TUNA PyPI 镜像，Windows ARM64 支持中科大 USTC 与清华 TUNA MSYS2 镜像）；
+  - 海外与已配置代理用户 `< 1.8s` 仍直走官方源，国内无代理实测下载解压仅需约 `3.8s`；所有镜像产物依然强制执行**压缩包 + 解压动态库双重 SHA-256 校验**，发现异常自动拒绝并切换备用源。
+
+<details>
+<summary>展开查看历史版本（v1.0.0 – v2.0.7）</summary>
+
+#### `v2.0.7`（2026-12-31）— Windows 缺失 WebView2 运行时引导弹窗 & macOS 布局优化
 - **Windows 启动前 WebView2 运行时检测与原生弹窗引导**：
   - 在 Windows 端 Wails 初始化窗口前检测系统是否安装 Microsoft Edge WebView2 运行时（对齐底层加载器检查 `WEBVIEW2_BROWSER_EXECUTABLE_FOLDER` 及 `HKLM`/`HKCU` 各通道 `ClientState` 与 `EmbeddedBrowserWebView.dll`）；
   - 针对 Windows 企业版 / LTSC 或精简版等默认不含 WebView2 的系统，不再双击直接闪退，而是按系统语言弹出原生中/英文警告框并支持一键跳转微软官网下载页。
 - **macOS 界面布局与文案细节打磨**：
   - 放宽 macOS 左上角红绿灯按钮与 `ipaVault` 侧边栏图标间距，修复收起侧边栏及窄窗模式下顶栏与红绿灯重叠的样式 Bug；
   - 对齐客户端中英文防更新阶段进度文案与新版无损防更新机制，同步更新 macOS 社区实机验证状态与 GitHub Pages 介绍文案。
-
-<details>
-<summary>展开查看历史版本（v1.0.0 – v2.0.6）</summary>
 
 #### `v2.0.6`（2026-12-30）— Windows 端一键直达 Microsoft Store 下载「Apple 设备」
 - **新增 Windows 端「下载 Apple 设备」直达入口**：

@@ -130,16 +130,21 @@ go build -o ipatool .
 
 ## Changelog
 
-### `v2.0.7` (2026-12-31) — Windows WebView2 Runtime Missing Prompt & macOS Layout Polish
+### `v2.0.8` (2027-01-01) — Multi-Mirror Acceleration for Unicorn Auth Runtime (No-Proxy First Sign-In)
+- **Added cross-platform multi-mirror staggered hedging and fallback for Unicorn runtime downloads**:
+  - Resolves first-time sign-in timeouts in regions where direct GitHub Releases / PyPI / MSYS2 connections stall: tries the official URL first, hedges to high-speed mirrors after `1.8s`, and falls back automatically across verified mirrors (GitHub mirrors for Windows x64, Aliyun & Tsinghua TUNA PyPI for macOS/Linux, USTC & Tsinghua TUNA MSYS2 for Windows ARM64);
+  - Fast official connections finish untouched without contacting mirrors; every downloaded archive and extracted library remains strictly verified against upstream's pinned SHA-256 checksums before use.
+
+<details>
+<summary>View earlier releases (v1.0.0 – v2.0.7)</summary>
+
+#### `v2.0.7` (2026-12-31) — Windows WebView2 Runtime Missing Prompt & macOS Layout Polish
 - **Windows pre-flight WebView2 Runtime check & download prompt**:
   - Checks for Microsoft Edge WebView2 Runtime before Wails initializes its window (verifying `WEBVIEW2_BROWSER_EXECUTABLE_FOLDER` as well as `HKLM`/`HKCU` EdgeUpdate `ClientState` entries and `EmbeddedBrowserWebView.dll`);
   - Prevents silent crash-on-launch on Windows Enterprise / LTSC or stripped Windows editions by showing a native bilingual (Chinese/English) Win32 warning dialog with a 1-click jump to Microsoft's official WebView2 download page.
 - **macOS UI polish & copy alignment**:
   - Widened macOS traffic-light clearance beside the sidebar brand icon and fixed a CSS selector bug that could let the toolbar overlap traffic lights when the sidebar is collapsed or in compact mode;
   - Aligned in-app update-blocking progress stage labels with the lossless version-ID mechanism and updated macOS community verification status across README and GitHub Pages.
-
-<details>
-<summary>View earlier releases (v1.0.0 – v2.0.6)</summary>
 
 #### `v2.0.6` (2026-12-30) — Direct Microsoft Store Shortcut for Apple Devices on Windows
 - **Added 1-click "Get Apple Devices" shortcut on Windows**:
