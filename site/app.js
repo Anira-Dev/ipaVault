@@ -5,7 +5,7 @@
   const RELEASES_URL = `https://github.com/${REPO}/releases/latest`;
   const RELEASE_CACHE_KEY = 'ipavault.pages.latestRelease.v1';
   const LANG_STORAGE_KEY = 'ipavault.pages.lang.v1';
-  const FALLBACK_VERSION = 'v2.0.6';
+  const FALLBACK_VERSION = 'v2.0.7';
   const darkMedia = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
   const SCREENSHOTS = [

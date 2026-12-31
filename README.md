@@ -130,13 +130,21 @@ go build -o ipatool .
 
 ## 更新日志
 
-### `v2.0.6`（2026-12-30）— Windows 端一键直达 Microsoft Store 下载「Apple 设备」
+### `v2.0.7`（2026-12-31）— Windows 缺失 WebView2 运行时引导弹窗 & macOS 布局优化
+- **Windows 启动前 WebView2 运行时检测与原生弹窗引导**：
+  - 在 Windows 端 Wails 初始化窗口前检测系统是否安装 Microsoft Edge WebView2 运行时（对齐底层加载器检查 `WEBVIEW2_BROWSER_EXECUTABLE_FOLDER` 及 `HKLM`/`HKCU` 各通道 `ClientState` 与 `EmbeddedBrowserWebView.dll`）；
+  - 针对 Windows 企业版 / LTSC 或精简版等默认不含 WebView2 的系统，不再双击直接闪退，而是按系统语言弹出原生中/英文警告框并支持一键跳转微软官网下载页。
+- **macOS 界面布局与文案细节打磨**：
+  - 放宽 macOS 左上角红绿灯按钮与 `ipaVault` 侧边栏图标间距，修复收起侧边栏及窄窗模式下顶栏与红绿灯重叠的样式 Bug；
+  - 对齐客户端中英文防更新阶段进度文案与新版无损防更新机制，同步更新 macOS 社区实机验证状态与 GitHub Pages 介绍文案。
+
+<details>
+<summary>展开查看历史版本（v1.0.0 – v2.0.6）</summary>
+
+#### `v2.0.6`（2026-12-30）— Windows 端一键直达 Microsoft Store 下载「Apple 设备」
 - **新增 Windows 端「下载 Apple 设备」直达入口**：
   - 在「设备」页未检测到已连接设备以及「安装到设备」弹窗空设备提示中，针对 Windows 平台新增 **「下载 Apple 设备」** 快捷按钮；
   - 通过原生 Win32 `ShellExecuteW` 直接唤起 Microsoft Store 协议（`ms-windows-store://pdp/?productid=9NP83LWLPZ9K`）直达苹果官方「Apple 设备」商品页（无自带商店的系统自动回退至网页版），并对协议白名单与 `productid` 做严格校验。
-
-<details>
-<summary>展开查看历史版本（v1.0.0 – v2.0.5）</summary>
 
 #### `v2.0.5`（2026-12-30）— 紧急修复新设备首次登录失败（`AppleMediaServices` 校验不匹配）
 - **修复新设备首次登录报错 `apple SAP asset AppleMediaServices has size 14819592, expected 14813888`**：

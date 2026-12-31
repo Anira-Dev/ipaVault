@@ -130,13 +130,21 @@ go build -o ipatool .
 
 ## Changelog
 
-### `v2.0.6` (2026-12-30) — Direct Microsoft Store Shortcut for Apple Devices on Windows
+### `v2.0.7` (2026-12-31) — Windows WebView2 Runtime Missing Prompt & macOS Layout Polish
+- **Windows pre-flight WebView2 Runtime check & download prompt**:
+  - Checks for Microsoft Edge WebView2 Runtime before Wails initializes its window (verifying `WEBVIEW2_BROWSER_EXECUTABLE_FOLDER` as well as `HKLM`/`HKCU` EdgeUpdate `ClientState` entries and `EmbeddedBrowserWebView.dll`);
+  - Prevents silent crash-on-launch on Windows Enterprise / LTSC or stripped Windows editions by showing a native bilingual (Chinese/English) Win32 warning dialog with a 1-click jump to Microsoft's official WebView2 download page.
+- **macOS UI polish & copy alignment**:
+  - Widened macOS traffic-light clearance beside the sidebar brand icon and fixed a CSS selector bug that could let the toolbar overlap traffic lights when the sidebar is collapsed or in compact mode;
+  - Aligned in-app update-blocking progress stage labels with the lossless version-ID mechanism and updated macOS community verification status across README and GitHub Pages.
+
+<details>
+<summary>View earlier releases (v1.0.0 – v2.0.6)</summary>
+
+#### `v2.0.6` (2026-12-30) — Direct Microsoft Store Shortcut for Apple Devices on Windows
 - **Added 1-click "Get Apple Devices" shortcut on Windows**:
   - Displays a **Get Apple Devices** button in both the Devices empty state and the Install to Device sheet when no iOS/iPadOS device is detected on Windows;
   - Launches the official Microsoft Store **Apple Devices** page (`ms-windows-store://pdp/?productid=9NP83LWLPZ9K`) natively via Win32 `ShellExecuteW` with strict protocol/product-ID validation and automatic web fallback (`apps.microsoft.com`) on editions without the Store app.
-
-<details>
-<summary>View earlier releases (v1.0.0 – v2.0.5)</summary>
 
 #### `v2.0.5` (2026-12-30) — Hotfix: First-Time Sign-In Failure on Fresh Machines (`AppleMediaServices` Size Mismatch)
 - **Fixed first-time Apple sign-in error `apple SAP asset AppleMediaServices has size 14819592, expected 14813888`**:
