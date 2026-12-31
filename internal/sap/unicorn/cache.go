@@ -120,7 +120,13 @@ func ensureLibrary(ctx context.Context, root string, selected artifact, client *
 
 //nolint:nonamedreturns // Deferred cleanup must update the returned error.
 func downloadArtifact(ctx context.Context, directory string, selected artifact, client *http.Client) (path string, err error) {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, selected.url, nil)
+	urls := artifactCandidateURLs(selected.url)
+	return downloadArtifactFromCandidates(ctx, directory, selected, urls, client, mirrorHedgeDelay, mirrorPerAttemptTimeout)
+}
+
+//nolint:nonamedreturns // Deferred cleanup must update the returned error.
+func downloadArtifactFromURL(ctx context.Context, directory string, selected artifact, targetURL string, client *http.Client) (path string, err error) {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, targetURL, nil)
 	if err != nil {
 		return "", fmt.Errorf("create Unicorn download request: %w", err)
 	}
