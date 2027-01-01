@@ -128,7 +128,18 @@ go build -o ipatool .
 
 ## Changelog
 
-### `v2.1.2` (2027-01-01) — Deep Memory Optimization, Seamless Zero-Console Restart & Enhanced Diagnostic Logging
+### `v2.1.3` (2027-01-01) — Solid Mode Compact Window Layout Fix & Flush Rectangular Bottom Tab Bar
+- **Fixed empty left gutter when resizing below `820px` in Solid mode**:
+  - Moved `@media (max-width: 820px)` rules after all Glass Mode overrides in `apple.css` so solid-mode desktop sidebar offsets can no longer override compact full-width `.toolbar` (`left: 0`) and `.content` (`padding-left: 16px`) rules once the sidebar collapses.
+- **Flush rectangular bottom Tab Bar in Solid mode**:
+  - Styled the compact bottom `.tabbar` in Solid mode as a full-width edge-to-edge docked bar (`width: 100%; bottom: 0; border-radius: 0` with a hairline top separator) matching the flat toolbar and sidebar, while keeping floating glass capsules in Frosted and Liquid Glass modes.
+- **Added CSS regression test**:
+  - Added Vitest layout assertions (`layout.test.ts`) enforcing compact media-query cascade ordering and solid-mode Tab Bar geometry.
+
+<details>
+<summary>View earlier releases (v1.0.0 – v2.1.2)</summary>
+
+#### `v2.1.2` (2027-01-01) — Deep Memory Optimization, Seamless Zero-Console Restart & Enhanced Diagnostic Logging
 - **End-to-End Memory Optimization (~66% lower foreground Private RAM, ~30 MB background Working Set on Windows)**:
   - **Unicorn native memory lifecycle & idle release**: Properly closes replaced/revoked/shutdown `AppStore` instances, adds a `30s` idle auto-close timer for cached Unicorn Store AMD sessions, and releases idle sessions right after startup background purchases prefetch finishes — cutting Go process Private RAM from ~`682 MB` to ~`79 MB` (-88%);
   - **Lean WebView2 & opaque native Solid window**: Sets a `160 MiB` Go soft memory limit and lean WebView2 browser flags; uses pure opaque native windows (`BackgroundTypeSolid` / no DWM Acrylic) in default Solid mode, and mounts the SVG Liquid Glass refraction filter only when `liquid` mode is active;
@@ -140,9 +151,6 @@ go build -o ipatool .
 - **Privacy-Safe Diagnostic Logging Improvements**:
   - Adds a structured startup environment banner (version, OS/Arch, Go runtime, CPU count, glass & native backdrop mode, tray/proxy mode, WebView2 lean flag, memory limit, and initial heap);
   - Logs Unicorn release reasons, background memory trim deltas and trimmed process counts, icon cache eviction stats, sanitized settings deltas (never logging proxy credentials), and USB/Wireless install transport & stage timings.
-
-<details>
-<summary>View earlier releases (v1.0.0 – v2.1.1)</summary>
 
 #### `v2.1.1` (2027-01-01) — Offline Bundled Unicorn Runtime, Native macOS Bonjour Pairing & Bundle Signing
 - **Offline Bundled Unicorn Auth Runtime (Zero External Downloads on First Sign-In)**:
