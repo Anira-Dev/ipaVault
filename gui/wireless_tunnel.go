@@ -21,12 +21,14 @@ import (
 )
 
 const (
-	cdTunnelMagic            = "CDTunnel"
-	cdTunnelRequestedMTU     = 16000
-	wirelessTunnelIdleTTL    = 2 * time.Minute
-	wirelessDialTimeout      = 10 * time.Second
-	wirelessHandshakeTimeout = 20 * time.Second
-	wirelessProbeCooldown    = 45 * time.Second
+	cdTunnelMagic                = "CDTunnel"
+	cdTunnelRequestedMTU         = 16000
+	wirelessTunnelIdleTTL        = 2 * time.Minute
+	wirelessDialTimeout          = 10 * time.Second
+	wirelessHandshakeTimeout     = 20 * time.Second
+	wirelessMetadataProbeTimeout = 15 * time.Second
+	wirelessProbeCooldown        = 45 * time.Second
+	wirelessEventDevicesUpdated  = "devices:updated"
 )
 
 type wirelessDeviceInfo struct {
@@ -330,6 +332,10 @@ func (a *App) acquireWirelessTunnel(ctx context.Context, udid string) (*activeWi
 	a.wirelessTunnels.mu.Unlock()
 
 	// Refresh last-connected metadata & RSD device properties on disk best-effort.
+	prevOS := rec.OSVersion
+	prevModel := rec.Model
+	prevClass := rec.DeviceClass
+
 	rec.LastConnectedAt = time.Now().Format(time.RFC3339)
 	if ep.ServiceID != "" {
 		rec.LastServiceID = ep.ServiceID
@@ -348,7 +354,19 @@ func (a *App) acquireWirelessTunnel(ctx context.Context, udid string) (*activeWi
 	} else if rec.DeviceClass == "" && rec.Model != "" {
 		rec.DeviceClass = inferDeviceClassFromModel(rec.Model)
 	}
-	_ = saveWirelessPairing(rec)
+
+	metaChanged := rec.OSVersion != prevOS || rec.Model != prevModel || rec.DeviceClass != prevClass
+	if saveErr := saveWirelessPairing(rec); saveErr != nil {
+		a.addLog("warn", "install", "Failed to persist wireless device metadata", saveErr.Error())
+	} else if metaChanged {
+		a.addLog("info", "install", "Updated wireless device metadata from RSD", fmt.Sprintf("%s (%s %s)", rec.Name, rec.Model, rec.OSVersion))
+		a.emitEvent(wirelessEventDevicesUpdated, map[string]any{
+			"udid":        rec.UDID,
+			"osVersion":   rec.OSVersion,
+			"model":       rec.Model,
+			"deviceClass": rec.DeviceClass,
+		})
+	}
 
 	return tun, nil
 }
@@ -363,11 +381,12 @@ func (a *App) probeWirelessDeviceMetadata(ctx context.Context, udid string) bool
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	probeCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	probeCtx, cancel := context.WithTimeout(ctx, wirelessMetadataProbeTimeout)
 	defer cancel()
 
 	tun, err := a.acquireWirelessTunnel(probeCtx, udid)
 	if err != nil {
+		a.addLog("warn", "install", "Wireless device metadata probe failed", fmt.Sprintf("%s: %v", udid, err))
 		return false
 	}
 	defer tun.release()

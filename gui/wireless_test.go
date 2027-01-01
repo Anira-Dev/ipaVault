@@ -1301,3 +1301,27 @@ func TestParseWirelessRSDHandshake_ExtractsOSVersionAndModel(t *testing.T) {
 		t.Fatalf("unexpected fallback metadata: %+v", infoFallback)
 	}
 }
+
+func TestProbeWirelessDeviceMetadata_LogsFailure(t *testing.T) {
+	withTempWirelessPairingsDir(t)
+
+	app := NewApp()
+	ok := app.probeWirelessDeviceMetadata(context.Background(), "00008150-000551081E00201C")
+	if ok {
+		t.Fatalf("expected probe to fail when no pairing record exists")
+	}
+	logs := app.ListLogs()
+	foundWarn := false
+	for _, entry := range logs {
+		if entry.Level == "warn" && entry.Category == "install" && strings.Contains(entry.Message, "metadata probe failed") {
+			foundWarn = true
+			if strings.Contains(entry.Detail, "00008150-000551081E00201C") {
+				t.Fatalf("expected UDID in probe failure log to be redacted, got: %q", entry.Detail)
+			}
+			break
+		}
+	}
+	if !foundWarn {
+		t.Fatalf("expected warn log on probeWirelessDeviceMetadata failure, got logs: %+v", logs)
+	}
+}
