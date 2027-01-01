@@ -30,6 +30,7 @@ SetCompressor /SOLID lzma
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${APP_EXE}"
 
 !insertmacro MUI_PAGE_WELCOME
+!insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
@@ -40,7 +41,19 @@ SetCompressor /SOLID lzma
 !insertmacro MUI_LANGUAGE "SimpChinese"
 !insertmacro MUI_LANGUAGE "English"
 
-Section "MainSection" SEC01
+LangString NAME_SecCore ${LANG_SIMPCHINESE} "ipaVault 主程序（必需）"
+LangString NAME_SecCore ${LANG_ENGLISH} "ipaVault Application (Required)"
+LangString DESC_SecCore ${LANG_SIMPCHINESE} "安装 ipaVault 主程序、内置运行库、开始菜单快捷方式及 .ipa 文件关联。"
+LangString DESC_SecCore ${LANG_ENGLISH} "Install ipaVault, bundled runtime library, Start Menu shortcuts, and .ipa file association."
+
+LangString NAME_SecDesktop ${LANG_SIMPCHINESE} "创建桌面快捷方式"
+LangString NAME_SecDesktop ${LANG_ENGLISH} "Create Desktop Shortcut"
+LangString DESC_SecDesktop ${LANG_SIMPCHINESE} "在桌面添加 ipaVault 快捷方式图标。"
+LangString DESC_SecDesktop ${LANG_ENGLISH} "Add an ipaVault shortcut icon to your Desktop."
+
+Section "$(NAME_SecCore)" SEC_CORE
+  SectionIn RO
+
   ; Gracefully close any running instance before upgrading
   nsExec::ExecToStack 'taskkill /F /IM "${APP_EXE}"'
   Pop $0
@@ -52,14 +65,14 @@ Section "MainSection" SEC01
 
   SetOutPath "$INSTDIR"
   File "..\bin\${APP_EXE}"
+  File "..\bin\libunicorn.dll.gz"
 
   WriteUninstaller "$INSTDIR\Uninstall.exe"
 
-  ; Start Menu & Desktop shortcuts
+  ; Start Menu shortcuts
   CreateDirectory "$SMPROGRAMS\${APP_NAME}"
   CreateShortcut "$SMPROGRAMS\${APP_NAME}\${APP_NAME}.lnk" "$INSTDIR\${APP_EXE}" "" "$INSTDIR\${APP_EXE}" 0
   CreateShortcut "$SMPROGRAMS\${APP_NAME}\Uninstall ${APP_NAME}.lnk" "$INSTDIR\Uninstall.exe"
-  CreateShortcut "$DESKTOP\${APP_NAME}.lnk" "$INSTDIR\${APP_EXE}" "" "$INSTDIR\${APP_EXE}" 0
 
   ; Add/Remove Programs metadata
   WriteRegStr HKCU "${UNINSTALL_REG_KEY}" "DisplayName" "${APP_NAME}"
@@ -85,6 +98,15 @@ Section "MainSection" SEC01
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 SectionEnd
 
+Section "$(NAME_SecDesktop)" SEC_DESKTOP
+  CreateShortcut "$DESKTOP\${APP_NAME}.lnk" "$INSTDIR\${APP_EXE}" "" "$INSTDIR\${APP_EXE}" 0
+SectionEnd
+
+!insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
+  !insertmacro MUI_DESCRIPTION_TEXT ${SEC_CORE} $(DESC_SecCore)
+  !insertmacro MUI_DESCRIPTION_TEXT ${SEC_DESKTOP} $(DESC_SecDesktop)
+!insertmacro MUI_FUNCTION_DESCRIPTION_END
+
 Section "Uninstall"
   nsExec::ExecToStack 'taskkill /F /IM "${APP_EXE}"'
   Pop $0
@@ -105,6 +127,8 @@ Section "Uninstall"
   RMDir "$SMPROGRAMS\${APP_NAME}"
 
   Delete "$INSTDIR\${APP_EXE}"
+  Delete "$INSTDIR\libunicorn.dll.gz"
+  Delete "$INSTDIR\libunicorn.dll"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
 

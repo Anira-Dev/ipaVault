@@ -476,8 +476,12 @@ func (a *App) ApplyUpdate(assetURL string, assetName string) error {
 		}
 		exePath, _ = filepath.EvalSymlinks(exePath)
 		stagedExe := exePath + ".update.new"
+		bundledSidecarName := "libunicorn.dll.gz"
+		destSidecar := filepath.Join(filepath.Dir(exePath), bundledSidecarName)
+		stagedSidecar := destSidecar + ".update.new"
 
-		if err := extractSingleExeFromZip(downloadPath, stagedExe); err != nil {
+		hasSidecar, err := extractPortableUpdateFromZip(downloadPath, stagedExe, bundledSidecarName, stagedSidecar)
+		if err != nil {
 			a.emitUpdateProgress("error", 0, err.Error())
 			return err
 		}
@@ -487,11 +491,17 @@ func (a *App) ApplyUpdate(assetURL string, assetName string) error {
 		pid := os.Getpid()
 		batPath := filepath.Join(tmpDir, "apply-update.bat")
 		esc := func(p string) string { return strings.ReplaceAll(p, "%", "%%") }
-		bat := fmt.Sprintf("@echo off\r\nchcp 65001 >NUL\r\nsetlocal\r\n:waitloop\r\ntasklist /FI \"PID eq %d\" 2>NUL | find /I \"%d\" >NUL\r\nif \"%%ERRORLEVEL%%\"==\"0\" (\r\n  ping -n 2 127.0.0.1 >NUL\r\n  goto waitloop\r\n)\r\nmove /Y \"%s\" \"%s\" >NUL\r\nif exist \"%s\" start \"\" \"%s\"\r\nrmdir /S /Q \"%s\" >NUL 2>&1\r\n",
-			pid, pid, esc(stagedExe), esc(exePath), esc(exePath), esc(exePath), esc(tmpDir))
+		moveSidecarLine := ""
+		if hasSidecar {
+			moveSidecarLine = fmt.Sprintf("if exist \"%s\" move /Y \"%s\" \"%s\" >NUL\r\n",
+				esc(stagedSidecar), esc(stagedSidecar), esc(destSidecar))
+		}
+		bat := fmt.Sprintf("@echo off\r\nchcp 65001 >NUL\r\nsetlocal\r\n:waitloop\r\ntasklist /FI \"PID eq %d\" 2>NUL | find /I \"%d\" >NUL\r\nif \"%%ERRORLEVEL%%\"==\"0\" (\r\n  ping -n 2 127.0.0.1 >NUL\r\n  goto waitloop\r\n)\r\nmove /Y \"%s\" \"%s\" >NUL\r\n%sif exist \"%s\" start \"\" \"%s\"\r\nrmdir /S /Q \"%s\" >NUL 2>&1\r\n",
+			pid, pid, esc(stagedExe), esc(exePath), moveSidecarLine, esc(exePath), esc(exePath), esc(tmpDir))
 
 		if err := os.WriteFile(batPath, []byte(bat), 0o600); err != nil {
 			_ = os.Remove(stagedExe)
+			_ = os.Remove(stagedSidecar)
 			a.emitUpdateProgress("error", 0, err.Error())
 			return err
 		}
@@ -499,6 +509,7 @@ func (a *App) ApplyUpdate(assetURL string, assetName string) error {
 		cmd := exec.Command("cmd.exe", "/C", "start", "", "/B", batPath)
 		if err := cmd.Start(); err != nil {
 			_ = os.Remove(stagedExe)
+			_ = os.Remove(stagedSidecar)
 			a.emitUpdateProgress("error", 0, err.Error())
 			return err
 		}
@@ -515,43 +526,75 @@ func (a *App) ApplyUpdate(assetURL string, assetName string) error {
 }
 
 func extractSingleExeFromZip(zipPath, destExePath string) error {
+	_, err := extractPortableUpdateFromZip(zipPath, destExePath, "", "")
+	return err
+}
+
+func extractPortableUpdateFromZip(zipPath, destExePath, sidecarName, destSidecarPath string) (bool, error) {
 	zr, err := zip.OpenReader(zipPath)
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer zr.Close()
+
+	var (
+		extractedExe     bool
+		extractedSidecar bool
+	)
+
+	writeEntry := func(f *zip.File, dest string, mode os.FileMode, minBytes int64) error {
+		rc, err := f.Open()
+		if err != nil {
+			return err
+		}
+		defer rc.Close()
+
+		out, err := os.OpenFile(dest, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, mode)
+		if err != nil {
+			return err
+		}
+		n, copyErr := io.Copy(out, rc)
+		closeErr := out.Close()
+		if copyErr != nil {
+			_ = os.Remove(dest)
+			return copyErr
+		}
+		if closeErr != nil {
+			_ = os.Remove(dest)
+			return closeErr
+		}
+		if minBytes > 0 && n < minBytes {
+			_ = os.Remove(dest)
+			return errors.New("extracted file is unexpectedly small")
+		}
+		return nil
+	}
 
 	for _, f := range zr.File {
 		if f.FileInfo().IsDir() {
 			continue
 		}
-		if strings.HasSuffix(strings.ToLower(f.Name), ".exe") {
-			rc, err := f.Open()
-			if err != nil {
-				return err
+		base := filepath.Base(f.Name)
+		if !extractedExe && strings.HasSuffix(strings.ToLower(base), ".exe") {
+			if err := writeEntry(f, destExePath, 0o755, 1024*1024); err != nil {
+				return false, err
 			}
-			defer rc.Close()
-
-			out, err := os.OpenFile(destExePath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o755)
-			if err != nil {
-				return err
-			}
-			n, copyErr := io.Copy(out, rc)
-			closeErr := out.Close()
-			if copyErr != nil {
+			extractedExe = true
+			continue
+		}
+		if sidecarName != "" && destSidecarPath != "" && !extractedSidecar && strings.EqualFold(base, sidecarName) {
+			if err := writeEntry(f, destSidecarPath, 0o644, 1024); err != nil {
 				_ = os.Remove(destExePath)
-				return copyErr
+				return false, err
 			}
-			if closeErr != nil {
-				_ = os.Remove(destExePath)
-				return closeErr
-			}
-			if n < 1024*1024 {
-				_ = os.Remove(destExePath)
-				return errors.New("extracted executable is unexpectedly small")
-			}
-			return nil
+			extractedSidecar = true
 		}
 	}
-	return errors.New("no .exe binary found inside update archive")
+	if !extractedExe {
+		if extractedSidecar {
+			_ = os.Remove(destSidecarPath)
+		}
+		return false, errors.New("no .exe binary found inside update archive")
+	}
+	return extractedSidecar, nil
 }

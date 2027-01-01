@@ -4,16 +4,19 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 	"time"
 )
 
 const (
 	mirrorHedgeDelay         = 1800 * time.Millisecond
 	mirrorResponseHeaderWait = 10 * time.Second
-	mirrorPerAttemptTimeout  = 45 * time.Second
+	mirrorIdleStallTimeout   = 20 * time.Second
+	mirrorPerAttemptTimeout  = 3 * time.Minute
 )
 
 // artifactCandidateURLs returns the official upstream URL first, followed by
@@ -27,11 +30,12 @@ func artifactCandidateURLs(officialURL string) []string {
 	switch {
 	case strings.HasPrefix(officialURL, "https://github.com/"):
 		urls = append(urls,
-			"https://cdn.gh-proxy.org/"+officialURL,
 			"https://edgeone.gh-proxy.org/"+officialURL,
+			"https://ghfile.geekertao.top/"+officialURL,
+			"https://cdn.gh-proxy.org/"+officialURL,
 			"https://hk.gh-proxy.org/"+officialURL,
 			"https://gh-proxy.org/"+officialURL,
-			"https://gh-proxy.com/"+officialURL,
+			"https://ghproxy.net/"+officialURL,
 		)
 	case strings.HasPrefix(officialURL, "https://files.pythonhosted.org/packages/"):
 		rest := strings.TrimPrefix(officialURL, "https://files.pythonhosted.org/packages/")
@@ -201,4 +205,47 @@ func raceTwoCandidates(
 		return winnerPath, nil
 	}
 	return "", lastErr
+}
+
+// stallGuardReader cancels an in-flight download only when no bytes arrive for
+// idleTimeout, allowing slow but healthy connections to finish instead of being
+// terminated mid-transfer by a short wall-clock deadline.
+type stallGuardReader struct {
+	r           io.Reader
+	idleTimeout time.Duration
+	mu          sync.Mutex
+	timer       *time.Timer
+	stopped     bool
+}
+
+func newStallGuardReader(r io.Reader, idleTimeout time.Duration, onStall func()) (io.Reader, func()) {
+	if idleTimeout <= 0 || onStall == nil {
+		return r, func() {}
+	}
+	g := &stallGuardReader{
+		r:           r,
+		idleTimeout: idleTimeout,
+		timer:       time.AfterFunc(idleTimeout, onStall),
+	}
+	stop := func() {
+		g.mu.Lock()
+		g.stopped = true
+		if g.timer != nil {
+			g.timer.Stop()
+		}
+		g.mu.Unlock()
+	}
+	return g, stop
+}
+
+func (g *stallGuardReader) Read(p []byte) (int, error) {
+	n, err := g.r.Read(p)
+	if n > 0 {
+		g.mu.Lock()
+		if !g.stopped && g.timer != nil {
+			g.timer.Reset(g.idleTimeout)
+		}
+		g.mu.Unlock()
+	}
+	return n, err
 }

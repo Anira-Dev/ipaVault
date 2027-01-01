@@ -99,6 +99,10 @@ func ensureLibrary(ctx context.Context, root string, selected artifact, client *
 		return "", fmt.Errorf("create Unicorn cache: %w", err)
 	}
 
+	if bundled, err := tryInstallBundledLibrary(directory, destination, selected); err == nil && bundled {
+		return destination, nil
+	}
+
 	archive, err := downloadArtifact(ctx, directory, selected, client)
 	if err != nil {
 		return "", err
@@ -126,7 +130,10 @@ func downloadArtifact(ctx context.Context, directory string, selected artifact, 
 
 //nolint:nonamedreturns // Deferred cleanup must update the returned error.
 func downloadArtifactFromURL(ctx context.Context, directory string, selected artifact, targetURL string, client *http.Client) (path string, err error) {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, targetURL, nil)
+	reqCtx, cancelReq := context.WithCancel(ctx)
+	defer cancelReq()
+
+	request, err := http.NewRequestWithContext(reqCtx, http.MethodGet, targetURL, nil)
 	if err != nil {
 		return "", fmt.Errorf("create Unicorn download request: %w", err)
 	}
@@ -165,8 +172,10 @@ func downloadArtifactFromURL(ctx context.Context, directory string, selected art
 	}()
 
 	hash := sha256.New()
+	bodyReader, stopWatch := newStallGuardReader(response.Body, mirrorIdleStallTimeout, cancelReq)
+	defer stopWatch()
 
-	written, err := io.Copy(io.MultiWriter(file, hash), io.LimitReader(response.Body, maxArtifactSize+1))
+	written, err := io.Copy(io.MultiWriter(file, hash), io.LimitReader(bodyReader, maxArtifactSize+1))
 	if err != nil {
 		return "", fmt.Errorf("save Unicorn download: %w", err)
 	}

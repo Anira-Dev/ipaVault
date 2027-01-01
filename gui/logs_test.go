@@ -878,3 +878,51 @@ func TestWailsV3ServicePkgPathAndDroppedFiles(t *testing.T) {
 		t.Fatalf("expected pending open event to be cleared after consumption, got %+v", second)
 	}
 }
+
+func TestExtractPortableUpdateFromZipWithBundledSidecar(t *testing.T) {
+	tmp := t.TempDir()
+	zipPath := filepath.Join(tmp, "ipaVault-windows-amd64.zip")
+
+	zf, err := os.Create(zipPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	zw := zip.NewWriter(zf)
+	wExe, err := zw.Create("ipaVault.exe")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fakeExe := make([]byte, 1024*1024+16)
+	fakeExe[0], fakeExe[1] = 'M', 'Z'
+	if _, err := wExe.Write(fakeExe); err != nil {
+		t.Fatal(err)
+	}
+	wSide, err := zw.Create("libunicorn.dll.gz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fakeSidecar := bytes.Repeat([]byte("unicorn-gz"), 200)
+	if _, err := wSide.Write(fakeSidecar); err != nil {
+		t.Fatal(err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := zf.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	destExe := filepath.Join(tmp, "out.exe")
+	destSide := filepath.Join(tmp, "libunicorn.dll.gz.new")
+	hasSidecar, err := extractPortableUpdateFromZip(zipPath, destExe, "libunicorn.dll.gz", destSide)
+	if err != nil {
+		t.Fatalf("extractPortableUpdateFromZip failed: %v", err)
+	}
+	if !hasSidecar {
+		t.Fatalf("expected hasSidecar=true")
+	}
+	gotSide, err := os.ReadFile(destSide)
+	if err != nil || !bytes.Equal(gotSide, fakeSidecar) {
+		t.Fatalf("extracted sidecar mismatch: err=%v len=%d", err, len(gotSide))
+	}
+}

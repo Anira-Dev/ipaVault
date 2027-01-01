@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-var artifactHTTPClient = &http.Client{Timeout: 2 * time.Minute}
+var artifactHTTPClient = &http.Client{Timeout: 3 * time.Minute}
 
 type runtimePaths struct {
 	library      string
