@@ -154,11 +154,11 @@ func (a *App) ClearLogs() []LogEntryDTO {
 
 func (a *App) ExportLogs() (string, error) {
 	dest, err := a.saveFileDialog(
-		"Export Redacted Activity Logs",
+		a.tr("导出脱敏活动日志", "Export Redacted Activity Logs"),
 		fmt.Sprintf("ipavault-logs-%s.log", time.Now().Format("20060102-150405")),
 		[][2]string{
-			{"Log Files (*.log)", "*.log"},
-			{"Text Files (*.txt)", "*.txt"},
+			{a.tr("日志文件 (*.log)", "Log Files (*.log)"), "*.log"},
+			{a.tr("文本文件 (*.txt)", "Text Files (*.txt)"), "*.txt"},
 		},
 	)
 	if err != nil || dest == "" {

@@ -128,16 +128,25 @@ go build -o ipatool .
 
 ## Changelog
 
-### `v2.1.3` (2027-01-01) — Solid Mode Compact Window Layout Fix & Flush Rectangular Bottom Tab Bar
+### `v2.1.4` (2027-01-01) — Native macOS Localization & Bonjour Wireless Pairing Diagnostics
+- **Complete Native macOS Localization**:
+  - Added `CFBundleLocalizations` (`zh_CN`, `zh-Hans`, `en`), `CFBundleAllowMixedLocalizations`, and `plutil -lint`–verified `zh-Hans.lproj` / `en.lproj` `InfoPlist.strings` (including localized `NSLocalNetworkUsageDescription`) to macOS `.app` bundles so AppKit/WKWebView context menus, Edit/Window system menus, and Open/Save panels render natively in Simplified Chinese or English;
+  - Localized the native macOS/Linux top menu bar (`File / View / Account`) with live language hot-switching (and synced the `Logs` menu item with the global `ShowLogs` toggle), plus all 6 native file open/save dialog titles.
+- **macOS Wireless Pairing Bonjour Callback & Diagnostics**:
+  - Wired a `DNSServiceRegisterReply` CGo callback with a `poll` + `DNSServiceProcessResult` pump in `wireless_mdns_darwin.go` so asynchronous macOS 15+ Local Network Privacy denials (`kDNSServiceErr_PolicyDenied -65570` / `kDNSServiceErr_NoAuth -65555`) fail fast with actionable System Settings guidance instead of hanging silently;
+  - Logs confirmed `mDNSResponder` registrations along with active interface/IP summaries and strips trailing `.local` suffixes from macOS host display names.
+- **CodeQL Security Hardening**: Added upper-bound validation for CDTunnel handshake payloads and unified Apple SRP-3072 pairing derivation, keeping Code Scanning at `0 Open` alerts.
+
+<details>
+<summary>View earlier releases (v1.0.0 – v2.1.3)</summary>
+
+#### `v2.1.3` (2027-01-01) — Solid Mode Compact Window Layout Fix & Flush Rectangular Bottom Tab Bar
 - **Fixed empty left gutter when resizing below `820px` in Solid mode**:
   - Moved `@media (max-width: 820px)` rules after all Glass Mode overrides in `apple.css` so solid-mode desktop sidebar offsets can no longer override compact full-width `.toolbar` (`left: 0`) and `.content` (`padding-left: 16px`) rules once the sidebar collapses.
 - **Flush rectangular bottom Tab Bar in Solid mode**:
   - Styled the compact bottom `.tabbar` in Solid mode as a full-width edge-to-edge docked bar (`width: 100%; bottom: 0; border-radius: 0` with a hairline top separator) matching the flat toolbar and sidebar, while keeping floating glass capsules in Frosted and Liquid Glass modes.
 - **Added CSS regression test**:
   - Added Vitest layout assertions (`layout.test.ts`) enforcing compact media-query cascade ordering and solid-mode Tab Bar geometry.
-
-<details>
-<summary>View earlier releases (v1.0.0 – v2.1.2)</summary>
 
 #### `v2.1.2` (2027-01-01) — Deep Memory Optimization, Seamless Zero-Console Restart & Enhanced Diagnostic Logging
 - **End-to-End Memory Optimization (~66% lower foreground Private RAM, ~30 MB background Working Set on Windows)**:

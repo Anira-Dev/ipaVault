@@ -362,9 +362,9 @@ func defaultOpenDeviceSession(a *App, ctx context.Context, udid string) (deviceS
 
 func (a *App) PickLocalIPA() (string, error) {
 	return a.openFileDialog(
-		"Select IPA Package",
+		a.tr("选择 IPA 安装包", "Select IPA Package"),
 		a.GetSettings().DownloadDir,
-		"iOS App Package (*.ipa)",
+		a.tr("iOS 应用安装包 (*.ipa)", "iOS App Package (*.ipa)"),
 		"*.ipa",
 	)
 }

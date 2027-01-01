@@ -14,6 +14,7 @@ import (
 	"math/big"
 	"net"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/danielpaulus/go-ios/ios/opack"
@@ -36,7 +37,29 @@ type pairableHostAdvertiser struct {
 	backend string
 	summary string
 	warn    string
+	errCh   <-chan error
+	infoCh  <-chan string
 	closeFn func()
+}
+
+// formatDarwinDNSServiceError translates Apple Bonjour / mDNSResponder error
+// codes into actionable bilingual guidance, highlighting macOS 15+ Local Network
+// Privacy denials (-65570 PolicyDenied / -65555 NoAuth).
+func formatDarwinDNSServiceError(code int) error {
+	switch code {
+	case -65570, -65555:
+		return fmt.Errorf(
+			"macOS 本地网络权限被系统拦截 (Bonjour error %d)。请前往「系统设置 → 隐私与安全性 → 本地网络」开启 ipaVault；若更新版本后开关已开启但仍不显示设备，请先关闭再重新开启（或选中移除后重启 ipaVault 重新授权）",
+			code,
+		)
+	case -65563:
+		return fmt.Errorf("macOS 系统 mDNSResponder 服务未运行 (Bonjour error %d)", code)
+	default:
+		return fmt.Errorf(
+			"macOS Bonjour 广播注册失败 (DNSServiceRegister error %d)，请检查「系统设置 → 隐私与安全性 → 本地网络」是否已允许 ipaVault",
+			code,
+		)
+	}
 }
 
 func (a *pairableHostAdvertiser) Close() {
@@ -312,7 +335,14 @@ func newRPPairingResponder(conn net.Conn, displayName string, hostAltIRK []byte)
 }
 
 func defaultPairableHostDisplayName() string {
-	host := wirelessHostDisplayName()
+	host := strings.TrimSpace(wirelessHostDisplayName())
+	// Strip macOS Bonjour ".local" suffix so hostnames read cleanly (e.g. ipaVault-MacBook-Pro).
+	lower := strings.ToLower(host)
+	if strings.HasSuffix(lower, ".local.") {
+		host = host[:len(host)-len(".local.")]
+	} else if strings.HasSuffix(lower, ".local") {
+		host = host[:len(host)-len(".local")]
+	}
 	if strings.HasPrefix(strings.ToLower(host), "ipavault") {
 		return host
 	}
@@ -735,7 +765,39 @@ func (a *App) runWirelessPairableHostBody(ctx context.Context, sess *wirelessPai
 		a.addLog("info", "install", "Advertising iOS 27+ wireless pairable host", adv.summary)
 	}
 	if adv.warn != "" {
-		a.addLog("warn", "install", "Wireless pairable-host advertiser fallback active", adv.warn)
+		a.addLog("warn", "install", "Wireless pairable-host advertiser notice", adv.warn)
+	}
+
+	var advAsyncErr error
+	var advErrMu sync.Mutex
+	if adv.errCh != nil || adv.infoCh != nil {
+		go func() {
+			for {
+				select {
+				case aErr, ok := <-adv.errCh:
+					if !ok || aErr == nil {
+						return
+					}
+					advErrMu.Lock()
+					advAsyncErr = aErr
+					advErrMu.Unlock()
+					_ = listener.Close()
+					return
+				case info, ok := <-adv.infoCh:
+					if !ok {
+						adv.infoCh = nil
+						continue
+					}
+					if info != "" {
+						a.addLog("info", "install", "Wireless pairable-host status updated", info)
+					}
+				case <-stopAccept:
+					return
+				case <-ctx.Done():
+					return
+				}
+			}
+		}()
 	}
 
 	a.emitWirelessPairEvent(WirelessPairEventDTO{
@@ -748,6 +810,13 @@ func (a *App) runWirelessPairableHostBody(ctx context.Context, sess *wirelessPai
 
 	conn, err := listener.Accept()
 	if err != nil {
+		advErrMu.Lock()
+		asyncErr := advAsyncErr
+		advErrMu.Unlock()
+		if asyncErr != nil {
+			fail(asyncErr)
+			return
+		}
 		fail(fmt.Errorf("等待 iOS 设备发起配对连接超时或已取消 (accept failed): %w", err))
 		return
 	}

@@ -624,6 +624,13 @@ func (a *App) WindowClose() {
 	a.QuitApp()
 }
 
+func (a *App) tr(zh, en string) string {
+	if a.isChineseTrayUI() {
+		return zh
+	}
+	return en
+}
+
 func (a *App) SetUILocale(loc string) {
 	a.mu.Lock()
 	changed := a.uiLocale != loc
@@ -632,6 +639,7 @@ func (a *App) SetUILocale(loc string) {
 	if changed {
 		a.refreshTrayMenu()
 		a.refreshTrayTooltip()
+		a.refreshAppMenu()
 	}
 }
 
@@ -669,6 +677,9 @@ func (a *App) UpdateSettings(next AppSettings) (AppSettings, error) {
 		a.refreshTrayMenu()
 		a.refreshTrayTooltip()
 	}
+	if next.Language != prev.Language || next.ShowLogs != prev.ShowLogs {
+		a.refreshAppMenu()
+	}
 	var changes []string
 	if next.GlassMode != prev.GlassMode {
 		changes = append(changes, fmt.Sprintf("glass=%s->%s", prev.GlassMode, next.GlassMode))
@@ -702,7 +713,7 @@ func (a *App) SetKeychainPassphrase(passphrase string) {
 }
 
 func (a *App) PickDownloadFolder() (string, error) {
-	return a.openDirDialog("Choose Download Folder", a.GetSettings().DownloadDir)
+	return a.openDirDialog(a.tr("选择下载文件夹", "Choose Download Folder"), a.GetSettings().DownloadDir)
 }
 
 func (a *App) OpenDownloadsFolder() error {

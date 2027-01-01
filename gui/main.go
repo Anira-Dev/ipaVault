@@ -53,22 +53,84 @@ func iconProxyMiddleware(iconHandler http.Handler) application.Middleware {
 	}
 }
 
+type appMenuLabels struct {
+	file                string
+	findApp             string
+	openDownloadsFolder string
+	settings            string
+	view                string
+	search              string
+	purchases           string
+	bookmarks           string
+	downloads           string
+	devices             string
+	logs                string
+	toggleSidebar       string
+	refresh             string
+	account             string
+	signIn              string
+	refreshAccount      string
+}
+
+func appMenuCopy(isChinese bool) appMenuLabels {
+	if isChinese {
+		return appMenuLabels{
+			file:                "文件",
+			findApp:             "查找应用…",
+			openDownloadsFolder: "打开下载文件夹",
+			settings:            "设置…",
+			view:                "显示",
+			search:              "搜索",
+			purchases:           "已购项目",
+			bookmarks:           "版本书签",
+			downloads:           "下载",
+			devices:             "设备",
+			logs:                "日志",
+			toggleSidebar:       "切换侧边栏",
+			refresh:             "刷新",
+			account:             "账户",
+			signIn:              "登录…",
+			refreshAccount:      "刷新账户信息",
+		}
+	}
+	return appMenuLabels{
+		file:                "File",
+		findApp:             "Find App…",
+		openDownloadsFolder: "Open Downloads Folder",
+		settings:            "Settings…",
+		view:                "View",
+		search:              "Search",
+		purchases:           "Purchases",
+		bookmarks:           "Bookmarks",
+		downloads:           "Downloads",
+		devices:             "Devices",
+		logs:                "Logs",
+		toggleSidebar:       "Toggle Sidebar",
+		refresh:             "Refresh",
+		account:             "Account",
+		signIn:              "Sign In…",
+		refreshAccount:      "Refresh Account Info",
+	}
+}
+
 func buildAppMenu(wailsApp *application.App, app *App) *application.Menu {
 	appMenu := wailsApp.NewMenu()
+	labels := appMenuCopy(app.isChineseTrayUI())
+	showLogs := app.GetSettings().ShowLogs
 
 	if runtime.GOOS == "darwin" {
 		appMenu.AddRole(application.AppMenu)
 	}
 
-	fileMenu := appMenu.AddSubmenu("File")
-	fileMenu.Add("Find App…").SetAccelerator("CmdOrCtrl+k").OnClick(func(_ *application.Context) {
+	fileMenu := appMenu.AddSubmenu(labels.file)
+	fileMenu.Add(labels.findApp).SetAccelerator("CmdOrCtrl+k").OnClick(func(_ *application.Context) {
 		app.emitMenuAction("focus-search")
 	})
-	fileMenu.Add("Open Downloads Folder").SetAccelerator("CmdOrCtrl+Shift+o").OnClick(func(_ *application.Context) {
+	fileMenu.Add(labels.openDownloadsFolder).SetAccelerator("CmdOrCtrl+Shift+o").OnClick(func(_ *application.Context) {
 		_ = app.OpenDownloadsFolder()
 	})
 	fileMenu.AddSeparator()
-	fileMenu.Add("Settings…").SetAccelerator("CmdOrCtrl+,").OnClick(func(_ *application.Context) {
+	fileMenu.Add(labels.settings).SetAccelerator("CmdOrCtrl+,").OnClick(func(_ *application.Context) {
 		app.emitMenuAction("open-settings")
 	})
 
@@ -76,38 +138,40 @@ func buildAppMenu(wailsApp *application.App, app *App) *application.Menu {
 		appMenu.AddRole(application.EditMenu)
 	}
 
-	viewMenu := appMenu.AddSubmenu("View")
-	viewMenu.Add("Search").SetAccelerator("CmdOrCtrl+1").OnClick(func(_ *application.Context) {
+	viewMenu := appMenu.AddSubmenu(labels.view)
+	viewMenu.Add(labels.search).SetAccelerator("CmdOrCtrl+1").OnClick(func(_ *application.Context) {
 		app.emitMenuAction("nav-search")
 	})
-	viewMenu.Add("Purchases").SetAccelerator("CmdOrCtrl+2").OnClick(func(_ *application.Context) {
+	viewMenu.Add(labels.purchases).SetAccelerator("CmdOrCtrl+2").OnClick(func(_ *application.Context) {
 		app.emitMenuAction("nav-purchases")
 	})
-	viewMenu.Add("Bookmarks").SetAccelerator("CmdOrCtrl+3").OnClick(func(_ *application.Context) {
+	viewMenu.Add(labels.bookmarks).SetAccelerator("CmdOrCtrl+3").OnClick(func(_ *application.Context) {
 		app.emitMenuAction("nav-bookmarks")
 	})
-	viewMenu.Add("Downloads").SetAccelerator("CmdOrCtrl+4").OnClick(func(_ *application.Context) {
+	viewMenu.Add(labels.downloads).SetAccelerator("CmdOrCtrl+4").OnClick(func(_ *application.Context) {
 		app.emitMenuAction("nav-downloads")
 	})
-	viewMenu.Add("Devices").SetAccelerator("CmdOrCtrl+5").OnClick(func(_ *application.Context) {
+	viewMenu.Add(labels.devices).SetAccelerator("CmdOrCtrl+5").OnClick(func(_ *application.Context) {
 		app.emitMenuAction("nav-devices")
 	})
-	viewMenu.Add("Logs").SetAccelerator("CmdOrCtrl+6").OnClick(func(_ *application.Context) {
-		app.emitMenuAction("nav-logs")
-	})
+	if showLogs {
+		viewMenu.Add(labels.logs).SetAccelerator("CmdOrCtrl+6").OnClick(func(_ *application.Context) {
+			app.emitMenuAction("nav-logs")
+		})
+	}
 	viewMenu.AddSeparator()
-	viewMenu.Add("Toggle Sidebar").SetAccelerator("CmdOrCtrl+Shift+s").OnClick(func(_ *application.Context) {
+	viewMenu.Add(labels.toggleSidebar).SetAccelerator("CmdOrCtrl+Shift+s").OnClick(func(_ *application.Context) {
 		app.emitMenuAction("toggle-sidebar")
 	})
-	viewMenu.Add("Refresh").SetAccelerator("CmdOrCtrl+r").OnClick(func(_ *application.Context) {
+	viewMenu.Add(labels.refresh).SetAccelerator("CmdOrCtrl+r").OnClick(func(_ *application.Context) {
 		app.emitMenuAction("refresh")
 	})
 
-	accountMenu := appMenu.AddSubmenu("Account")
-	accountMenu.Add("Sign In…").OnClick(func(_ *application.Context) {
+	accountMenu := appMenu.AddSubmenu(labels.account)
+	accountMenu.Add(labels.signIn).OnClick(func(_ *application.Context) {
 		app.emitMenuAction("open-signin")
 	})
-	accountMenu.Add("Refresh Account Info").OnClick(func(_ *application.Context) {
+	accountMenu.Add(labels.refreshAccount).OnClick(func(_ *application.Context) {
 		app.emitMenuAction("refresh-account")
 	})
 
@@ -116,6 +180,19 @@ func buildAppMenu(wailsApp *application.App, app *App) *application.Menu {
 	}
 
 	return appMenu
+}
+
+func (a *App) refreshAppMenu() {
+	if runtime.GOOS == "windows" {
+		return
+	}
+	a.mu.Lock()
+	wailsApp := a.wailsApp
+	a.mu.Unlock()
+	if wailsApp == nil {
+		return
+	}
+	wailsApp.Menu.Set(buildAppMenu(wailsApp, a))
 }
 
 func main() {

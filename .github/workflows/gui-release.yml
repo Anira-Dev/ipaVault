@@ -277,7 +277,7 @@ jobs:
             local DMG_STAGE="build/dmg-stage-${ARCH}"
 
             rm -rf "build/bin-${ARCH}" "${DMG_STAGE}"
-            mkdir -p "${APP_DIR}/Contents/MacOS" "${APP_DIR}/Contents/Resources" "${DMG_STAGE}"
+            mkdir -p "${APP_DIR}/Contents/MacOS" "${APP_DIR}/Contents/Resources/zh-Hans.lproj" "${APP_DIR}/Contents/Resources/en.lproj" "${DMG_STAGE}"
             cp build/AppIcon.icns "${APP_DIR}/Contents/Resources/AppIcon.icns"
 
             CGO_ENABLED=1 GOOS=darwin GOARCH="${ARCH}" \
@@ -288,6 +288,18 @@ jobs:
             # Bundle pinned SHA-256 verified Unicorn runtime inside Resources (gzip data file so codesign --deep never mutates its digest)
             (cd .. && go run ./cmd/fetch-unicorn -goos darwin -goarch "${ARCH}" -out-dir "gui/${APP_DIR}/Contents/Resources/unicorn" -gzip)
             test -f "${APP_DIR}/Contents/Resources/unicorn/libunicorn.2.dylib.gz"
+
+            cat << 'EOF' > "${APP_DIR}/Contents/Resources/zh-Hans.lproj/InfoPlist.strings"
+          "CFBundleDisplayName" = "ipaVault";
+          "CFBundleName" = "ipaVault";
+          "NSLocalNetworkUsageDescription" = "ipaVault 需要访问本地网络，以通过 Wi-Fi 发现并配对 iPhone / iPad 设备完成无线安装。";
+          EOF
+
+            cat << 'EOF' > "${APP_DIR}/Contents/Resources/en.lproj/InfoPlist.strings"
+          "CFBundleDisplayName" = "ipaVault";
+          "CFBundleName" = "ipaVault";
+          "NSLocalNetworkUsageDescription" = "ipaVault needs local network access to discover and pair with iPhone/iPad devices over Wi-Fi for wireless IPA installation.";
+          EOF
 
             cat << EOF > "${APP_DIR}/Contents/Info.plist"
           <?xml version="1.0" encoding="UTF-8"?>
@@ -302,6 +314,13 @@ jobs:
             <key>CFBundlePackageType</key><string>APPL</string>
             <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
             <key>CFBundleDevelopmentRegion</key><string>en</string>
+            <key>CFBundleAllowMixedLocalizations</key><true/>
+            <key>CFBundleLocalizations</key>
+            <array>
+              <string>zh_CN</string>
+              <string>zh-Hans</string>
+              <string>en</string>
+            </array>
             <key>CFBundleShortVersionString</key><string>${BUILD_VERSION}</string>
             <key>CFBundleVersion</key><string>${BUILD_VERSION}</string>
             <key>LSMinimumSystemVersion</key><string>${MACOS_MIN}</string>
@@ -334,6 +353,8 @@ jobs:
           EOF
 
             plutil -lint "${APP_DIR}/Contents/Info.plist"
+            plutil -lint "${APP_DIR}/Contents/Resources/zh-Hans.lproj/InfoPlist.strings"
+            plutil -lint "${APP_DIR}/Contents/Resources/en.lproj/InfoPlist.strings"
 
             # Seal the entire app bundle (binary + Info.plist + resources) with an ad-hoc
             # signature so clearing com.apple.quarantine allows launch cleanly on Apple Silicon.

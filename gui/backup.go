@@ -217,9 +217,9 @@ func parseBackupPayload(raw []byte, current AppSettings) (AppSettings, []Version
 func (a *App) ExportBackup() (string, error) {
 	defaultName := fmt.Sprintf("ipavault-backup-%s.json", time.Now().Format("20060102"))
 	dest, err := a.saveFileDialog(
-		"Export Settings & Bookmarks Backup",
+		a.tr("导出设置与书签备份", "Export Settings & Bookmarks Backup"),
 		defaultName,
-		[][2]string{{"JSON Files (*.json)", "*.json"}},
+		[][2]string{{a.tr("JSON 文件 (*.json)", "JSON Files (*.json)"), "*.json"}},
 	)
 	if err != nil || dest == "" {
 		return "", err
@@ -239,9 +239,9 @@ func (a *App) ExportBackup() (string, error) {
 
 func (a *App) ImportBackup() (*BackupImportResultDTO, error) {
 	src, err := a.openFileDialog(
-		"Import Settings & Bookmarks Backup",
+		a.tr("导入设置与书签备份", "Import Settings & Bookmarks Backup"),
 		"",
-		"JSON Files (*.json)",
+		a.tr("JSON 文件 (*.json)", "JSON Files (*.json)"),
 		"*.json",
 	)
 	if err != nil || src == "" {

@@ -552,3 +552,36 @@ func TestGetWindowBackdropMode(t *testing.T) {
 		t.Fatalf("expected fallback translucent, got %q", got)
 	}
 }
+
+func TestNativeLocalizationHelpers(t *testing.T) {
+	app := &App{}
+	app.uiLocale = "zh-CN"
+	if got := app.tr("选择文件夹", "Choose Folder"); got != "选择文件夹" {
+		t.Fatalf("expected Chinese string, got %q", got)
+	}
+	app.uiLocale = "en"
+	if got := app.tr("选择文件夹", "Choose Folder"); got != "Choose Folder" {
+		t.Fatalf("expected English string, got %q", got)
+	}
+
+	zhMenu := appMenuCopy(true)
+	enMenu := appMenuCopy(false)
+	if zhMenu.file != "文件" || zhMenu.view != "显示" || zhMenu.account != "账户" || zhMenu.settings != "设置…" {
+		t.Fatalf("unexpected Chinese menu labels: %+v", zhMenu)
+	}
+	if enMenu.file != "File" || enMenu.view != "View" || enMenu.account != "Account" || enMenu.settings != "Settings…" {
+		t.Fatalf("unexpected English menu labels: %+v", enMenu)
+	}
+}
+
+func TestFormatDarwinDNSServiceError(t *testing.T) {
+	for _, code := range []int{-65570, -65555} {
+		msg := formatDarwinDNSServiceError(code).Error()
+		if !strings.Contains(msg, "本地网络") || !strings.Contains(msg, "Bonjour error") {
+			t.Fatalf("code %d: expected Local Network guidance, got %q", code, msg)
+		}
+	}
+	if msg := formatDarwinDNSServiceError(-65563).Error(); !strings.Contains(msg, "mDNSResponder") {
+		t.Fatalf("expected mDNSResponder message for -65563, got %q", msg)
+	}
+}

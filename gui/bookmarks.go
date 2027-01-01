@@ -142,9 +142,9 @@ func (a *App) DeleteBookmark(id string) ([]VersionBookmarkDTO, error) {
 
 func (a *App) ExportBookmarks() (string, error) {
 	dest, err := a.saveFileDialog(
-		"Export Version Bookmarks",
+		a.tr("导出版本书签", "Export Version Bookmarks"),
 		"ipavault-bookmarks.json",
-		[][2]string{{"JSON Files (*.json)", "*.json"}},
+		[][2]string{{a.tr("JSON 文件 (*.json)", "JSON Files (*.json)"), "*.json"}},
 	)
 	if err != nil || dest == "" {
 		return "", err
@@ -168,9 +168,9 @@ func (a *App) ExportBookmarks() (string, error) {
 
 func (a *App) ImportBookmarks() ([]VersionBookmarkDTO, error) {
 	src, err := a.openFileDialog(
-		"Import Version Bookmarks",
+		a.tr("导入版本书签", "Import Version Bookmarks"),
 		"",
-		"JSON Files (*.json)",
+		a.tr("JSON 文件 (*.json)", "JSON Files (*.json)"),
 		"*.json",
 	)
 	if err != nil || src == "" {

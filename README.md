@@ -128,16 +128,25 @@ go build -o ipatool .
 
 ## 更新日志
 
-### `v2.1.3`（2027-01-01）— 修复不透明模式窄窗布局错位 & 直角贴底 Tab Bar
+### `v2.1.4`（2027-01-01）— macOS 全链路原生中文多语言 & Bonjour 无线配对异步自诊断
+- **macOS 原生多语言完整适配**：
+  - macOS `.app` 包新增 `CFBundleLocalizations`（`zh_CN` / `zh-Hans` / `en`）、`CFBundleAllowMixedLocalizations` 以及 `zh-Hans.lproj` / `en.lproj` 的 `InfoPlist.strings`（含中英文双语本地网络权限说明并经 `plutil -lint` 校验），修复 macOS 下 WKWebView 右键菜单（剪切/拷贝/粘贴/拼写与语法/自动填充）、系统编辑/窗口菜单与文件选择弹窗按钮回退英文的问题；
+  - macOS 顶部原生菜单栏（`文件 / 显示 / 账户`）及全部 6 处原生打开/保存文件弹窗标题支持随应用语言实时中英双语热切换，菜单「日志」项同步遵循全局 `ShowLogs` 开关。
+- **macOS 无线配对 Bonjour 异步回调与自诊断增强**：
+  - 为 macOS `DNSServiceRegister` 接入 `DNSServiceRegisterReply` CGo 回调与 `poll + DNSServiceProcessResult` 事件泵，不再吞掉 macOS 15+ 本地网络隐私异步返回的 `kDNSServiceErr_PolicyDenied (-65570)` / `kDNSServiceErr_NoAuth (-65555)`，拦截时立即中止静默等待并弹出清晰的系统设置授权指引；
+  - 成功注册后在日志中记录 `mDNSResponder` 真实确认信息与活跃网卡/IP，并剥离 macOS 主机名尾部 `.local` 后缀。
+- **CodeQL 安全加固**：为 CDTunnel 握手请求补充载荷长度上界校验，抽离苹果 SRP-3072 配对派生公共函数，代码扫描告警保持 `0 Open`。
+
+<details>
+<summary>展开查看历史版本（v1.0.0 – v2.1.3）</summary>
+
+#### `v2.1.3`（2027-01-01）— 修复不透明模式窄窗布局错位 & 直角贴底 Tab Bar
 - **修复「简洁不透明」模式窗口缩窄（`≤ 820px`）左侧空出空白区的问题**：
   - 修正 CSS 层叠顺序，将 `@media (max-width: 820px)` 响应式规则移至所有材质覆写之后，彻底解决缩窄窗口隐藏侧边栏后顶栏与主内容区仍被左侧 `248px` 桌面偏移顶住的问题。
 - **「简洁不透明」模式底部 Tab Bar 样式统一**：
   - 将不透明模式下的窄窗底部 Tab Bar 改为全宽贴底直角栏（`width: 100%; bottom: 0; border-radius: 0` + 顶部细分隔线），与平直贴边的顶栏和侧边栏视觉完全一致（磨砂与液态玻璃模式仍保留悬浮圆角玻璃胶囊）。
 - **新增布局防回归自动化测试**：
   - 新增 Vitest 样式层叠回归用例（`layout.test.ts`），永久校验窄窗响应式顺序与不透明 Tab Bar 直角约束。
-
-<details>
-<summary>展开查看历史版本（v1.0.0 – v2.1.2）</summary>
 
 #### `v2.1.2`（2027-01-01）— 全链路内存深度瘦身、无黑窗无缝重启 & 脱敏诊断日志增强
 - **全链路内存深度瘦身（Windows 实测前台总内存降低 66%，后台常驻物理内存降至 ~30 MB）**：
