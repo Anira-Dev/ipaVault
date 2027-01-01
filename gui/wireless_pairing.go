@@ -1576,6 +1576,13 @@ func (a *App) runWirelessPairingSession(ctx context.Context, sess *wirelessPairS
 	}
 
 	a.wirelessDiscovery.bindUDID(sess.deviceID, udid)
+	if rec.OSVersion == "" || rec.Model == "" {
+		select {
+		case <-time.After(1200 * time.Millisecond):
+			_ = a.probeWirelessDeviceMetadata(ctx, udid)
+		case <-ctx.Done():
+		}
+	}
 	a.addLog("success", "install", "Wireless device paired", rec.Name)
 	a.emitWirelessPairEvent(WirelessPairEventDTO{
 		SessionID: sess.id,

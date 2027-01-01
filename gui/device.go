@@ -132,12 +132,27 @@ func (a *App) ListConnectedDevices() ([]AppleDeviceDTO, error) {
 		// block wireless device listing when mDNS or saved wireless pairings exist.
 		if wirelessErr == nil || len(discovered) > 0 || len(pairings) > 0 {
 			a.addLog("warn", "install", "usbmuxd unavailable; falling back to wireless devices", usbErr.Error())
-			return mergeConnectedDevices(nil, discovered, pairings, a.wirelessDiscovery), nil
+			merged := mergeConnectedDevices(nil, discovered, pairings, a.wirelessDiscovery)
+			a.triggerWirelessMetadataBackfill(merged)
+			return merged, nil
 		}
 		return nil, usbErr
 	}
 
-	return mergeConnectedDevices(usbDevices, discovered, pairings, a.wirelessDiscovery), nil
+	merged := mergeConnectedDevices(usbDevices, discovered, pairings, a.wirelessDiscovery)
+	a.triggerWirelessMetadataBackfill(merged)
+	return merged, nil
+}
+
+func (a *App) triggerWirelessMetadataBackfill(devices []AppleDeviceDTO) {
+	if a == nil || a.wirelessTunnels == nil {
+		return
+	}
+	for _, d := range devices {
+		if d.ConnectionType == "Wireless" && d.Paired && d.Online && (d.OSVersion == "" || d.Model == "") {
+			a.probeWirelessDeviceMetadataAsync(d.UDID)
+		}
+	}
 }
 
 // deviceSession abstracts USB (usbmuxd) and iOS 27+ wireless tunnel transport

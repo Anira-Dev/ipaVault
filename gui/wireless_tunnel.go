@@ -9,11 +9,13 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/danielpaulus/go-ios/ios"
+	ioshttp "github.com/danielpaulus/go-ios/ios/http"
 	"github.com/danielpaulus/go-ios/ios/tunnel"
 	"github.com/danielpaulus/go-ios/ios/tunnel/tlspsk"
 )
@@ -24,7 +26,15 @@ const (
 	wirelessTunnelIdleTTL    = 2 * time.Minute
 	wirelessDialTimeout      = 10 * time.Second
 	wirelessHandshakeTimeout = 20 * time.Second
+	wirelessProbeCooldown    = 45 * time.Second
 )
+
+type wirelessDeviceInfo struct {
+	UDID        string
+	OSVersion   string
+	Model       string
+	DeviceClass string
+}
 
 type cdTunnelParameters struct {
 	ServerAddress    string `json:"serverAddress"`
@@ -150,6 +160,7 @@ func exchangeWirelessCDTunnelParameters(stream io.ReadWriter) (cdTunnelParameter
 type activeWirelessTunnel struct {
 	udid       string
 	device     ios.DeviceEntry
+	meta       wirelessDeviceInfo
 	controlCon net.Conn
 	tlsConn    net.Conn
 	listener   net.Listener
@@ -237,13 +248,17 @@ func (t *activeWirelessTunnel) release() {
 }
 
 type wirelessTunnelManager struct {
-	mu      sync.Mutex
-	tunnels map[string]*activeWirelessTunnel
+	mu        sync.Mutex
+	tunnels   map[string]*activeWirelessTunnel
+	probing   map[string]bool
+	lastProbe map[string]time.Time
 }
 
 func newWirelessTunnelManager() *wirelessTunnelManager {
 	return &wirelessTunnelManager{
-		tunnels: make(map[string]*activeWirelessTunnel),
+		tunnels:   make(map[string]*activeWirelessTunnel),
+		probing:   make(map[string]bool),
+		lastProbe: make(map[string]time.Time),
 	}
 }
 
@@ -314,7 +329,7 @@ func (a *App) acquireWirelessTunnel(ctx context.Context, udid string) (*activeWi
 	a.wirelessTunnels.tunnels[udid] = tun
 	a.wirelessTunnels.mu.Unlock()
 
-	// Refresh last-connected metadata on disk best-effort.
+	// Refresh last-connected metadata & RSD device properties on disk best-effort.
 	rec.LastConnectedAt = time.Now().Format(time.RFC3339)
 	if ep.ServiceID != "" {
 		rec.LastServiceID = ep.ServiceID
@@ -322,9 +337,75 @@ func (a *App) acquireWirelessTunnel(ctx context.Context, udid string) (*activeWi
 	if ep.Port > 0 {
 		rec.LastPort = ep.Port
 	}
+	if tun.meta.OSVersion != "" {
+		rec.OSVersion = tun.meta.OSVersion
+	}
+	if tun.meta.Model != "" {
+		rec.Model = tun.meta.Model
+	}
+	if tun.meta.DeviceClass != "" {
+		rec.DeviceClass = tun.meta.DeviceClass
+	} else if rec.DeviceClass == "" && rec.Model != "" {
+		rec.DeviceClass = inferDeviceClassFromModel(rec.Model)
+	}
 	_ = saveWirelessPairing(rec)
 
 	return tun, nil
+}
+
+// probeWirelessDeviceMetadata opens (or reuses) a wireless tunnel briefly so
+// the RSD handshake populates OSVersion, Model, and DeviceClass into the
+// persisted wireless-pairings/<udid>.json record, then releases the tunnel.
+func (a *App) probeWirelessDeviceMetadata(ctx context.Context, udid string) bool {
+	if a == nil || a.wirelessTunnels == nil || !isSafeWirelessUDID(udid) {
+		return false
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	probeCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	defer cancel()
+
+	tun, err := a.acquireWirelessTunnel(probeCtx, udid)
+	if err != nil {
+		return false
+	}
+	defer tun.release()
+	return tun.meta.OSVersion != "" || tun.meta.Model != ""
+}
+
+// probeWirelessDeviceMetadataAsync schedules a deduplicated, rate-limited
+// background RSD metadata probe for an online paired wireless device whose
+// OSVersion or Model has not yet been populated.
+func (a *App) probeWirelessDeviceMetadataAsync(udid string) {
+	if a == nil || a.wirelessTunnels == nil || !isSafeWirelessUDID(udid) {
+		return
+	}
+	a.wirelessTunnels.mu.Lock()
+	if a.wirelessTunnels.probing[udid] {
+		a.wirelessTunnels.mu.Unlock()
+		return
+	}
+	if last, ok := a.wirelessTunnels.lastProbe[udid]; ok && time.Since(last) < wirelessProbeCooldown {
+		a.wirelessTunnels.mu.Unlock()
+		return
+	}
+	a.wirelessTunnels.probing[udid] = true
+	a.wirelessTunnels.lastProbe[udid] = time.Now()
+	a.wirelessTunnels.mu.Unlock()
+
+	go func() {
+		defer func() {
+			a.wirelessTunnels.mu.Lock()
+			delete(a.wirelessTunnels.probing, udid)
+			a.wirelessTunnels.mu.Unlock()
+		}()
+		parent := a.ctx
+		if parent == nil {
+			parent = context.Background()
+		}
+		_ = a.probeWirelessDeviceMetadata(parent, udid)
+	}()
 }
 
 func (a *App) resolveWirelessEndpointForPairing(ctx context.Context, rec wirelessPairingRecord) (wirelessEndpoint, error) {
@@ -450,15 +531,7 @@ func openWirelessTunnel(ctx context.Context, rec wirelessPairingRecord, ep wirel
 		UserspaceTUNPort: localPort,
 	}
 
-	rsdSvc, err := ios.NewWithAddrPortDevice(params.ServerAddress, int(params.ServerRSDPort), devEntry)
-	if err != nil {
-		_ = listener.Close()
-		_ = tlsConn.Close()
-		_ = controlConn.Close()
-		return nil, fmt.Errorf("通过无线隧道连接 RSD 失败 (RSD connect failed): %w", err)
-	}
-	rsdResp, err := rsdSvc.Handshake()
-	_ = rsdSvc.Close()
+	rsdResp, rsdMeta, err := performWirelessRSDHandshake(params.ServerAddress, int(params.ServerRSDPort), devEntry)
 	if err != nil {
 		_ = listener.Close()
 		_ = tlsConn.Close()
@@ -474,11 +547,107 @@ func openWirelessTunnel(ctx context.Context, rec wirelessPairingRecord, ep wirel
 	return &activeWirelessTunnel{
 		udid:       rec.UDID,
 		device:     devEntry,
+		meta:       rsdMeta,
 		controlCon: controlConn,
 		tlsConn:    tlsConn,
 		listener:   listener,
 		lastUsed:   time.Now(),
 	}, nil
+}
+
+// performWirelessRSDHandshake executes the XPC-over-HTTP/2 RSD handshake
+// directly so we preserve Apple's Properties dictionary (OSVersion,
+// HumanReadableProductVersionString, ProductType, DeviceClass) that go-ios's
+// RsdService.Handshake() discards.
+func performWirelessRSDHandshake(addr string, port int, devEntry ios.DeviceEntry) (ios.RsdHandshakeResponse, wirelessDeviceInfo, error) {
+	conn, err := ios.ConnectTUNDevice(addr, port, devEntry)
+	if err != nil {
+		return ios.RsdHandshakeResponse{}, wirelessDeviceInfo{}, fmt.Errorf("RSD connect failed: %w", err)
+	}
+	h, err := ioshttp.NewHttpConnection(conn)
+	if err != nil {
+		_ = conn.Close()
+		return ios.RsdHandshakeResponse{}, wirelessDeviceInfo{}, fmt.Errorf("RSD HTTP/2 init failed: %w", err)
+	}
+	defer h.Close()
+
+	x, err := ios.CreateXpcConnection(h)
+	if err != nil {
+		return ios.RsdHandshakeResponse{}, wirelessDeviceInfo{}, fmt.Errorf("RSD XPC init failed: %w", err)
+	}
+	m, err := x.ReceiveOnClientServerStream()
+	if err != nil {
+		return ios.RsdHandshakeResponse{}, wirelessDeviceInfo{}, fmt.Errorf("RSD receive handshake failed: %w", err)
+	}
+	return parseWirelessRSDHandshake(m)
+}
+
+func parseWirelessRSDHandshake(m map[string]any) (ios.RsdHandshakeResponse, wirelessDeviceInfo, error) {
+	var info wirelessDeviceInfo
+	if props, ok := m["Properties"].(map[string]any); ok {
+		propStr := func(keys ...string) string {
+			for _, k := range keys {
+				if v, exists := props[k]; exists {
+					if s, ok := v.(string); ok {
+						if trimmed := strings.TrimSpace(s); trimmed != "" {
+							return trimmed
+						}
+					}
+				}
+			}
+			return ""
+		}
+		info.UDID = propStr("UniqueDeviceID")
+		info.OSVersion = propStr("OSVersion", "HumanReadableProductVersionString", "ProductVersion")
+		info.Model = propStr("ProductType", "HardwareModel")
+		info.DeviceClass = propStr("DeviceClass")
+		if info.DeviceClass == "" && info.Model != "" {
+			info.DeviceClass = inferDeviceClassFromModel(info.Model)
+		}
+	}
+	if info.UDID == "" {
+		return ios.RsdHandshakeResponse{}, wirelessDeviceInfo{}, errors.New("RSD handshake missing UniqueDeviceID")
+	}
+	if msgType, _ := m["MessageType"].(string); msgType != "Handshake" {
+		return ios.RsdHandshakeResponse{}, wirelessDeviceInfo{}, fmt.Errorf("unexpected RSD MessageType %q", msgType)
+	}
+
+	servicesMap, ok := m["Services"].(map[string]any)
+	if !ok {
+		return ios.RsdHandshakeResponse{}, wirelessDeviceInfo{}, errors.New("RSD handshake missing Services map")
+	}
+	services := make(map[string]ios.RsdServiceEntry, len(servicesMap))
+	for name, rawEntry := range servicesMap {
+		entryMap, ok := rawEntry.(map[string]any)
+		if !ok {
+			continue
+		}
+		var portNum uint32
+		switch pv := entryMap["Port"].(type) {
+		case string:
+			if p, err := strconv.ParseUint(strings.TrimSpace(pv), 10, 32); err == nil {
+				portNum = uint32(p)
+			}
+		case uint64:
+			portNum = uint32(pv)
+		case int64:
+			if pv > 0 {
+				portNum = uint32(pv)
+			}
+		case float64:
+			if pv > 0 {
+				portNum = uint32(pv)
+			}
+		}
+		if portNum > 0 {
+			services[name] = ios.RsdServiceEntry{Port: portNum}
+		}
+	}
+
+	return ios.RsdHandshakeResponse{
+		Udid:     info.UDID,
+		Services: services,
+	}, info, nil
 }
 
 func serveWirelessUserspaceTunnel(iface *tunnel.UserSpaceTUNInterface, listener net.Listener) {

@@ -796,6 +796,15 @@ func (a *App) runWirelessPairableHostBody(ctx context.Context, sess *wirelessPai
 	if targetEP != nil {
 		a.wirelessDiscovery.bindUDID(targetEP.ID, udid)
 	}
+	// Best-effort RSD metadata probe right after pairing (while device is unlocked)
+	// so OSVersion and ProductType are populated before the frontend refreshes devices.
+	if rec.OSVersion == "" || rec.Model == "" {
+		select {
+		case <-time.After(1200 * time.Millisecond):
+			_ = a.probeWirelessDeviceMetadata(ctx, udid)
+		case <-ctx.Done():
+		}
+	}
 	a.addLog("success", "install", "iOS 27+ wireless device paired via pairable-host", rec.Name)
 	a.emitWirelessPairEvent(WirelessPairEventDTO{
 		SessionID: sess.id,

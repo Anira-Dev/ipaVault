@@ -1255,3 +1255,49 @@ func TestRPPairingResponder_PairSetup(t *testing.T) {
 		t.Fatalf("unexpected paired peer info: %+v", info)
 	}
 }
+
+func TestParseWirelessRSDHandshake_ExtractsOSVersionAndModel(t *testing.T) {
+	msg := map[string]any{
+		"MessageType": "Handshake",
+		"Properties": map[string]any{
+			"UniqueDeviceID":                    "00008150-000551081E00201C",
+			"OSVersion":                         "27.3.1",
+			"HumanReadableProductVersionString": "27.3.1",
+			"ProductType":                       "iPhone18,2",
+			"DeviceClass":                       "iPhone",
+		},
+		"Services": map[string]any{
+			"com.apple.afc.shim.remote":                       map[string]any{"Port": "58403"},
+			"com.apple.mobile.installation_proxy.shim.remote": map[string]any{"Port": "58408"},
+		},
+	}
+
+	resp, info, err := parseWirelessRSDHandshake(msg)
+	if err != nil {
+		t.Fatalf("parseWirelessRSDHandshake failed: %v", err)
+	}
+	if resp.Udid != "00008150-000551081E00201C" || info.OSVersion != "27.3.1" || info.Model != "iPhone18,2" || info.DeviceClass != "iPhone" {
+		t.Fatalf("unexpected parsed RSD metadata: resp=%+v info=%+v", resp, info)
+	}
+	if resp.GetPort("com.apple.afc.shim.remote") != 58403 || resp.GetPort("com.apple.mobile.installation_proxy.shim.remote") != 58408 {
+		t.Fatalf("unexpected parsed RSD services: %+v", resp.Services)
+	}
+
+	// Fallback to HumanReadableProductVersionString when OSVersion is absent
+	msgFallback := map[string]any{
+		"MessageType": "Handshake",
+		"Properties": map[string]any{
+			"UniqueDeviceID":                    "00008132-001211363E85001C",
+			"HumanReadableProductVersionString": "27.4",
+			"ProductType":                       "iPad16,3",
+		},
+		"Services": map[string]any{},
+	}
+	_, infoFallback, err := parseWirelessRSDHandshake(msgFallback)
+	if err != nil {
+		t.Fatalf("fallback parse failed: %v", err)
+	}
+	if infoFallback.OSVersion != "27.4" || infoFallback.Model != "iPad16,3" || infoFallback.DeviceClass != "iPad" {
+		t.Fatalf("unexpected fallback metadata: %+v", infoFallback)
+	}
+}
