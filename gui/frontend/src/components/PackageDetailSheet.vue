@@ -196,7 +196,7 @@ watch(() => props.filePath, loadPackage);
                       display: inline-flex;
                       align-items: center;
                       gap: 4px;
-                      color: var(--green);
+                      color: var(--green-text);
                       font-size: var(--text-footnote);
                       font-weight: 600;
                     "

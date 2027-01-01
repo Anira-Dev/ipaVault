@@ -874,7 +874,7 @@ async function handleImportBackup() {
               <div
                 v-else-if="updateError"
                 class="list-row__subtitle"
-                style="color: var(--red)"
+                style="color: var(--red-text)"
               >
                 {{ t('settings.updateCheckFail', { error: updateError }) }}
               </div>
@@ -889,7 +889,7 @@ async function handleImportBackup() {
               <div
                 v-else-if="updateInfo && !updateInfo.hasUpdate"
                 class="list-row__subtitle"
-                style="color: var(--green)"
+                style="color: var(--green-text)"
               >
                 {{ t('settings.upToDate', { version: appVersion }) }}
               </div>

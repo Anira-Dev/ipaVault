@@ -444,7 +444,7 @@ watch(pinInput, (val) => {
             <span>{{ t('wireless.scanning') }}</span>
           </div>
 
-          <div v-else-if="scanError && candidates.length === 0" class="list wireless-empty-card" style="color: var(--red)">
+          <div v-else-if="scanError && candidates.length === 0" class="list wireless-empty-card" style="color: var(--red-text)">
             <AlertCircle :size="16" />
             <span>{{ scanError }}</span>
           </div>
@@ -499,7 +499,7 @@ watch(pinInput, (val) => {
                   v-else
                   type="button"
                   class="btn"
-                  :class="confirmingRemoveUdid === (item.udid || item.id) ? 'btn--danger' : 'btn--plain'"
+                  :class="confirmingRemoveUdid === (item.udid || item.id) ? 'btn--destructive' : 'btn--plain'"
                   :disabled="busyAction"
                   @click="handleRemovePairing(item)"
                 >
@@ -522,8 +522,8 @@ watch(pinInput, (val) => {
             v-if="!inPairingFlow && pairedCount > 0"
             type="button"
             class="btn"
-            :class="confirmingResetAll ? 'btn--danger' : 'btn--plain'"
-            :style="!confirmingResetAll ? { color: 'var(--red)' } : undefined"
+            :class="confirmingResetAll ? 'btn--destructive' : 'btn--plain'"
+            :style="!confirmingResetAll ? { color: 'var(--red-text)' } : undefined"
             :disabled="busyAction"
             @click="handleResetAll"
           >

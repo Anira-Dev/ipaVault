@@ -283,6 +283,7 @@ const loadingDevices = ref(false);
 const devicesError = ref('');
 const installs = ref<InstallTask[]>([]);
 const installTarget = ref<{ ipaPath: string; appName: string; deviceUdid?: string } | null>(null);
+const pendingInstallTarget = ref<{ ipaPath: string; appName: string; deviceUdid?: string } | null>(null);
 const confirmingRemoveDeviceUdid = ref('');
 const removingDeviceUdid = ref('');
 
@@ -856,6 +857,29 @@ function openInstallSheet(ipaPath: string, appName: string, deviceUdid?: string)
   }
 }
 
+function openWirelessPairingFromInstall() {
+  if (installTarget.value) {
+    pendingInstallTarget.value = { ...installTarget.value };
+    installTarget.value = null;
+  }
+  showWirelessPairing.value = true;
+}
+
+function handleWirelessPaired(udid?: string) {
+  if (udid && pendingInstallTarget.value) {
+    pendingInstallTarget.value = { ...pendingInstallTarget.value, deviceUdid: udid };
+  }
+  void refreshDevices();
+}
+
+function handleWirelessPairingClose() {
+  showWirelessPairing.value = false;
+  if (pendingInstallTarget.value) {
+    installTarget.value = pendingInstallTarget.value;
+    pendingInstallTarget.value = null;
+  }
+}
+
 async function handlePickLocalIPA(deviceUdid?: string) {
   const picked = await wailsBridge.pickLocalIPA();
   if (!picked) return;
@@ -1234,6 +1258,7 @@ function handleKeydown(e: KeyboardEvent) {
   }
   const mod = e.metaKey || e.ctrlKey;
   if (e.key === 'Escape') {
+    if (showWirelessPairing.value) return;
     if (inspectedPackagePath.value) inspectedPackagePath.value = null;
     else if (showBatchDownload.value) showBatchDownload.value = false;
     else if (showDirectDownload.value) showDirectDownload.value = false;
@@ -1675,7 +1700,7 @@ watch(platform, () => {
               <span
                 v-if="account?.country && !settings.privacyMode"
                 class="status-pill"
-                style="padding: 1px 6px; font-size: 10px"
+                style="padding: 1px 6px; font-size: var(--text-caption)"
               >
                 {{ account.country }}
               </span>
@@ -2995,7 +3020,7 @@ watch(platform, () => {
                     v-if="isNative && (dev.connectionType === 'Wireless' || dev.paired)"
                     type="button"
                     class="btn"
-                    :class="confirmingRemoveDeviceUdid === dev.udid ? 'btn--danger' : 'btn--plain'"
+                    :class="confirmingRemoveDeviceUdid === dev.udid ? 'btn--destructive' : 'btn--plain'"
                     :disabled="removingDeviceUdid === dev.udid"
                     @click="handleRemoveWirelessDevice(dev)"
                   >
@@ -3230,7 +3255,7 @@ watch(platform, () => {
       :initial-device-udid="installTarget.deviceUdid"
       @close="installTarget = null"
       @refresh-devices="refreshDevices"
-      @open-wireless-pairing="showWirelessPairing = true"
+      @open-wireless-pairing="openWirelessPairingFromInstall"
       @confirm="handleConfirmInstall"
     />
 
@@ -3238,8 +3263,8 @@ watch(platform, () => {
     <WirelessPairingSheet
       v-if="showWirelessPairing"
       :privacy-mode="settings.privacyMode"
-      @close="showWirelessPairing = false"
-      @paired="() => refreshDevices()"
+      @close="handleWirelessPairingClose"
+      @paired="handleWirelessPaired"
       @changed="() => refreshDevices()"
       @notify="notify"
     />

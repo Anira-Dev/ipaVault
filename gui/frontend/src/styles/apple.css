@@ -36,8 +36,11 @@
   --accent-text: #0062ce;
   --red: #ff3b30;
   --red-fill: #de332a;
+  --red-text: #c92a22;
   --green: #34c759;
+  --green-text: #147a32;
   --orange: #ff9500;
+  --orange-text: #a85200;
   --gray: #8e8e93;
 
   /* Liquid Glass functional layer tokens */
@@ -126,8 +129,11 @@
     --accent-text: #3f9eff;
     --red: #ff453a;
     --red-fill: #d83b31;
+    --red-text: #ff6165;
     --green: #30d158;
+    --green-text: #4ad968;
     --orange: #ff9f0a;
+    --orange-text: #ffa056;
     --gray: #8e8e93;
     --glass-bg: rgba(30, 30, 32, 0.55);
     --glass-border: rgba(255, 255, 255, 0.12);
@@ -179,8 +185,11 @@
   --accent-text: #3f9eff;
   --red: #ff453a;
   --red-fill: #d83b31;
+  --red-text: #ff6165;
   --green: #30d158;
+  --green-text: #4ad968;
   --orange: #ff9f0a;
+  --orange-text: #ffa056;
   --gray: #8e8e93;
   --glass-bg: rgba(30, 30, 32, 0.55);
   --glass-border: rgba(255, 255, 255, 0.12);
@@ -1148,7 +1157,7 @@ html[data-glass-mode="liquid"] .icon-btn.glass-pill--icon {
 }
 
 .banner__icon--warn {
-  color: var(--orange);
+  color: var(--orange-text);
 }
 
 .banner__title {
@@ -2606,8 +2615,8 @@ html[data-glass-mode="liquid"] .drop-overlay__card {
   background: var(--gray);
 }
 
-.list-row--offline {
-  opacity: 0.72;
+.list-row--offline .list-row__title {
+  color: var(--label-2);
 }
 
 .wireless-intro {
@@ -2652,7 +2661,7 @@ html[data-glass-mode="liquid"] .drop-overlay__card {
 }
 
 .wireless-stage__desc--err {
-  color: var(--red);
+  color: var(--red-text);
   word-break: break-word;
 }
 
