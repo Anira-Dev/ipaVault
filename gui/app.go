@@ -205,6 +205,10 @@ type App struct {
 	verMetaSaveTimer *time.Timer
 	verMetaCancelMu  sync.Mutex
 	verMetaCancel    context.CancelFunc
+
+	wirelessDiscovery *wirelessDiscoveryState
+	wirelessPairing   *wirelessPairingManager
+	wirelessTunnels   *wirelessTunnelManager
 }
 
 func NewApp() *App {
@@ -225,9 +229,12 @@ func NewApp() *App {
 		activeProfileID: ps.ActiveID,
 		profiles:        ps.Profiles,
 		localPkgCache:   make(map[string]cachedLocalPackage, 32),
-		verMetaCache:    verCache,
-		verMetaSeenAt:   verSeenAt,
-		verMetaPersist:  true,
+		verMetaCache:      verCache,
+		verMetaSeenAt:     verSeenAt,
+		verMetaPersist:    true,
+		wirelessDiscovery: newWirelessDiscoveryState(),
+		wirelessPairing:   newWirelessPairingManager(),
+		wirelessTunnels:   newWirelessTunnelManager(),
 	}
 }
 
@@ -253,6 +260,12 @@ func (a *App) shutdown() {
 	a.CancelVersionMetadataResolution()
 	a.flushVersionMetaCache()
 	saveReleaseNotesCacheToDisk()
+	if a.wirelessPairing != nil {
+		a.wirelessPairing.cancelAll()
+	}
+	if a.wirelessTunnels != nil {
+		a.wirelessTunnels.closeAll()
+	}
 	a.downloadsMu.Lock()
 	for _, cancel := range a.cancels {
 		cancel()

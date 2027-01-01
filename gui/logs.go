@@ -28,7 +28,7 @@ var (
 	reMacUserPath = regexp.MustCompile(`(/Users/|/home/)([^/\s]+)`)
 	reUDIDDash    = regexp.MustCompile(`\b([0-9A-Fa-f]{8}-[0-9A-Fa-f]{16})\b`)
 	reUDIDHex40   = regexp.MustCompile(`\b([0-9A-Fa-f]{40})\b`)
-	reSecretKV    = regexp.MustCompile(`(?i)((?:password|passwd|passwordToken|authCode|auth-code|token|cookie|set-cookie|authorization|x-apple-actionsignature|kbsync|dsid|sinf|keychain-passphrase)\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;&|]+)`)
+	reSecretKV    = regexp.MustCompile(`(?i)((?:password|passwd|passwordToken|authCode|auth-code|token|cookie|set-cookie|authorization|x-apple-actionsignature|kbsync|dsid|sinf|keychain-passphrase|pin|privateKey|sharedSecret|altIrk|psk|pairingKey)\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;&|]+)`)
 )
 
 // sanitizeLogText redacts personally identifiable information (emails, OS usernames in paths,
