@@ -19,14 +19,15 @@ func safeCGoString(p *C.char) string {
 
 //export ipavaultDarwinDNSRegisterCallback
 func ipavaultDarwinDNSRegisterCallback(
-	_ C.DNSServiceRef,
-	_ C.DNSServiceFlags,
+	sdRef C.DNSServiceRef,
+	flags C.DNSServiceFlags,
 	errorCode C.DNSServiceErrorType,
 	name *C.char,
 	regtype *C.char,
 	domain *C.char,
 	context C.uintptr_t,
 ) {
+	_, _ = sdRef, flags
 	if context == 0 {
 		return
 	}

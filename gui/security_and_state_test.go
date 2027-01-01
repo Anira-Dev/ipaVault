@@ -2,17 +2,22 @@ package main
 
 import (
 	"bytes"
+	"context"
+	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"image"
 	"image/color"
 	"image/png"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/majd/ipatool/v2/pkg/appstore"
 )
@@ -583,5 +588,92 @@ func TestFormatDarwinDNSServiceError(t *testing.T) {
 	}
 	if msg := formatDarwinDNSServiceError(-65563).Error(); !strings.Contains(msg, "mDNSResponder") {
 		t.Fatalf("expected mDNSResponder message for -65563, got %q", msg)
+	}
+}
+
+func TestAcceptFirstWirelessHandshakeSkipsIdleAndEOFLoserSockets(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	defer ln.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+
+	type result struct {
+		conn net.Conn
+		err  error
+	}
+	resCh := make(chan result, 1)
+	go func() {
+		conn, _, hErr := acceptFirstWirelessHandshake(ctx, ln, "ipaVault-TestMac", make([]byte, 16), nil)
+		resCh <- result{conn: conn, err: hErr}
+	}()
+
+	addr := ln.Addr().String()
+
+	// Socket 1: connects and immediately closes (EOF loser from Happy Eyeballs)
+	s1, err := net.Dial("tcp", addr)
+	if err != nil {
+		t.Fatalf("dial s1: %v", err)
+	}
+	_ = s1.Close()
+
+	// Socket 2: connects and stays completely idle (stalled Happy Eyeballs path)
+	s2, err := net.Dial("tcp", addr)
+	if err != nil {
+		t.Fatalf("dial s2: %v", err)
+	}
+	defer s2.Close()
+
+	// Socket 3: sends the real RPPairing handshake request
+	s3, err := net.Dial("tcp", addr)
+	if err != nil {
+		t.Fatalf("dial s3: %v", err)
+	}
+	defer s3.Close()
+
+	reqBody, _ := json.Marshal(map[string]any{
+		"message": map[string]any{
+			"plain": map[string]any{
+				"_0": map[string]any{
+					"request": map[string]any{
+						"_0": map[string]any{
+							"handshake": map[string]any{
+								"_0": map[string]any{
+									"wireProtocolVersion": 26,
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+	})
+	frame := make([]byte, len(rpPairingMagic)+2+len(reqBody))
+	copy(frame, rpPairingMagic)
+	binary.BigEndian.PutUint16(frame[len(rpPairingMagic):len(rpPairingMagic)+2], uint16(len(reqBody)))
+	copy(frame[len(rpPairingMagic)+2:], reqBody)
+	if _, err := s3.Write(frame); err != nil {
+		t.Fatalf("write handshake on s3: %v", err)
+	}
+
+	// Verify s3 wins and receives the RPPairing handshake response cleanly
+	_ = s3.SetReadDeadline(time.Now().Add(2 * time.Second))
+	magic := make([]byte, len(rpPairingMagic))
+	if _, err := io.ReadFull(s3, magic); err != nil {
+		t.Fatalf("read response magic on s3: %v", err)
+	}
+	if string(magic) != rpPairingMagic {
+		t.Fatalf("unexpected response magic %q", string(magic))
+	}
+
+	res := <-resCh
+	if res.err != nil {
+		t.Fatalf("acceptFirstWirelessHandshake failed: %v", res.err)
+	}
+	if res.conn != nil {
+		_ = res.conn.Close()
 	}
 }

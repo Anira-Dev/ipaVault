@@ -439,7 +439,7 @@ func (r *rpPairingResponder) recvPairingTLV(ctx context.Context) ([]byte, error)
 	return extractPairingDataBytes(ev)
 }
 
-func (r *rpPairingResponder) handshake(ctx context.Context) error {
+func (r *rpPairingResponder) readHandshakeRequest(ctx context.Context) error {
 	req, err := r.readPlain(ctx)
 	if err != nil {
 		return fmt.Errorf("read device handshake: %w", err)
@@ -453,7 +453,10 @@ func (r *rpPairingResponder) handshake(ctx context.Context) error {
 			return errors.New("device requested pair-verify instead of device-initiated pair-setup")
 		}
 	}
+	return nil
+}
 
+func (r *rpPairingResponder) sendHandshakeResponse() error {
 	return r.sendPlain(map[string]any{
 		"response": map[string]any{
 			"forRequestIdentifier": 0,
@@ -481,6 +484,153 @@ func (r *rpPairingResponder) handshake(ctx context.Context) error {
 			},
 		},
 	})
+}
+
+func (r *rpPairingResponder) handshake(ctx context.Context) error {
+	if err := r.readHandshakeRequest(ctx); err != nil {
+		return err
+	}
+	return r.sendHandshakeResponse()
+}
+
+func remoteAddrFamily(addr net.Addr) string {
+	if addr == nil {
+		return "unknown"
+	}
+	if ta, ok := addr.(*net.TCPAddr); ok && ta.IP != nil {
+		if ta.IP.To4() != nil {
+			return "ipv4"
+		}
+		if ta.IP.IsLinkLocalUnicast() {
+			return "ipv6-ll"
+		}
+		return "ipv6"
+	}
+	return addr.Network()
+}
+
+// acceptFirstWirelessHandshake concurrently handles inbound TCP connections so
+// iOS Happy Eyeballs multi-path connects (e.g. IPv6/AWDL + IPv4 on macOS) cannot
+// stall or abort pairing when a losing socket sits idle or closes with EOF.
+func acceptFirstWirelessHandshake(
+	ctx context.Context,
+	listener net.Listener,
+	displayName string,
+	hostAltIRK []byte,
+	logFn func(level, msg, detail string),
+) (net.Conn, *rpPairingResponder, error) {
+	type handshakeWinner struct {
+		conn      net.Conn
+		responder *rpPairingResponder
+	}
+
+	raceCtx, cancelRace := context.WithCancel(ctx)
+	defer cancelRace()
+
+	winCh := make(chan handshakeWinner, 1)
+	acceptErrCh := make(chan error, 1)
+
+	var (
+		mu      sync.Mutex
+		pending = make(map[net.Conn]struct{})
+		won     bool
+	)
+
+	closeLosersLocked := func(keep net.Conn) {
+		for c := range pending {
+			if c != keep {
+				_ = c.Close()
+				delete(pending, c)
+			}
+		}
+	}
+
+	go func() {
+		for {
+			c, err := listener.Accept()
+			if err != nil {
+				select {
+				case acceptErrCh <- err:
+				default:
+				}
+				return
+			}
+
+			mu.Lock()
+			if won {
+				mu.Unlock()
+				_ = c.Close()
+				return
+			}
+			pending[c] = struct{}{}
+			mu.Unlock()
+
+			family := remoteAddrFamily(c.RemoteAddr())
+			if logFn != nil {
+				logFn("info", "Accepted inbound wireless pairing TCP connection", fmt.Sprintf("family=%s", family))
+			}
+
+			go func(conn net.Conn, fam string) {
+				resp := newRPPairingResponder(conn, displayName, hostAltIRK)
+				if err := resp.readHandshakeRequest(raceCtx); err != nil {
+					mu.Lock()
+					isWon := won
+					delete(pending, conn)
+					mu.Unlock()
+					_ = conn.Close()
+					if !isWon && raceCtx.Err() == nil && logFn != nil {
+						logFn("info", "Ignored pre-handshake wireless connection", fmt.Sprintf("family=%s err=%v", fam, err))
+					}
+					return
+				}
+
+				mu.Lock()
+				if won {
+					delete(pending, conn)
+					mu.Unlock()
+					_ = conn.Close()
+					return
+				}
+				won = true
+				closeLosersLocked(conn)
+				delete(pending, conn)
+				mu.Unlock()
+
+				if err := resp.sendHandshakeResponse(); err != nil {
+					_ = conn.Close()
+					select {
+					case acceptErrCh <- fmt.Errorf("send RPPairing handshake response: %w", err):
+					default:
+					}
+					return
+				}
+
+				select {
+				case winCh <- handshakeWinner{conn: conn, responder: resp}:
+				default:
+					_ = conn.Close()
+				}
+			}(c, family)
+		}
+	}()
+
+	select {
+	case w := <-winCh:
+		cancelRace()
+		return w.conn, w.responder, nil
+	case err := <-acceptErrCh:
+		cancelRace()
+		mu.Lock()
+		closeLosersLocked(nil)
+		mu.Unlock()
+		return nil, nil, err
+	case <-ctx.Done():
+		cancelRace()
+		mu.Lock()
+		closeLosersLocked(nil)
+		mu.Unlock()
+		return nil, nil, ctx.Err()
+	}
 }
 
 func generateRandom6DigitPIN() (string, error) {
@@ -808,7 +958,15 @@ func (a *App) runWirelessPairableHostBody(ctx context.Context, sess *wirelessPai
 		Message:   fmt.Sprintf("请在 iPhone 打开「设置 → 隐私与安全性 → 开发者模式 → 其他设备」并点击 %s", displayName),
 	})
 
-	conn, err := listener.Accept()
+	conn, responder, err := acceptFirstWirelessHandshake(
+		ctx,
+		listener,
+		displayName,
+		hostAltIRK,
+		func(level, msg, detail string) {
+			a.addLog(level, "install", msg, detail)
+		},
+	)
 	if err != nil {
 		advErrMu.Lock()
 		asyncErr := advAsyncErr
@@ -817,10 +975,11 @@ func (a *App) runWirelessPairableHostBody(ctx context.Context, sess *wirelessPai
 			fail(asyncErr)
 			return
 		}
-		fail(fmt.Errorf("等待 iOS 设备发起配对连接超时或已取消 (accept failed): %w", err))
+		fail(fmt.Errorf("等待 iOS 设备发起配对连接超时或已取消 (accept/handshake failed): %w", err))
 		return
 	}
 	defer conn.Close()
+	a.addLog("info", "install", "Completed iOS 27+ wireless pairing handshake", fmt.Sprintf("family=%s", remoteAddrFamily(conn.RemoteAddr())))
 	// Keep mDNS advertisement alive until pairing finishes (defer adv.Close());
 	// sending an early TTL=0 goodbye packet right after Accept() causes iOS 27
 	// to immediately abort with "The connection was interrupted."
@@ -835,18 +994,13 @@ func (a *App) runWirelessPairableHostBody(ctx context.Context, sess *wirelessPai
 		}
 	}()
 
-	responder := newRPPairingResponder(conn, displayName, hostAltIRK)
-	if err := responder.handshake(ctx); err != nil {
-		fail(fmt.Errorf("iOS 27+ 无线握手失败 (responder handshake failed): %w", err))
-		return
-	}
-
 	peerInfo, err := responder.acceptPairSetup(
 		ctx,
 		hostID,
 		pub,
 		priv,
 		func(pin string) {
+			a.addLog("info", "install", "Received Pair-Setup M1; generated 6-digit PIN and sent M2", displayName)
 			a.emitWirelessPairEvent(WirelessPairEventDTO{
 				SessionID: sess.id,
 				DeviceID:  sess.deviceID,
@@ -857,6 +1011,7 @@ func (a *App) runWirelessPairableHostBody(ctx context.Context, sess *wirelessPai
 			})
 		},
 		func() {
+			a.addLog("info", "install", "Received Pair-Setup M3; verifying 6-digit PIN", displayName)
 			a.emitWirelessPairEvent(WirelessPairEventDTO{
 				SessionID: sess.id,
 				DeviceID:  sess.deviceID,
