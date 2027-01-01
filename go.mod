@@ -16,7 +16,7 @@ require (
 	github.com/juju/persistent-cookiejar v1.0.0
 	github.com/klauspost/compress v1.21.0
 	github.com/majd/go-apfs v1.0.29
-	github.com/modelcontextprotocol/go-sdk v1.9.1
+	github.com/modelcontextprotocol/go-sdk v1.8.0
 	github.com/onsi/ginkgo/v2 v2.40.2
 	github.com/onsi/gomega v1.47.2
 	github.com/rs/zerolog v1.35.1

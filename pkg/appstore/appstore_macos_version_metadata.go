@@ -63,11 +63,6 @@ func (t *appstore) readVersionMetadataFromMacPackage(ctx context.Context, item d
 	if err != nil {
 		return versionMetadata{}, err
 	}
-	if item.URL != "" {
-		if sz, sErr := remoteFileSize(t.httpClient, item.URL); sErr == nil && sz > 0 {
-			meta.SizeBytes = sz
-		}
-	}
 	return meta, nil
 }
 

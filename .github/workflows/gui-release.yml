@@ -37,7 +37,14 @@ jobs:
         run: |
           npm ci
           npm run typecheck
+          npm test
           npm run build
+
+      - name: Run GUI Go unit tests
+        working-directory: gui
+        run: |
+          go vet ./...
+          go test -count=1 ./...
 
       - name: Build native GUI binary & Setup installer (Windows)
         working-directory: gui
@@ -143,7 +150,14 @@ jobs:
         run: |
           npm ci
           npm run typecheck
+          npm test
           npm run build
+
+      - name: Run GUI Go unit tests
+        working-directory: gui
+        run: |
+          go vet -tags gtk3 ./...
+          go test -tags gtk3 -count=1 ./...
 
       - name: Build native GUI binary (Linux)
         working-directory: gui
@@ -217,7 +231,14 @@ jobs:
         run: |
           npm ci
           npm run typecheck
+          npm test
           npm run build
+
+      - name: Run GUI Go unit tests
+        working-directory: gui
+        run: |
+          go vet ./...
+          go test -count=1 ./...
 
       - name: Build native GUI app bundles & DMGs (macOS arm64 + amd64)
         working-directory: gui

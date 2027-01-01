@@ -3,7 +3,7 @@ import type { LanguagePreference } from './types';
 
 export type Locale = 'zh-CN' | 'en';
 
-const messages = {
+export const messages = {
   'zh-CN': {
     // Navigation & Shell
     'nav.store': '商店',
