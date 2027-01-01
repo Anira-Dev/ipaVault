@@ -62,8 +62,9 @@
   - Races 5 version sources in parallel with persistent disk caching to load display versions, release dates, **per-version App Store release notes**, **exact package sizes**, and **real per-version IPA icons** (low-bandwidth partial-zip fetch with pure-Go Apple `CgBI`/`iDOT` decoding), backed by conservative Apple ID throttling and rate-limit circuit breakers.
   - **Multi-source version history fallback, per-app switcher & custom priority**: queries Apple's official API first by default and automatically falls back to third-party archives (`Bilin` / `Timbrd` / `Agzy` / `iosdump`) on failure or unpurchased apps — switch sources per app right inside App Details, or reorder, toggle, extend, and test them in Settings.
   - Save favorite historical versions as **Version Bookmarks** with multi-select tags, notes, 1-click Download All, plus **1-click Settings & Bookmarks Backup/Restore** in Settings (strictly excludes Apple Account IDs, emails, and credentials).
-- **Native Apple Device Installation & Lossless Update Blocking**
-  - Connect an iPhone or iPad over USB (`usbmuxd` + AFC + `com.apple.mobile.installation_proxy`) to install or `Upgrade` App Store-signed `.ipa` packages natively — no jailbreak or developer mode required, with a 1-click Microsoft Store shortcut for Apple Devices drivers on Windows.
+- **Native Apple Device Installation (USB & iOS 27+ Wireless) & Lossless Update Blocking**
+  - **iOS 27+ Wireless Pairing & USB-Free Remote Install**: Pair and install `.ipa` packages over the same Wi-Fi network without a USB cable, admin privileges, virtual TUN drivers, or Apple Devices drivers — uses local mDNS discovery, 6-digit PIN pairing, and a userspace TLS-PSK encrypted tunnel to `AFC` and `installation_proxy` (~23–25 MB/s over Wi-Fi, auto-closes after 2 minutes idle), while preserving USB (`usbmuxd`) support and preferring USB automatically when both are connected.
+  - Installs or `Upgrade`s App Store-signed `.ipa` packages natively with human-readable Apple model names (e.g. `iPhone 17`), plus a 1-click Microsoft Store shortcut for Apple Devices drivers on Windows.
   - Populates complete Apple purchaser metadata (including `AltDSID` and Family Sharing fields) so iOS **Offload App → Reinstall App** works natively; enabling **Block App Store Updates** keeps the full purchase record intact and only raises the external version ID without breaking the App Store signature or Offload → Reinstall.
 - **Local Package Inspector & Redacted Diagnostic Logs**
   - Automatically scans your download folder (defaulting to the OS system Downloads folder) for `.ipa` and `.pkg` files with **Group by App** collapsible cards, embedded artwork & metadata, App Store display filenames, optional **Save No-Update IPA on Download**, optional Apple Account ID suffix, **Direct / System Proxy / Custom Proxy** selector with 1-click testing, and **in-app update checks with 1-click Windows auto-update**.
@@ -130,13 +131,23 @@ go build -o ipatool .
 
 ## Changelog
 
-### `v2.0.8` (2027-01-01) — Multi-Mirror Acceleration for Unicorn Auth Runtime (No-Proxy First Sign-In)
+### `v2.1.0` (2027-01-01) — iOS 27+ Wireless Pairing & USB-Free Remote Installation
+- **iOS 27+ Wireless Pairing & USB-Free Remote `.ipa` Installation (Hardware Verified)**:
+  - Pair and install signed `.ipa` packages over the same Wi-Fi network with **no USB cable, no administrator privileges, no virtual TUN driver, and no Apple Devices / iTunes driver required** (verified on Windows 11 + iPhone 17 / iOS 27.3.1 at ~23–25 MB/s over Wi-Fi);
+  - Implements dual-strategy `_remotepairing._tcp` mDNS discovery (piercing Windows Public Wi-Fi firewalls), `_remotepairing-pairable-host._tcp` host advertising with SRP-3072 6-digit PIN pairing (plus legacy `awaiting_pin` / `awaiting_trust` fallback), and a gVisor userspace TLS-PSK CoreDevice tunnel with automatic 2-minute idle teardown;
+  - Adds an Apple HIG + Liquid Glass **Wireless Pairing Sheet** (zero-delay large 6-digit PIN display, guided iOS steps, LAN scanner, per-device removal, and full reset); stores pairing keys locally with `0600` permissions strictly excluded from configuration backups, with automatic PIN/key redaction in logs;
+  - Unifies USB and Wireless install transports under `deviceSession` (preferring USB when both are connected, gracefully falling back to wireless devices when `usbmuxd` is absent) while reusing full purchaser metadata, lossless Block App Store Updates, `Upgrade` in-place restore, and `2 MiB` buffered AFC uploads.
+- **Automatic Wireless OS Version Backfill & Human-Readable Apple Model Names**:
+  - Reads `OSVersion`, `Model`, and `DeviceClass` directly from RSD handshake `Properties`, persists them locally, and emits `devices:updated` for instant UI refresh;
+  - Maps Apple hardware identifiers (e.g. `iPhone18,3`) to friendly product names (`iPhone 17`, `iPhone 17 Pro`, `iPhone Air`, and modern iPhone/iPad models) across the Devices view and Install Sheet with `USB` / `Wi-Fi` / `Wi-Fi · Offline` status pills.
+
+<details>
+<summary>View earlier releases (v1.0.0 – v2.0.8)</summary>
+
+#### `v2.0.8` (2027-01-01) — Multi-Mirror Acceleration for Unicorn Auth Runtime (No-Proxy First Sign-In)
 - **Added cross-platform multi-mirror staggered hedging and fallback for Unicorn runtime downloads**:
   - Resolves first-time sign-in timeouts in regions where direct GitHub Releases / PyPI / MSYS2 connections stall: tries the official URL first, hedges to high-speed mirrors after `1.8s`, and falls back automatically across verified mirrors (GitHub mirrors for Windows x64, Aliyun & Tsinghua TUNA PyPI for macOS/Linux, USTC & Tsinghua TUNA MSYS2 for Windows ARM64);
   - Fast official connections finish untouched without contacting mirrors; every downloaded archive and extracted library remains strictly verified against upstream's pinned SHA-256 checksums before use.
-
-<details>
-<summary>View earlier releases (v1.0.0 – v2.0.7)</summary>
 
 #### `v2.0.7` (2026-12-31) — Windows WebView2 Runtime Missing Prompt & macOS Layout Polish
 - **Windows pre-flight WebView2 Runtime check & download prompt**:

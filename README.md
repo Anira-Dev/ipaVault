@@ -62,8 +62,9 @@
   - 打开应用详情时通过多源并行竞速 + 持久化磁盘缓存快速解析历史版本的**具体版本号、发布日期、更新日志、安装包体积**以及**历史包内真实图标**（低流量局部读取并自动解码 Apple `CgBI`/`iDOT` 格式，方便避开节日促销“牛皮癣”图标），并内置 Apple ID 保守并发节流与限流自动熔断保护。
   - 支持 **历史版本多接口自动回退、详情页实时切换来源与自定义优先级**：默认优先使用苹果官方接口，失败或未入库时自动回退至第三方历史库（内置 Bilin / Timbrd / Agzy / iosdump，可在设置页自定义排序、开关、新增接口与一键测速，也可在应用详情页按需切换单个应用的版本源）。
   - 支持收藏常用历史版本（如 `养老版`、`纯净图标`、`无广告`、`体积小`），支持标签多选筛选、一键下载全部，并在设置页支持 **一键导出/恢复所有设置与书签（严格不含任何账号 ID 与登录凭据）**。
-- **Apple 设备 USB 直连原生安装 & 无损阻止更新**
-  - 通过 `usbmuxd` + AFC + `com.apple.mobile.installation_proxy` 将已签名的 `.ipa` 原生安装或原地 `Upgrade` 到 iPhone / iPad，**免越狱、免开发者模式**；Windows 未检测到设备时提供一键直达 Microsoft Store 安装官方「Apple 设备」驱动的快捷入口。
+- **Apple 设备 USB / Wi-Fi 免线原生安装 & 无损阻止更新**
+  - **支持 iOS 27+ 无线配对与免 USB 远程安装**：无需数据线、免管理员权限、免装虚拟网卡驱动与 Apple Devices 驱动——同一 Wi-Fi 下通过局域网 mDNS 广播 + 6 位配对码即可完成配对，经用户态 TLS-PSK 加密隧道直连 `AFC` 与 `installation_proxy` 高速安装 `.ipa`（实测 23–25 MB/s，空闲 2 分钟自动断开零额外耗电）；同时完整保留 USB 直连（`usbmuxd`）通道并自动优先 USB。
+  - 支持将已签名的 `.ipa` 原生安装或原地 `Upgrade` 到 iPhone / iPad，自动将设备内部代号映射为具体机型名称（如 `iPhone 17`）；Windows 未检测到 USB 设备时提供一键直达 Microsoft Store 安装官方「Apple 设备」驱动的快捷入口。
   - 下载与安装自动写入完整苹果官方购买记录（含 `AltDSID` 与家庭共享兼容），确保 iOS「卸载 App」后可直接点击桌面图标重新安装；勾选 **阻止 App Store 更新** 时仅无损抬高外部版本 ID（保留购买记录且不破坏官方签名），防更新的同时依然支持卸载后直接重装。
 - **本地安装包详情解析 & 脱敏运行日志**
   - 自动扫描下载目录下的 `.ipa` 与 `.pkg`（读取包内元数据与官方图标），默认使用系统真实「下载」文件夹与 App Store 应用名命名，支持 **按应用分组折叠** 与平铺列表切换、可选在文件名中附带购买账号 ID、可选 **下载时直接生成无更新 IPA**，并在设置页内置 **系统直连 / 跟随系统代理 / 自定义代理（HTTP/HTTPS/SOCKS5）** 与 **应用内检查更新 / Windows 一键自动更新**。
@@ -130,13 +131,23 @@ go build -o ipatool .
 
 ## 更新日志
 
-### `v2.0.8`（2027-01-01）— Unicorn 认证运行库多镜像加速（国内无代理首次登录秒开）
+### `v2.1.0`（2027-01-01）— iOS 27+ 无线配对与免 USB 远程安装
+- **全新 iOS 27+ 无线配对与免数据线远程安装（实机验证）**：
+  - 支持同一 Wi-Fi 局域网内**全程免 USB 数据线、免管理员权限、免装虚拟网卡与 Apple Devices 驱动**完成无线配对与 `.ipa` 远程原生安装（Windows 11 + iPhone 17 / iOS 27.3.1 真机实测 Wi-Fi 传输 ~23–25 MB/s，70 MB 应用约 6 秒装完）；
+  - 实现 `_remotepairing._tcp` 双策略 mDNS 扫描（穿透 Windows 公用 Wi-Fi 防火墙）、`_remotepairing-pairable-host._tcp` 主机广播与 SRP-3072 6 位配对码握手（兼容旧固件 `awaiting_pin` / `awaiting_trust`），以及基于 TLS-PSK + gVisor 用户态网络栈的 CoreDevice 加密隧道（空闲 2 分钟自动断开释放，不增加手机静置耗电）；
+  - 新增 Apple HIG + Liquid Glass 风格**「无线配对」弹窗**（零延迟大字展示 6 位配对码、步骤引导、局域网扫描、单设备移除配对与重置全部配对），凭据以 `0600` 权限仅存本机且**严格排除出配置备份导出**，日志自动脱敏 PIN 码与密钥；
+  - 统一抽象 USB / Wi-Fi 双安装通道：同一设备同时在线时自动优先 USB，Windows 无 `usbmuxd` 时优雅降级展示无线设备，并 100% 复用完整购买记录、无损阻止 App Store 更新、`Upgrade` 原地恢复与实时进度；AFC 写入分块升级至 `2 MiB`。
+- **无线设备系统版本自动回填 & Apple 具体机型名称映射**：
+  - 无线隧道 RSD 握手直接读取并持久化回填设备 `OSVersion`、`Model` 与 `DeviceClass`，通过 `devices:updated` 事件实时刷新前端；
+  - 设备页与安装弹窗自动将内部代号（如 `iPhone18,3`）映射为直观机型名称（如 `iPhone 17`、`iPhone 17 Pro`、`iPhone Air` 及历代 iPhone / iPad），并区分 `USB` / `Wi-Fi` / `Wi-Fi · 离线` 状态。
+
+<details>
+<summary>展开查看历史版本（v1.0.0 – v2.0.8）</summary>
+
+#### `v2.0.8`（2027-01-01）— Unicorn 认证运行库多镜像加速（国内无代理首次登录秒开）
 - **新增全平台 Unicorn 运行库多镜像阶梯竞速与自动回退**：
   - 针对中国大陆直连 GitHub Releases / PyPI / MSYS2 首次登录时常超时失败的问题，优先请求官方源，若 `1.8s` 内未响应则自动并行启用高速国内镜像并依次容灾回退（Windows x64 支持 `cdn.gh-proxy.org` / `edgeone.gh-proxy.org` / `hk.gh-proxy.org` / `gh-proxy.org` / `gh-proxy.com`，macOS / Linux 支持阿里云与清华 TUNA PyPI 镜像，Windows ARM64 支持中科大 USTC 与清华 TUNA MSYS2 镜像）；
   - 海外与已配置代理用户 `< 1.8s` 仍直走官方源，国内无代理实测下载解压仅需约 `3.8s`；所有镜像产物依然强制执行**压缩包 + 解压动态库双重 SHA-256 校验**，发现异常自动拒绝并切换备用源。
-
-<details>
-<summary>展开查看历史版本（v1.0.0 – v2.0.7）</summary>
 
 #### `v2.0.7`（2026-12-31）— Windows 缺失 WebView2 运行时引导弹窗 & macOS 布局优化
 - **Windows 启动前 WebView2 运行时检测与原生弹窗引导**：

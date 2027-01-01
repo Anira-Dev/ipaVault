@@ -5,7 +5,7 @@
   const RELEASES_URL = `https://github.com/${REPO}/releases/latest`;
   const RELEASE_CACHE_KEY = 'ipavault.pages.latestRelease.v1';
   const LANG_STORAGE_KEY = 'ipavault.pages.lang.v1';
-  const FALLBACK_VERSION = 'v2.0.8';
+  const FALLBACK_VERSION = 'v2.1.0';
   const darkMedia = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
   const SCREENSHOTS = [
@@ -118,7 +118,7 @@
       'nav.get': '立即下载',
       'hero.title': '原生、轻盈的 Apple 应用归档库',
       'hero.subtitle':
-        '基于 ipatool 核心，采用 Wails v3 与纯 Vue 3 构建。支持多区 Apple ID 一键切换、历史版本与包内真实图标预览、版本书签归档以及 USB 原生安装到设备。',
+        '基于 ipatool 核心，采用 Wails v3 与纯 Vue 3 构建。支持多区 Apple ID 一键切换、历史版本与包内真实图标预览、版本书签归档，以及 USB 与 iOS 27+ Wi-Fi 免线原生安装到设备。',
       'hero.downloadLatest': '下载最新版本',
       'hero.github': '查看 GitHub 源码',
       'hero.allDownloads': '查看全部平台安装包',
@@ -148,10 +148,10 @@
         '内置 Apple 官方 + 4 大社区源并行竞速与持久化磁盘缓存，异步展示各版本更新日志、精确包体积与包内真实图标（含 CgBI 解码），并内置 Apple ID 保守节流与限流熔断保护。',
       'feat2.tag1': '5 源并行竞速',
       'feat2.tag2': '历史更新日志',
-      'feat3.title': 'USB 原生安装 & 无损阻止更新',
+      'feat3.title': 'USB / Wi-Fi 免线安装 & 无损防更新',
       'feat3.desc':
-        '集成纯 Go 版 go-ios 直连 iPhone / iPad 原地升级安装并写入完整购买记录（含 AltDSID 与家庭共享），阻止 App Store 更新的同时仍支持「卸载 App」后直接重装；支持拖放与 .ipa 双击关联。',
-      'feat3.tag1': '支持卸载后重装',
+        '支持 USB 直连与 iOS 27+ 局域网无线配对远程安装（免数据线、免管理员权限、免装驱动），自动写入完整购买记录（含 AltDSID 与家庭共享），阻止 App Store 更新的同时仍支持「卸载 App」后直接重装。',
+      'feat3.tag1': 'iOS 27+ 无线免线',
       'feat3.tag2': '阻止 App Store 更新',
       'feat4.title': '版本书签 & 批量清单下载',
       'feat4.desc':
@@ -222,7 +222,7 @@
       'nav.get': 'Download',
       'hero.title': 'Native Apple App Archive, Built for Craft.',
       'hero.subtitle':
-        'A lightweight cross-platform desktop GUI for ipatool built with Wails v3 and Vue 3. Switch multi-region Apple IDs, inspect historical builds with real embedded icons, organize bookmarks, and install directly over USB.',
+        'A lightweight cross-platform desktop GUI for ipatool built with Wails v3 and Vue 3. Switch multi-region Apple IDs, inspect historical builds with real embedded icons, organize bookmarks, and install natively over USB or iOS 27+ Wi-Fi Wireless Pairing.',
       'hero.downloadLatest': 'Download Latest',
       'hero.github': 'View on GitHub',
       'hero.allDownloads': 'All platform downloads',
@@ -252,10 +252,10 @@
         'Races Apple official lookup and 4 community archives in parallel with persistent disk caching, showing per-version release notes, exact sizes, and real bundle icons (CgBI) with Apple ID throttling and circuit-breaker protection.',
       'feat2.tag1': '5-Source Parallel Race',
       'feat2.tag2': 'Version Release Notes',
-      'feat3.title': 'Native USB Install & Lossless Update Blocking',
+      'feat3.title': 'USB & iOS 27+ Wireless Install · Lossless Update Block',
       'feat3.desc':
-        'Installs or upgrades .ipa packages over USB via pure-Go go-ios with full purchaser metadata (including AltDSID & Family Sharing), blocking App Store updates without breaking Offload → Reinstall; supports drag-and-drop and .ipa association.',
-      'feat3.tag1': 'Offload → Reinstall Ready',
+        'Install or upgrade .ipa packages over USB or iOS 27+ Wi-Fi Wireless Pairing (no cable, admin rights, or TUN drivers needed) with full purchaser metadata (AltDSID & Family Sharing), blocking updates without breaking Offload → Reinstall.',
+      'feat3.tag1': 'iOS 27+ Wi-Fi Install',
       'feat3.tag2': 'Block App Store Updates',
       'feat4.title': 'Version Bookmarks & Batch Queue',
       'feat4.desc':
