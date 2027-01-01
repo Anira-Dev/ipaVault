@@ -118,7 +118,7 @@
       'nav.get': '立即下载',
       'hero.title': '原生、轻盈的 Apple 应用归档库',
       'hero.subtitle':
-        '基于 ipatool 核心，采用 Wails v3 与纯 Vue 3 构建。支持多区 Apple ID 一键切换、历史版本与包内真实图标预览、版本书签归档，以及 USB 与 iOS 27+ Wi-Fi 免线原生安装到设备。',
+        '基于 ipatool 核心，采用 Wails v3 与纯 Vue 3 构建。支持多区 Apple ID 一键切换、历史版本与包内真实图标预览、版本书签归档，以及 USB 与 iOS 27+ Wi-Fi 无线原生安装到设备。',
       'hero.downloadLatest': '下载最新版本',
       'hero.github': '查看 GitHub 源码',
       'hero.allDownloads': '查看全部平台安装包',
@@ -148,10 +148,10 @@
         '内置 Apple 官方 + 4 大社区源并行竞速与持久化磁盘缓存，异步展示各版本更新日志、精确包体积与包内真实图标（含 CgBI 解码），并内置 Apple ID 保守节流与限流熔断保护。',
       'feat2.tag1': '5 源并行竞速',
       'feat2.tag2': '历史更新日志',
-      'feat3.title': 'USB / Wi-Fi 免线安装 & 无损防更新',
+      'feat3.title': 'USB / Wi-Fi 无线安装 & 无损防更新',
       'feat3.desc':
         '支持 USB 直连与 iOS 27+ 局域网无线配对远程安装（免数据线、免管理员权限、免装驱动），自动写入完整购买记录（含 AltDSID 与家庭共享），阻止 App Store 更新的同时仍支持「卸载 App」后直接重装。',
-      'feat3.tag1': 'iOS 27+ 无线免线',
+      'feat3.tag1': 'iOS 27+ 无线安装',
       'feat3.tag2': '阻止 App Store 更新',
       'feat4.title': '版本书签 & 批量清单下载',
       'feat4.desc':
