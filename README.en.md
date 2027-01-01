@@ -19,9 +19,6 @@
   <a href="./README.md">简体中文</a> · <strong>English</strong>
 </p>
 
-> [!NOTE]
-> **Maintenance & Platform Notice:** I am currently a student preparing for exams, so this project may only receive infrequent updates or become unmaintained in the future. Additionally, **Windows and macOS (verified on real hardware by the community — sign-in, downloads, and installation all work; currently build-from-source due to CI macOS runner timeouts) have been tested**, while the **Linux build is produced by GitHub Actions and has not been tested on real hardware**. Feel free to open an issue if you run into problems, though fixes are not guaranteed. If you are looking for a more actively maintained project, please consider upstream [`majd/ipatool`](https://github.com/majd/ipatool) or other active community projects such as [`mengangs/ipadn`](https://github.com/mengangs/ipadn) *(highly recommended)*, [`pdx15/ipatool-webGUI`](https://github.com/pdx15/ipatool-webGUI), and [`a23bc/ipatool-gui`](https://github.com/a23bc/ipatool-gui).
-
 ---
 
 ## Screenshots

@@ -189,9 +189,6 @@
         '基于 GTK3 与 WebKitGTK 4.1 构建的单文件二进制压缩包（amd64），适合 Ubuntu / Debian / Arch 等主流发行版。',
       'dl.linuxTar': '下载 Linux 压缩包 (.tar.gz)',
       'dl.allReleases': '查看历史版本 →',
-      'notice.title': '维护与平台测试说明',
-      'notice.body':
-        '作者目前正在备考，本项目仅做低频维护；Windows 及 macOS（社区真机实测登录、下载与安装均正常，当前因免费构建机排队超时需从源码本地编译）均已验证可用，Linux 安装包由 GitHub Actions 自动构建、尚未真机实测。如需高频持续维护的工具，欢迎同时关注上游 <a href="https://github.com/majd/ipatool" target="_blank" rel="noopener noreferrer">majd/ipatool</a> 或社区活跃项目 <a href="https://github.com/mengangs/ipadn" target="_blank" rel="noopener noreferrer">mengangs/ipadn</a>。',
       'credits.eyebrow': '开源生态',
       'credits.title': '致谢上游项目',
       'credits.desc':
@@ -295,9 +292,6 @@
         'Standalone amd64 archive built with GTK3 and WebKitGTK 4.1 for Ubuntu, Debian, Arch, and other major distributions.',
       'dl.linuxTar': 'Download Linux Archive (.tar.gz)',
       'dl.allReleases': 'View all releases →',
-      'notice.title': 'Maintenance & Platform Testing Notice',
-      'notice.body':
-        'The author is currently preparing for exams, so updates may be infrequent. Both Windows and macOS (community-verified on real hardware for sign-in, downloads, and installation; currently build-from-source due to CI runner queue timeouts) have been tested, while Linux packages are built via GitHub Actions and untested on real hardware. For actively maintained alternatives, see upstream <a href="https://github.com/majd/ipatool" target="_blank" rel="noopener noreferrer">majd/ipatool</a> or <a href="https://github.com/mengangs/ipadn" target="_blank" rel="noopener noreferrer">mengangs/ipadn</a>.',
       'credits.eyebrow': 'Open Source',
       'credits.title': 'Upstream Acknowledgments',
       'credits.desc':
@@ -375,11 +369,7 @@
       const dict = I18N[currentLang] || I18N['zh-CN'];
       const val = dict[key] || I18N['zh-CN'][key];
       if (!val) return;
-      if (key === 'notice.body') {
-        el.innerHTML = val;
-      } else {
-        el.textContent = val;
-      }
+      el.textContent = val;
     });
 
     document.querySelectorAll('[data-lang]').forEach((btn) => {
