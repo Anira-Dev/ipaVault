@@ -150,7 +150,7 @@
       'feat2.tag2': '历史更新日志',
       'feat3.title': 'USB / Wi-Fi 无线安装 & 无损防更新',
       'feat3.desc':
-        '支持 USB 直连与 iOS 27+ 局域网无线配对远程安装（免数据线、免管理员权限、免装驱动），自动写入完整购买记录（含 AltDSID 与家庭共享），阻止 App Store 更新的同时仍支持「卸载 App」后直接重装。',
+        '支持 USB 直连与 iOS 27+ 局域网无线配对远程安装（Windows 已实测，macOS 实验性支持；免数据线、免管理员权限、免装驱动），自动写入完整购买记录（含 AltDSID 与家庭共享），阻止 App Store 更新的同时仍支持「卸载 App」后直接重装。',
       'feat3.tag1': 'iOS 27+ 无线安装',
       'feat3.tag2': '阻止 App Store 更新',
       'feat4.title': '版本书签 & 批量清单下载',
@@ -182,7 +182,7 @@
         '社区已真机实测登录、下载与安装均正常（原生 WKWebView）。因 GitHub Actions 免费 macOS 构建机长期排队超时，当前 Release 暂不附带预编译 .dmg，可按 README 步骤本地编译。',
       'dl.macBuildGuide': '查看从源码编译步骤 →',
       'dl.macDesc':
-        '提供 Apple Silicon（arm64）与 Intel（amd64）预编译磁盘镜像，原生 WKWebView 渲染，社区已真机实测。未公证包首次打开如遇「已损坏」提示，请先在终端执行 xattr -dr com.apple.quarantine ~/Downloads/ipaVault-macos-*.dmg 再打开（拖入应用程序后如仍拦截，对 /Applications/ipaVault.app 执行同一命令）。',
+        '提供 Apple Silicon（arm64）与 Intel（amd64）预编译磁盘镜像，原生 WKWebView 渲染，登录/下载/USB 安装已实测（macOS 无线配对目前为实验性功能）。未公证包首次打开如遇「已损坏」提示，请先在终端执行 xattr -dr com.apple.quarantine ~/Downloads/ipaVault-macos-*.dmg 再打开（拖入应用程序后如仍拦截，对 /Applications/ipaVault.app 执行同一命令）。',
       'dl.macArm': 'Apple Silicon (.dmg)',
       'dl.macIntel': 'Intel (.dmg)',
       'dl.linuxDesc':
@@ -253,7 +253,7 @@
       'feat2.tag2': 'Version Release Notes',
       'feat3.title': 'USB & iOS 27+ Wireless Install · Lossless Update Block',
       'feat3.desc':
-        'Install or upgrade .ipa packages over USB or iOS 27+ Wi-Fi Wireless Pairing (no cable, admin rights, or TUN drivers needed) with full purchaser metadata (AltDSID & Family Sharing), blocking updates without breaking Offload → Reinstall.',
+        'Install or upgrade .ipa packages over USB or iOS 27+ Wi-Fi Wireless Pairing (verified on Windows; experimental on macOS — no cable, admin rights, or TUN drivers needed) with full purchaser metadata (AltDSID & Family Sharing), blocking updates without breaking Offload → Reinstall.',
       'feat3.tag1': 'iOS 27+ Wi-Fi Install',
       'feat3.tag2': 'Block App Store Updates',
       'feat4.title': 'Version Bookmarks & Batch Queue',
@@ -285,7 +285,7 @@
         'Verified on real macOS hardware by the community (sign-in, downloads, and installation all work on native WKWebView). Prebuilt .dmg installers are currently omitted due to CI runner queue timeouts — build locally from source.',
       'dl.macBuildGuide': 'View macOS Build Guide →',
       'dl.macDesc':
-        'Prebuilt disk images for Apple Silicon (arm64) and Intel (amd64) using native WKWebView (ad-hoc signed, unnotarized). If macOS reports the app is damaged, run xattr -dr com.apple.quarantine ~/Downloads/ipaVault-macos-*.dmg before opening (and on /Applications/ipaVault.app if still blocked).',
+        'Prebuilt disk images for Apple Silicon (arm64) and Intel (amd64) using native WKWebView (ad-hoc signed, unnotarized; sign-in, download, and USB install verified — wireless pairing on macOS is currently experimental). If macOS reports the app is damaged, run xattr -dr com.apple.quarantine ~/Downloads/ipaVault-macos-*.dmg before opening (and on /Applications/ipaVault.app if still blocked).',
       'dl.macArm': 'Apple Silicon (.dmg)',
       'dl.macIntel': 'Intel (.dmg)',
       'dl.linuxDesc':

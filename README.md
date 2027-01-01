@@ -60,7 +60,7 @@
   - 支持 **历史版本多接口自动回退、详情页实时切换来源与自定义优先级**：默认优先使用苹果官方接口，失败或未入库时自动回退至第三方历史库（内置 Bilin / Timbrd / Agzy / iosdump，可在设置页自定义排序、开关、新增接口与一键测速，也可在应用详情页按需切换单个应用的版本源）。
   - 支持收藏常用历史版本（如 `养老版`、`纯净图标`、`无广告`、`体积小`），支持标签多选筛选、一键下载全部，并在设置页支持 **一键导出/恢复所有设置与书签（严格不含任何账号 ID 与登录凭据）**。
 - **Apple 设备 USB / Wi-Fi 无线原生安装 & 无损阻止更新**
-  - **支持 iOS 27+ 无线配对与免 USB 远程安装**：无需数据线、免管理员权限、免装虚拟网卡驱动与 Apple Devices 驱动——同一 Wi-Fi 下通过局域网 mDNS 广播 + 6 位配对码即可完成配对，经用户态 TLS-PSK 加密隧道直连 `AFC` 与 `installation_proxy` 高速安装 `.ipa`（实测 23–25 MB/s，空闲 2 分钟自动断开零额外耗电）；同时完整保留 USB 直连（`usbmuxd`）通道并自动优先 USB。
+  - **支持 iOS 27+ 无线配对与免 USB 远程安装（Windows 已真机实测，macOS 实验性支持）**：无需数据线、免管理员权限、免装虚拟网卡驱动与 Apple Devices 驱动——同一 Wi-Fi 下通过局域网 mDNS 广播 + 6 位配对码即可完成配对，经用户态 TLS-PSK 加密隧道直连 `AFC` 与 `installation_proxy` 高速安装 `.ipa`（Windows 实测 23–25 MB/s，空闲 2 分钟自动断开零额外耗电）；macOS 端无线配对目前仍处于实验阶段，如遇 iPhone 未发现主机建议优先使用 USB 直连（`usbmuxd`）通道。
   - 支持将已签名的 `.ipa` 原生安装或原地 `Upgrade` 到 iPhone / iPad，自动将设备内部代号映射为具体机型名称（如 `iPhone 17`）；Windows 未检测到 USB 设备时提供一键直达 Microsoft Store 安装官方「Apple 设备」驱动的快捷入口。
   - 下载与安装自动写入完整苹果官方购买记录（含 `AltDSID` 与家庭共享兼容），确保 iOS「卸载 App」后可直接点击桌面图标重新安装；勾选 **阻止 App Store 更新** 时仅无损抬高外部版本 ID（保留购买记录且不破坏官方签名），防更新的同时依然支持卸载后直接重装。
 - **本地安装包详情解析 & 脱敏运行日志**
@@ -75,7 +75,7 @@
 前往 [**GitHub Releases**](https://github.com/Anira-Dev/ipaVault/releases) 下载对应系统的独立可执行包，**普通用户无需安装 Go、Node.js 或任何运行环境**，解压双击即可使用：
 
 - **Windows**：`ipaVault-setup-windows-amd64.exe`（NSIS 安装版，推荐，免管理员权限、带开始菜单/桌面快捷方式与卸载程序）或 `ipaVault-windows-amd64.zip`（绿色便携版；复用系统自带 WebView2；USB 直装需安装 Apple 设备或 iTunes 驱动）
-- **macOS**：`ipaVault-macos-arm64.dmg`（Apple Silicon，实测可用）或 `ipaVault-macos-amd64.dmg`（Intel）。由于应用采用开源 ad-hoc 签名、未经 Apple Developer 公证，通过浏览器下载后会带有系统隔离标记；首次打开若提示「已损坏，无法打开」，请先在终端执行 `xattr -dr com.apple.quarantine ~/Downloads/ipaVault-macos-*.dmg` 再挂载，拖入「应用程序」后若仍被拦截，执行 `xattr -dr com.apple.quarantine /Applications/ipaVault.app` 即可正常打开（若使用无线配对，请在「系统设置 → 隐私与安全性 → 本地网络」允许 ipaVault）
+- **macOS**：`ipaVault-macos-arm64.dmg`（Apple Silicon，实测可用）或 `ipaVault-macos-amd64.dmg`（Intel）。由于应用采用开源 ad-hoc 签名、未经 Apple Developer 公证，通过浏览器下载后会带有系统隔离标记；首次打开若提示「已损坏，无法打开」，请先在终端执行 `xattr -dr com.apple.quarantine ~/Downloads/ipaVault-macos-*.dmg` 再挂载，拖入「应用程序」后若仍被拦截，执行 `xattr -dr com.apple.quarantine /Applications/ipaVault.app` 即可正常打开（注：macOS 端无线配对为**实验性功能**，如尝试使用请在「系统设置 → 隐私与安全性 → 本地网络」允许 ipaVault；USB 直连安装已实测正常）
 - **Linux（未实测）**：`ipaVault-linux-amd64.tar.gz`（需系统已安装 GTK3 与 WebKit2GTK）
 
 ---

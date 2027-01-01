@@ -34,6 +34,7 @@ const backdropDown = ref(false);
 const candidates = ref<WirelessCandidate[]>([]);
 const scanning = ref(false);
 const scanError = ref('');
+const isMacOS = ref(false);
 
 // Active pairing session state
 const activeSessionId = ref('');
@@ -235,6 +236,12 @@ onMounted(() => {
   // Subscribe BEFORE any pairing action so zero early events (advertising / display_pin) are missed
   unsubPairState = wailsBridge.onWirelessPairState(handlePairEvent);
   window.addEventListener('keydown', handleKeydown);
+  void wailsBridge
+    .getSystemInfo()
+    .then((info) => {
+      isMacOS.value = info?.platform === 'darwin';
+    })
+    .catch(() => {});
   void scanDevices();
 });
 
@@ -413,6 +420,23 @@ watch(pinInput, (val) => {
         <!-- OVERVIEW & DEVICE LIST -->
         <template v-else>
           <p class="wireless-intro">{{ t('wireless.intro') }}</p>
+          <div
+            v-if="isMacOS"
+            class="banner"
+            role="note"
+            style="
+              margin: 0 0 12px;
+              padding: 10px 12px;
+              border-radius: 10px;
+              background: rgba(255, 149, 0, 0.12);
+              border: 0.5px solid rgba(255, 149, 0, 0.32);
+              color: var(--orange-text);
+              font-size: var(--text-footnote);
+              line-height: 1.45;
+            "
+          >
+            {{ t('wireless.macosExperimental') }}
+          </div>
 
           <!-- Fast Path: Pair New Device (iOS 27+ Pairable-Host Broadcast) -->
           <div class="list">

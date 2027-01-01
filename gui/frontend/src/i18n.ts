@@ -334,6 +334,8 @@ export const messages = {
     'wireless.title': '无线配对',
     'wireless.close': '关闭无线配对弹窗',
     'wireless.intro': '在 iOS 27 及以上系统中，只要设备与电脑处于同一 Wi-Fi 局域网，无需 USB 数据线即可完成配对并无线安装 .ipa。',
+    'wireless.macosExperimental':
+      '实验性功能（macOS）：受 macOS 15+ 本地网络隐私权限与 Bonjour 机制限制，macOS 端无线配对仍在持续适配中。若 iPhone 未显示此电脑，请确认「系统设置 → 隐私与安全性 → 本地网络」已允许 ipaVault，或改用 USB 直连安装。',
     'wireless.pairNewTitle': '配对新设备（iOS 27+）',
     'wireless.pairNewDesc': '在局域网广播当前电脑，于 iPhone / iPad 的「开发者模式 → 其他设备」中点选本机并输入 6 位配对码即可完成。',
     'wireless.pairNewBtn': '配对新设备',
@@ -859,6 +861,8 @@ export const messages = {
     'wireless.title': 'Wireless Pairing',
     'wireless.close': 'Close wireless pairing sheet',
     'wireless.intro': 'On iOS 27 or later, you can pair and install .ipa packages without ever needing a USB cable as long as your device and computer are on the same Wi-Fi network.',
+    'wireless.macosExperimental':
+      'Experimental on macOS: Wireless pairing on macOS is still being tuned around macOS 15+ Local Network privacy and Bonjour behavior. If your iPhone does not list this Mac, verify Local Network permission in System Settings or use USB direct install.',
     'wireless.pairNewTitle': 'Pair New Device (iOS 27+)',
     'wireless.pairNewDesc': 'Advertises this computer over Wi-Fi so you can select it in iPhone/iPad Settings → Privacy & Security → Developer Mode → Other Devices.',
     'wireless.pairNewBtn': 'Pair New Device',
