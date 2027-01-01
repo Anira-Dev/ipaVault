@@ -34,6 +34,8 @@ import {
   Trash2,
   Upload,
   User,
+  Wifi,
+  WifiOff,
   X,
 } from 'lucide-vue-next';
 import { wailsBridge } from './bridge';
@@ -48,6 +50,7 @@ import LiquidGlassFilter from './components/LiquidGlassFilter.vue';
 import PackageDetailSheet from './components/PackageDetailSheet.vue';
 import SettingsSheet from './components/SettingsSheet.vue';
 import SignInSheet from './components/SignInSheet.vue';
+import WirelessPairingSheet from './components/WirelessPairingSheet.vue';
 import appIconUrl from './assets/appicon.png';
 import {
   DEMO_ACCOUNT,
@@ -57,10 +60,12 @@ import {
   formatBytes,
   formatCountryRegion,
   formatDate,
+  formatDeviceMetaLine,
   formatEta,
   formatPlatformLabel,
   formatPrice,
   formatSpeed,
+  isDeviceOnline,
   maskEmailsInText,
   parseBookmarkTags,
   type AccountInfo,
@@ -277,7 +282,9 @@ const devices = ref<AppleDevice[]>([]);
 const loadingDevices = ref(false);
 const devicesError = ref('');
 const installs = ref<InstallTask[]>([]);
-const installTarget = ref<{ ipaPath: string; appName: string } | null>(null);
+const installTarget = ref<{ ipaPath: string; appName: string; deviceUdid?: string } | null>(null);
+const confirmingRemoveDeviceUdid = ref('');
+const removingDeviceUdid = ref('');
 
 // Version Bookmarks state
 const bookmarks = ref<VersionBookmark[]>([]);
@@ -294,6 +301,7 @@ const selectedApp = ref<AppInfo | null>(null);
 const inspectedPackagePath = ref<string | null>(null);
 const showSignIn = ref(false);
 const showSettings = ref(false);
+const showWirelessPairing = ref(false);
 const showDirectDownload = ref(false);
 const showBatchDownload = ref(false);
 
@@ -841,19 +849,38 @@ function upsertInstall(task: InstallTask) {
   }
 }
 
-function openInstallSheet(ipaPath: string, appName: string) {
-  installTarget.value = { ipaPath, appName };
+function openInstallSheet(ipaPath: string, appName: string, deviceUdid?: string) {
+  installTarget.value = { ipaPath, appName, deviceUdid };
   if (devices.value.length === 0) {
     void refreshDevices();
   }
 }
 
-async function handlePickLocalIPA() {
+async function handlePickLocalIPA(deviceUdid?: string) {
   const picked = await wailsBridge.pickLocalIPA();
   if (!picked) return;
   const parts = picked.split(/[\\/]/);
   const name = parts[parts.length - 1] || picked;
-  openInstallSheet(picked, name);
+  openInstallSheet(picked, name, deviceUdid);
+}
+
+async function handleRemoveWirelessDevice(dev: AppleDevice) {
+  if (!dev.udid) return;
+  if (confirmingRemoveDeviceUdid.value !== dev.udid) {
+    confirmingRemoveDeviceUdid.value = dev.udid;
+    return;
+  }
+  removingDeviceUdid.value = dev.udid;
+  try {
+    await wailsBridge.removeWirelessPairing(dev.udid);
+    confirmingRemoveDeviceUdid.value = '';
+    notify(t('devices.pairingRemoved', { name: dev.name }));
+    await refreshDevices();
+  } catch (err) {
+    notify(err instanceof Error ? err.message : String(err));
+  } finally {
+    removingDeviceUdid.value = '';
+  }
 }
 
 async function handleConfirmInstall(payload: {
@@ -1273,6 +1300,7 @@ function handleMouseNavBlock(e: MouseEvent) {
 
 let unsubDownloads = () => {};
 let unsubInstalls = () => {};
+let unsubDevicesUpdated = () => {};
 let unsubLogs = () => {};
 let unsubMenu = () => {};
 let unsubUpdateProgress = () => {};
@@ -1332,6 +1360,24 @@ onMounted(async () => {
 
   unsubInstalls = wailsBridge.onInstallUpdated((task) => {
     upsertInstall(task);
+  });
+
+  unsubDevicesUpdated = wailsBridge.onDevicesUpdated((evt) => {
+    if (evt?.udid) {
+      let matched = false;
+      devices.value = devices.value.map((d) => {
+        if (d.udid !== evt.udid) return d;
+        matched = true;
+        return {
+          ...d,
+          osVersion: evt.osVersion || d.osVersion,
+          model: evt.model || d.model,
+          deviceClass: evt.deviceClass || d.deviceClass,
+        };
+      });
+      if (matched) return;
+    }
+    void refreshDevices();
   });
 
   unsubLogs = wailsBridge.onLogEntry((entry) => {
@@ -1428,6 +1474,7 @@ onBeforeUnmount(() => {
   unsubUpdateProgress();
   unsubDownloads();
   unsubInstalls();
+  unsubDevicesUpdated();
   unsubLogs();
   unsubMenu();
   unsubFilesDropped();
@@ -2833,10 +2880,19 @@ watch(platform, () => {
                   v-if="isNative"
                   type="button"
                   class="btn btn--prominent"
-                  @click="handlePickLocalIPA"
+                  @click="handlePickLocalIPA()"
                 >
                   <Upload :size="15" />
                   {{ t('devices.installLocal') }}
+                </button>
+                <button
+                  v-if="isNative"
+                  type="button"
+                  class="btn btn--tinted"
+                  @click="showWirelessPairing = true"
+                >
+                  <Wifi :size="15" />
+                  {{ t('devices.wirelessPairing') }}
                 </button>
                 <button
                   type="button"
@@ -2864,6 +2920,15 @@ watch(platform, () => {
               <h3 class="empty-state__title">{{ t('devices.emptyTitle') }}</h3>
               <p class="empty-state__desc">{{ devicesError || t('devices.emptyDesc') }}</p>
               <div style="display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap">
+                <button
+                  v-if="isNative"
+                  type="button"
+                  class="btn btn--prominent btn--lg"
+                  @click="showWirelessPairing = true"
+                >
+                  <Wifi :size="15" />
+                  {{ t('devices.wirelessPairing') }}
+                </button>
                 <button type="button" class="btn btn--tinted btn--lg" @click="refreshDevices">
                   <RefreshCw :size="15" />
                   {{ t('devices.refresh') }}
@@ -2882,29 +2947,72 @@ watch(platform, () => {
             </div>
 
             <div v-else class="list">
-              <div v-for="dev in devices" :key="dev.udid" class="list-row">
-                <Tablet v-if="dev.deviceClass === 'iPad'" :size="22" style="color: var(--accent-text); flex-shrink: 0" />
-                <Smartphone v-else :size="22" style="color: var(--accent-text); flex-shrink: 0" />
+              <div
+                v-for="dev in devices"
+                :key="dev.udid"
+                class="list-row"
+                :class="{ 'list-row--offline': !isDeviceOnline(dev) }"
+              >
+                <Tablet
+                  v-if="dev.deviceClass === 'iPad'"
+                  :size="22"
+                  :style="{ color: isDeviceOnline(dev) ? 'var(--accent-text)' : 'var(--gray)', flexShrink: 0 }"
+                />
+                <Smartphone
+                  v-else
+                  :size="22"
+                  :style="{ color: isDeviceOnline(dev) ? 'var(--accent-text)' : 'var(--gray)', flexShrink: 0 }"
+                />
                 <div class="list-row__main">
-                  <div class="list-row__title" style="display: flex; align-items: center; gap: 8px">
+                  <div class="list-row__title" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
                     <span>{{ dev.name }}</span>
                     <span class="status-pill">
-                      <span class="status-dot status-dot--ok" />
-                      {{ dev.connectionType || 'USB' }}
+                      <WifiOff v-if="dev.connectionType === 'Wireless' && !isDeviceOnline(dev)" :size="11" />
+                      <Wifi v-else-if="dev.connectionType === 'Wireless'" :size="11" style="color: var(--green)" />
+                      <span v-else class="status-dot status-dot--ok" />
+                      {{
+                        dev.connectionType === 'Wireless'
+                          ? isDeviceOnline(dev)
+                            ? t('devices.connectionWifi')
+                            : t('devices.connectionWifiOffline')
+                          : dev.connectionType || 'USB'
+                      }}
                     </span>
                   </div>
                   <div class="list-row__subtitle">
-                    {{ dev.deviceClass }} · {{ dev.deviceClass === 'iPad' ? 'iPadOS' : 'iOS' }} {{ dev.osVersion || '—' }}
-                    <span v-if="dev.model"> · {{ dev.model }}</span>
-                    <span v-if="!settings.privacyMode && dev.udid" class="mono"> · {{ dev.udid }}</span>
+                    <template v-if="!isDeviceOnline(dev)">
+                      {{ t('devices.offlineHint') }}
+                      <span v-if="!settings.privacyMode && dev.udid" class="mono"> · {{ dev.udid }}</span>
+                    </template>
+                    <template v-else>
+                      {{ formatDeviceMetaLine(dev) }}
+                      <span v-if="!settings.privacyMode && dev.udid" class="mono"> · {{ dev.udid }}</span>
+                    </template>
                   </div>
                 </div>
-                <div class="list-row__trailing">
+                <div class="list-row__trailing" style="gap: 8px">
+                  <button
+                    v-if="isNative && (dev.connectionType === 'Wireless' || dev.paired)"
+                    type="button"
+                    class="btn"
+                    :class="confirmingRemoveDeviceUdid === dev.udid ? 'btn--danger' : 'btn--plain'"
+                    :disabled="removingDeviceUdid === dev.udid"
+                    @click="handleRemoveWirelessDevice(dev)"
+                  >
+                    <Trash2 :size="13" />
+                    {{
+                      confirmingRemoveDeviceUdid === dev.udid
+                        ? t('devices.confirmRemovePairing')
+                        : t('devices.removePairing')
+                    }}
+                  </button>
                   <button
                     v-if="isNative"
                     type="button"
                     class="btn btn--tinted"
-                    @click="handlePickLocalIPA"
+                    :disabled="!isDeviceOnline(dev)"
+                    :title="!isDeviceOnline(dev) ? t('devices.offlineHint') : undefined"
+                    @click="handlePickLocalIPA(dev.udid)"
                   >
                     <Upload :size="14" />
                     {{ t('downloads.installToDevice') }}
@@ -3119,9 +3227,21 @@ watch(platform, () => {
       :privacy-mode="settings.privacyMode"
       :account-email="account?.email"
       :host-platform="hostPlatform"
+      :initial-device-udid="installTarget.deviceUdid"
       @close="installTarget = null"
       @refresh-devices="refreshDevices"
+      @open-wireless-pairing="showWirelessPairing = true"
       @confirm="handleConfirmInstall"
+    />
+
+    <!-- Wireless Pairing Sheet (iOS 27+ Pairable-Host & Legacy Compatible) -->
+    <WirelessPairingSheet
+      v-if="showWirelessPairing"
+      :privacy-mode="settings.privacyMode"
+      @close="showWirelessPairing = false"
+      @paired="() => refreshDevices()"
+      @changed="() => refreshDevices()"
+      @notify="notify"
     />
 
     <!-- Slide-over Inspector Sheet -->
