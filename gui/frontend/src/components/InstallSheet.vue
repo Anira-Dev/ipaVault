@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
-import { Check, ExternalLink, RefreshCw, Smartphone, Tablet, X } from 'lucide-vue-next';
+import { Check, ExternalLink, RefreshCw, Smartphone, Tablet, Wifi, WifiOff, X } from 'lucide-vue-next';
 import { wailsBridge } from '../bridge';
 import { useI18n } from '../i18n';
-import { maskEmailsInText, type AppleDevice } from '../types';
+import { formatDeviceMetaLine, isDeviceOnline, maskEmailsInText, type AppleDevice } from '../types';
 
 const props = defineProps<{
   ipaPath: string;
@@ -13,11 +13,13 @@ const props = defineProps<{
   privacyMode: boolean;
   accountEmail?: string;
   hostPlatform?: string;
+  initialDeviceUdid?: string;
 }>();
 
 const emit = defineEmits<{
   close: [];
   refreshDevices: [];
+  openWirelessPairing: [];
   confirm: [payload: { udid: string; deviceName: string; blockUpdates: boolean }];
 }>();
 
@@ -28,9 +30,13 @@ const selectedUdid = ref('');
 const blockUpdates = ref(false);
 const updatesAlreadyBlocked = ref(false);
 
-const selectedDevice = computed(() =>
-  props.devices.find((d) => d.udid === selectedUdid.value) || props.devices[0] || null,
-);
+const onlineDevices = computed(() => props.devices.filter((d) => isDeviceOnline(d)));
+
+const selectedDevice = computed(() => {
+  const picked = props.devices.find((d) => d.udid === selectedUdid.value);
+  if (picked && isDeviceOnline(picked)) return picked;
+  return onlineDevices.value[0] || null;
+});
 
 const displayedAppName = computed(() =>
   maskEmailsInText(
@@ -65,13 +71,25 @@ async function checkPackageMetadata() {
 }
 
 onMounted(() => {
-  if (props.devices.length > 0) {
-    selectedUdid.value = props.devices[0].udid;
-  } else {
+  if (props.initialDeviceUdid) {
+    selectedUdid.value = props.initialDeviceUdid;
+  } else if (onlineDevices.value.length > 0) {
+    selectedUdid.value = onlineDevices.value[0].udid;
+  } else if (props.devices.length === 0) {
     emit('refreshDevices');
   }
   void checkPackageMetadata();
 });
+
+watch(
+  () => props.devices,
+  (next) => {
+    if (!selectedDevice.value) {
+      const firstOnline = next.find((d) => isDeviceOnline(d));
+      if (firstOnline) selectedUdid.value = firstOnline.udid;
+    }
+  },
+);
 
 watch(() => props.ipaPath, () => {
   blockUpdates.value = false;
@@ -127,30 +145,51 @@ function handleConfirm() {
 
         <div class="list-section-bar">
           <div class="list-section-header">{{ t('install.selectDevice') }}</div>
-          <button
-            type="button"
-            class="btn btn--plain"
-            :disabled="loadingDevices"
-            @click="emit('refreshDevices')"
-          >
-            <RefreshCw :size="13" :class="{ spin: loadingDevices }" />
-            {{ t('devices.refresh') }}
-          </button>
+          <div style="display: flex; align-items: center; gap: 6px">
+            <button
+              type="button"
+              class="btn btn--plain"
+              @click="emit('openWirelessPairing')"
+            >
+              <Wifi :size="13" />
+              {{ t('devices.wirelessPairing') }}
+            </button>
+            <button
+              type="button"
+              class="btn btn--plain"
+              :disabled="loadingDevices"
+              @click="emit('refreshDevices')"
+            >
+              <RefreshCw :size="13" :class="{ spin: loadingDevices }" />
+              {{ t('devices.refresh') }}
+            </button>
+          </div>
         </div>
 
         <div v-if="devices.length === 0" class="list" style="padding: 16px; color: var(--label-2); font-size: var(--text-footnote)">
           <div>{{ t('install.noDeviceHint') }}</div>
-          <button
-            v-if="hostPlatform === 'windows'"
-            type="button"
-            class="btn btn--plain"
-            style="margin-top: 8px; padding-left: 0; padding-right: 0; min-height: 28px"
-            :title="t('devices.downloadAppleDevicesTip')"
-            @click="openAppleDevicesStore"
-          >
-            <ExternalLink :size="13" />
-            {{ t('devices.downloadAppleDevices') }}
-          </button>
+          <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 8px">
+            <button
+              type="button"
+              class="btn btn--plain"
+              style="padding-left: 0; padding-right: 0; min-height: 28px"
+              @click="emit('openWirelessPairing')"
+            >
+              <Wifi :size="13" />
+              {{ t('devices.wirelessPairing') }}
+            </button>
+            <button
+              v-if="hostPlatform === 'windows'"
+              type="button"
+              class="btn btn--plain"
+              style="padding-left: 0; padding-right: 0; min-height: 28px"
+              :title="t('devices.downloadAppleDevicesTip')"
+              @click="openAppleDevicesStore"
+            >
+              <ExternalLink :size="13" />
+              {{ t('devices.downloadAppleDevices') }}
+            </button>
+          </div>
         </div>
 
         <div v-else class="list">
@@ -159,20 +198,49 @@ function handleConfirm() {
             :key="dev.udid"
             type="button"
             class="list-row"
-            style="cursor: pointer"
-            @click="selectedUdid = dev.udid"
+            :class="{ 'list-row--offline': !isDeviceOnline(dev) }"
+            :disabled="!isDeviceOnline(dev)"
+            :style="{ cursor: isDeviceOnline(dev) ? 'pointer' : 'not-allowed' }"
+            @click="isDeviceOnline(dev) && (selectedUdid = dev.udid)"
           >
-            <Tablet v-if="dev.deviceClass === 'iPad'" :size="18" style="color: var(--accent-text); flex-shrink: 0" />
-            <Smartphone v-else :size="18" style="color: var(--accent-text); flex-shrink: 0" />
+            <Tablet
+              v-if="dev.deviceClass === 'iPad'"
+              :size="18"
+              :style="{ color: isDeviceOnline(dev) ? 'var(--accent-text)' : 'var(--gray)', flexShrink: 0 }"
+            />
+            <Smartphone
+              v-else
+              :size="18"
+              :style="{ color: isDeviceOnline(dev) ? 'var(--accent-text)' : 'var(--gray)', flexShrink: 0 }"
+            />
             <div class="list-row__main">
-              <div class="list-row__title">{{ dev.name }}</div>
+              <div class="list-row__title" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+                <span>{{ dev.name }}</span>
+                <span class="status-pill">
+                  <WifiOff v-if="dev.connectionType === 'Wireless' && !isDeviceOnline(dev)" :size="11" />
+                  <Wifi v-else-if="dev.connectionType === 'Wireless'" :size="11" style="color: var(--green)" />
+                  <span v-else class="status-dot status-dot--ok" />
+                  {{
+                    dev.connectionType === 'Wireless'
+                      ? isDeviceOnline(dev)
+                        ? t('devices.connectionWifi')
+                        : t('devices.connectionWifiOffline')
+                      : dev.connectionType || 'USB'
+                  }}
+                </span>
+              </div>
               <div class="list-row__subtitle">
-                {{ dev.deviceClass }} · {{ dev.deviceClass === 'iPad' ? 'iPadOS' : 'iOS' }} {{ dev.osVersion || '—' }} · {{ dev.connectionType || 'USB' }}
+                <template v-if="!isDeviceOnline(dev)">
+                  {{ t('install.deviceOfflineHint') }}
+                </template>
+                <template v-else>
+                  {{ formatDeviceMetaLine(dev) }}
+                </template>
               </div>
             </div>
             <div class="list-row__trailing">
               <Check
-                v-if="selectedDevice?.udid === dev.udid"
+                v-if="selectedDevice?.udid === dev.udid && isDeviceOnline(dev)"
                 :size="17"
                 style="color: var(--accent-text)"
               />

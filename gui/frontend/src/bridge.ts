@@ -8,6 +8,7 @@ import type {
   AppleDevice,
   BackupImportResult,
   BatchDownloadItem,
+  DevicesUpdatedEvent,
   DownloadRequest,
   DownloadTask,
   DroppedFilesEvent,
@@ -33,6 +34,8 @@ import type {
   VersionReleaseNote,
   VersionSourceCheckResult,
   VersionSourceConfig,
+  WirelessCandidate,
+  WirelessPairEvent,
 } from './types';
 import { DEFAULT_VERSION_SOURCES } from './types';
 
@@ -384,6 +387,48 @@ export const wailsBridge = {
   async listConnectedDevices(): Promise<AppleDevice[]> {
     if (!isWailsRuntime()) return [];
     return callApp<AppleDevice[]>('ListConnectedDevices');
+  },
+
+  async scanWirelessDevices(): Promise<WirelessCandidate[]> {
+    if (!isWailsRuntime()) return [];
+    return callApp<WirelessCandidate[]>('ScanWirelessDevices');
+  },
+
+  async startWirelessPairing(deviceID = 'pairable-host'): Promise<string> {
+    return callApp<string>('StartWirelessPairing', deviceID);
+  },
+
+  async submitWirelessPairingPIN(sessionID: string, pin: string): Promise<void> {
+    return callApp<void>('SubmitWirelessPairingPIN', sessionID, pin);
+  },
+
+  async cancelWirelessPairing(sessionID: string): Promise<void> {
+    if (!isWailsRuntime() || !sessionID) return;
+    return callApp<void>('CancelWirelessPairing', sessionID);
+  },
+
+  async removeWirelessPairing(udid: string): Promise<void> {
+    if (!isWailsRuntime() || !udid) return;
+    return callApp<void>('RemoveWirelessPairing', udid);
+  },
+
+  async resetWirelessPairings(): Promise<void> {
+    if (!isWailsRuntime()) return;
+    return callApp<void>('ResetWirelessPairings');
+  },
+
+  onWirelessPairState(cb: (evt: WirelessPairEvent) => void): () => void {
+    if (!isWailsRuntime()) return () => {};
+    return Events.On('wireless:pairing-state', (ev) => {
+      cb(ev.data as WirelessPairEvent);
+    });
+  },
+
+  onDevicesUpdated(cb: (evt: DevicesUpdatedEvent) => void): () => void {
+    if (!isWailsRuntime()) return () => {};
+    return Events.On('devices:updated', (ev) => {
+      cb((ev.data || {}) as DevicesUpdatedEvent);
+    });
   },
 
   async pickLocalIPA(): Promise<string | null> {

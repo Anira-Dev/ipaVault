@@ -3,6 +3,7 @@ package main
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -20,6 +21,7 @@ import (
 
 const (
 	installationProxyService = "com.apple.mobile.installation_proxy"
+	afcServiceName           = "com.apple.afc"
 	// blockedStoreVersionID exceeds every real App Store softwareVersionExternalIdentifier
 	// so the App Store treats the installed copy as up to date while preserving full
 	// purchase metadata (com.apple.iTunesStore.downloadInfo) for Offload -> Reinstall.
@@ -32,7 +34,9 @@ type AppleDeviceDTO struct {
 	Model          string `json:"model"`
 	DeviceClass    string `json:"deviceClass"`
 	OSVersion      string `json:"osVersion"`
-	ConnectionType string `json:"connectionType"`
+	ConnectionType string `json:"connectionType"` // "USB" | "Network" | "Wireless"
+	Paired         bool   `json:"paired,omitempty"`
+	Online         bool   `json:"online,omitempty"`
 }
 
 type InstallRequestDTO struct {
@@ -60,7 +64,10 @@ type InstallTaskDTO struct {
 	CompletedAt   string  `json:"completedAt,omitempty"`
 }
 
-func (a *App) ListConnectedDevices() ([]AppleDeviceDTO, error) {
+// listUSBDevicesFn allows unit tests to stub usbmuxd device enumeration.
+var listUSBDevicesFn = defaultListUSBDevices
+
+func defaultListUSBDevices() ([]AppleDeviceDTO, error) {
 	list, err := ios.ListDevices()
 	if err != nil {
 		return nil, fmt.Errorf("unable to reach usbmuxd (ensure Apple Devices / iTunes driver is running): %w", err)
@@ -81,6 +88,8 @@ func (a *App) ListConnectedDevices() ([]AppleDeviceDTO, error) {
 			Name:           udid,
 			DeviceClass:    "iPhone",
 			ConnectionType: entry.Properties.ConnectionType,
+			Paired:         true,
+			Online:         true,
 		}
 
 		if vals, vErr := ios.GetValues(entry); vErr == nil {
@@ -102,6 +111,253 @@ func (a *App) ListConnectedDevices() ([]AppleDeviceDTO, error) {
 	}
 
 	return devices, nil
+}
+
+func (a *App) ListConnectedDevices() ([]AppleDeviceDTO, error) {
+	usbDevices, usbErr := listUSBDevicesFn()
+
+	ctx := a.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	pairings := loadAllWirelessPairings()
+	var discovered []wirelessEndpoint
+	var wirelessErr error
+	if a.wirelessDiscovery != nil {
+		discovered, wirelessErr = a.wirelessDiscovery.scan(ctx, false)
+	}
+
+	if usbErr != nil {
+		// On Windows without Apple Devices / iTunes, usbmuxd is unavailable; never
+		// block wireless device listing when mDNS or saved wireless pairings exist.
+		if wirelessErr == nil || len(discovered) > 0 || len(pairings) > 0 {
+			a.addLog("warn", "install", "usbmuxd unavailable; falling back to wireless devices", usbErr.Error())
+			merged := mergeConnectedDevices(nil, discovered, pairings, a.wirelessDiscovery)
+			a.triggerWirelessMetadataBackfill(merged)
+			return merged, nil
+		}
+		return nil, usbErr
+	}
+
+	merged := mergeConnectedDevices(usbDevices, discovered, pairings, a.wirelessDiscovery)
+	a.triggerWirelessMetadataBackfill(merged)
+	return merged, nil
+}
+
+func (a *App) triggerWirelessMetadataBackfill(devices []AppleDeviceDTO) {
+	if a == nil || a.wirelessTunnels == nil {
+		return
+	}
+	for _, d := range devices {
+		if d.ConnectionType == "Wireless" && d.Paired && d.Online && (d.OSVersion == "" || d.Model == "") {
+			a.probeWirelessDeviceMetadataAsync(d.UDID)
+		}
+	}
+}
+
+// deviceSession abstracts USB (usbmuxd) and iOS 27+ wireless tunnel transport
+// channels so runInstall shares 100% of its metadata, BlockUpdates, Upgrade,
+// and progress-reporting logic across both paths.
+type deviceSession interface {
+	Transport() string // "USB" | "Wireless"
+	LookupApp(bundleID string) (installed bool, placeholder bool, err error)
+	UploadIPA(localPath string, remoteName string, onProgress func(readBytes, totalBytes int64)) (remoteRelPath string, cleanup func(), err error)
+	InstallOrUpgrade(remoteRelPath string, bundleID string, upgrade bool, metadataOverride []byte, onProgress func(percent int, status string)) error
+	Close() error
+}
+
+type usbSession struct {
+	device ios.DeviceEntry
+}
+
+func (s *usbSession) Transport() string { return "USB" }
+
+func (s *usbSession) LookupApp(bundleID string) (bool, bool, error) {
+	return lookupInstalledApp(s.device, bundleID)
+}
+
+func (s *usbSession) UploadIPA(localPath string, remoteName string, onProgress func(readBytes, totalBytes int64)) (string, func(), error) {
+	afcClient, err := afc.New(s.device)
+	if err != nil {
+		return "", nil, fmt.Errorf("failed to connect to device AFC service (make sure device is unlocked and trusted): %w", err)
+	}
+	return uploadIPAWithAFC(afcClient, localPath, remoteName, onProgress, false)
+}
+
+func (s *usbSession) InstallOrUpgrade(remoteRelPath string, bundleID string, upgrade bool, metadataOverride []byte, onProgress func(percent int, status string)) error {
+	return invokeInstallationProxy(s.device, remoteRelPath, bundleID, upgrade, metadataOverride, onProgress)
+}
+
+func (s *usbSession) Close() error { return nil }
+
+type wirelessSession struct {
+	tun         *activeWirelessTunnel
+	invalidated bool
+}
+
+func (s *wirelessSession) Transport() string { return "Wireless" }
+
+func (s *wirelessSession) markBroken() {
+	s.invalidated = true
+}
+
+func (s *wirelessSession) LookupApp(bundleID string) (bool, bool, error) {
+	conn, err := ios.ConnectToShimService(s.tun.device, installationProxyService)
+	if err != nil {
+		s.markBroken()
+		return false, false, fmt.Errorf("无线连接 installation_proxy 失败 (wireless installation_proxy connect failed): %w", err)
+	}
+	defer conn.Close()
+	installed, placeholder, err := lookupInstalledAppOnConn(conn, bundleID)
+	if err != nil {
+		if isLikelyWirelessTransportErr(err) {
+			s.markBroken()
+		}
+		return false, false, err
+	}
+	return installed, placeholder, nil
+}
+
+func (s *wirelessSession) UploadIPA(localPath string, remoteName string, onProgress func(readBytes, totalBytes int64)) (string, func(), error) {
+	conn, err := ios.ConnectToShimService(s.tun.device, afcServiceName)
+	if err != nil {
+		s.markBroken()
+		return "", nil, fmt.Errorf("通过无线隧道连接 AFC 服务失败，请保持设备解锁并连接同一 Wi-Fi (wireless AFC connect failed): %w", err)
+	}
+	afcClient := afc.NewFromConn(conn)
+	relPath, cleanup, err := uploadIPAWithAFC(afcClient, localPath, remoteName, onProgress, true)
+	if err != nil {
+		s.markBroken()
+		return "", nil, err
+	}
+	return relPath, cleanup, nil
+}
+
+func (s *wirelessSession) InstallOrUpgrade(remoteRelPath string, bundleID string, upgrade bool, metadataOverride []byte, onProgress func(percent int, status string)) error {
+	conn, err := ios.ConnectToShimService(s.tun.device, installationProxyService)
+	if err != nil {
+		s.markBroken()
+		return fmt.Errorf("通过无线隧道连接安装服务失败，请检查 Wi-Fi 连接 (wireless installation_proxy connect failed): %w", err)
+	}
+	defer conn.Close()
+	if err := invokeInstallationProxyOnConn(conn, remoteRelPath, bundleID, upgrade, metadataOverride, onProgress); err != nil {
+		if isLikelyWirelessTransportErr(err) {
+			s.markBroken()
+			return fmt.Errorf("Wi-Fi 安装通信中断或超时，请保持设备解锁与 Wi-Fi 稳定后重试 (wireless installation interrupted): %w", err)
+		}
+		return err
+	}
+	return nil
+}
+
+func (s *wirelessSession) Close() error {
+	if s.tun == nil {
+		return nil
+	}
+	if s.invalidated {
+		return s.tun.Close()
+	}
+	s.tun.release()
+	return nil
+}
+
+func isLikelyWirelessTransportErr(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := strings.ToLower(err.Error())
+	return errors.Is(err, io.EOF) ||
+		errors.Is(err, io.ErrUnexpectedEOF) ||
+		errors.Is(err, context.DeadlineExceeded) ||
+		strings.Contains(msg, "timeout") ||
+		strings.Contains(msg, "broken pipe") ||
+		strings.Contains(msg, "connection reset") ||
+		strings.Contains(msg, "closed network connection") ||
+		strings.Contains(msg, "eof")
+}
+
+func uploadIPAWithAFC(
+	afcClient *afc.Client,
+	localPath string,
+	remoteName string,
+	onProgress func(readBytes, totalBytes int64),
+	wireless bool,
+) (string, func(), error) {
+	_ = afcClient.MkDir("/PublicStaging")
+	remoteFullPath := "/PublicStaging/" + remoteName
+	remoteRelPath := "PublicStaging/" + remoteName
+
+	f, err := os.Open(localPath)
+	if err != nil {
+		afcClient.Close()
+		return "", nil, fmt.Errorf("failed to open IPA file: %w", err)
+	}
+	stat, err := f.Stat()
+	if err != nil {
+		f.Close()
+		afcClient.Close()
+		return "", nil, err
+	}
+
+	const afcUploadChunkSize = 2 * 1024 * 1024 // 2 MiB per AFC write avoids 32 KiB per-RTT stalls over Wi-Fi
+
+	fd, err := afcClient.Open(remoteFullPath, afc.WRITE_ONLY_CREATE_TRUNC)
+	if err != nil {
+		f.Close()
+		afcClient.Close()
+		if wireless {
+			return "", nil, fmt.Errorf("通过 Wi-Fi 打开设备暂存文件失败 (wireless AFC open failed): %w", err)
+		}
+		return "", nil, fmt.Errorf("failed to open remote staging file on device: %w", err)
+	}
+
+	reader := &countingReader{
+		r:      f,
+		total:  stat.Size(),
+		onRead: onProgress,
+	}
+
+	buf := make([]byte, afcUploadChunkSize)
+	_, copyErr := io.CopyBuffer(fd, reader, buf)
+	closeErr := fd.Close()
+	f.Close()
+	err = copyErr
+	if err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		_ = afcClient.Remove(remoteFullPath)
+		afcClient.Close()
+		if wireless {
+			return "", nil, fmt.Errorf("Wi-Fi 传输 IPA 中断或超时，请保持设备解锁并连接同一 Wi-Fi 后重试 (wireless IPA upload failed): %w", err)
+		}
+		return "", nil, fmt.Errorf("failed to upload IPA to device: %w", err)
+	}
+
+	cleanup := func() {
+		_ = afcClient.Remove(remoteFullPath)
+		afcClient.Close()
+	}
+	return remoteRelPath, cleanup, nil
+}
+
+// openDeviceSessionFn allows unit tests to verify deviceSession dispatch without
+// real USB hardware or wireless tunnels.
+var openDeviceSessionFn = defaultOpenDeviceSession
+
+func defaultOpenDeviceSession(a *App, ctx context.Context, udid string) (deviceSession, error) {
+	// Always prefer USB/usbmuxd when the same UDID is physically connected.
+	if dev, err := findDeviceByUDID(udid); err == nil {
+		return &usbSession{device: dev}, nil
+	} else if a != nil && a.wirelessTunnels != nil && hasWirelessPairing(udid) {
+		tun, wErr := a.acquireWirelessTunnel(ctx, udid)
+		if wErr != nil {
+			return nil, wErr
+		}
+		return &wirelessSession{tun: tun}, nil
+	} else {
+		return nil, err
+	}
 }
 
 func (a *App) PickLocalIPA() (string, error) {
@@ -214,11 +470,17 @@ func (a *App) runInstall(req InstallRequestDTO, taskID string) {
 		})
 	}
 
-	device, err := findDeviceByUDID(req.UDID)
+	ctx := a.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+
+	session, err := openDeviceSessionFn(a, ctx, req.UDID)
 	if err != nil {
 		fail(err)
 		return
 	}
+	defer session.Close()
 
 	bundleID, rawMetadata, inspectErr := inspectIPAForInstall(req.IPAPath)
 	if inspectErr != nil {
@@ -251,7 +513,7 @@ func (a *App) runInstall(req InstallRequestDTO, taskID string) {
 
 	upgradeExisting := false
 	if bundleID != "" {
-		if installed, isPlaceholder, lErr := lookupInstalledApp(device, bundleID); lErr != nil {
+		if installed, isPlaceholder, lErr := session.LookupApp(bundleID); lErr != nil {
 			a.addLog("warn", "install", "Device app lookup skipped", fmt.Sprintf("%s: %v", bundleID, lErr))
 		} else if installed {
 			upgradeExisting = true
@@ -263,34 +525,9 @@ func (a *App) runInstall(req InstallRequestDTO, taskID string) {
 		}
 	}
 
-	uploadPath := req.IPAPath
-
-	afcClient, err := afc.New(device)
-	if err != nil {
-		fail(fmt.Errorf("failed to connect to device AFC service (make sure device is unlocked and trusted): %w", err))
-		return
-	}
-	defer afcClient.Close()
-
-	_ = afcClient.MkDir("/PublicStaging")
-
 	remoteFileName := fmt.Sprintf("ipatool_%d_%s", time.Now().UnixNano(), sanitizeFileName(filepath.Base(req.IPAPath)))
 	if !strings.HasSuffix(strings.ToLower(remoteFileName), ".ipa") {
 		remoteFileName += ".ipa"
-	}
-	remoteFullPath := "/PublicStaging/" + remoteFileName
-	remoteRelPath := "PublicStaging/" + remoteFileName
-
-	f, err := os.Open(uploadPath)
-	if err != nil {
-		fail(fmt.Errorf("failed to open IPA file: %w", err))
-		return
-	}
-	stat, err := f.Stat()
-	if err != nil {
-		f.Close()
-		fail(err)
-		return
 	}
 
 	a.updateInstall(taskID, func(t *InstallTaskDTO) {
@@ -302,36 +539,28 @@ func (a *App) runInstall(req InstallRequestDTO, taskID string) {
 	})
 
 	lastEmit := time.Now()
-	reader := &countingReader{
-		r:     f,
-		total: stat.Size(),
-		onRead: func(readBytes, totalBytes int64) {
-			if totalBytes <= 0 || time.Since(lastEmit) < 180*time.Millisecond {
-				return
-			}
-			lastEmit = time.Now()
-			uploadPct := int((float64(readBytes) / float64(totalBytes)) * 100)
-			pct := 10 + (float64(readBytes)/float64(totalBytes))*40
-			a.updateInstall(taskID, func(t *InstallTaskDTO) {
-				t.Status = "uploading"
-				t.Stage = "uploading"
-				t.StagePercent = uploadPct
-				t.Progress = pct
-				t.StatusMessage = fmt.Sprintf("Transferring to device… %d%%", uploadPct)
-			})
-		},
-	}
-
-	err = afcClient.WriteToFile(reader, remoteFullPath)
-	f.Close()
+	remoteRelPath, cleanupUpload, err := session.UploadIPA(req.IPAPath, remoteFileName, func(readBytes, totalBytes int64) {
+		if totalBytes <= 0 || time.Since(lastEmit) < 180*time.Millisecond {
+			return
+		}
+		lastEmit = time.Now()
+		uploadPct := int((float64(readBytes) / float64(totalBytes)) * 100)
+		pct := 10 + (float64(readBytes)/float64(totalBytes))*40
+		a.updateInstall(taskID, func(t *InstallTaskDTO) {
+			t.Status = "uploading"
+			t.Stage = "uploading"
+			t.StagePercent = uploadPct
+			t.Progress = pct
+			t.StatusMessage = fmt.Sprintf("Transferring to device… %d%%", uploadPct)
+		})
+	})
 	if err != nil {
-		_ = afcClient.Remove(remoteFullPath)
-		fail(fmt.Errorf("failed to upload IPA to device: %w", err))
+		fail(err)
 		return
 	}
-	defer func() {
-		_ = afcClient.Remove(remoteFullPath)
-	}()
+	if cleanupUpload != nil {
+		defer cleanupUpload()
+	}
 
 	a.updateInstall(taskID, func(t *InstallTaskDTO) {
 		t.Status = "installing"
@@ -341,7 +570,7 @@ func (a *App) runInstall(req InstallRequestDTO, taskID string) {
 		t.StatusMessage = "Installing natively on device…"
 	})
 
-	if err := invokeInstallationProxy(device, remoteRelPath, bundleID, upgradeExisting, metadataOverride, func(pct int, status string) {
+	if err := session.InstallOrUpgrade(remoteRelPath, bundleID, upgradeExisting, metadataOverride, func(pct int, status string) {
 		overall := 52 + (float64(pct) * 0.48)
 		if overall > 99 {
 			overall = 99
@@ -368,7 +597,7 @@ func (a *App) runInstall(req InstallRequestDTO, taskID string) {
 		t.StatusMessage = "Installed"
 		t.CompletedAt = time.Now().Format(time.RFC3339)
 	})
-	a.addLog("success", "install", "Installed natively on Apple device", fmt.Sprintf("%s -> %s", req.AppName, req.DeviceName))
+	a.addLog("success", "install", fmt.Sprintf("Installed natively on Apple device (%s)", session.Transport()), fmt.Sprintf("%s -> %s", req.AppName, req.DeviceName))
 }
 
 func findDeviceByUDID(udid string) (ios.DeviceEntry, error) {
@@ -563,7 +792,10 @@ func lookupInstalledApp(device ios.DeviceEntry, bundleID string) (installed bool
 		return false, false, fmt.Errorf("failed to connect to installation_proxy: %w", err)
 	}
 	defer conn.Close()
+	return lookupInstalledAppOnConn(conn, bundleID)
+}
 
+func lookupInstalledAppOnConn(conn ios.DeviceConnectionInterface, bundleID string) (installed bool, placeholder bool, err error) {
 	codec := ios.NewPlistCodec()
 	request := map[string]any{
 		"Command": "Lookup",
@@ -633,7 +865,17 @@ func invokeInstallationProxy(
 		return fmt.Errorf("failed to connect to installation_proxy: %w", err)
 	}
 	defer conn.Close()
+	return invokeInstallationProxyOnConn(conn, packagePath, bundleID, upgrade, metadataOverride, onProgress)
+}
 
+func invokeInstallationProxyOnConn(
+	conn ios.DeviceConnectionInterface,
+	packagePath string,
+	bundleID string,
+	upgrade bool,
+	metadataOverride []byte,
+	onProgress func(percent int, status string),
+) error {
 	codec := ios.NewPlistCodec()
 
 	command := "Install"
