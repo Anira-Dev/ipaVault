@@ -292,9 +292,9 @@ This project would not be possible without these upstream open-source projects:
 - [**majd/ipatool**](https://github.com/majd/ipatool) — The upstream Go core that powers App Store authentication, search, purchase history, version lookup, original `.ipa` downloads, and native macOS `.pkg` decryption.
 - [**danielpaulus/go-ios**](https://github.com/danielpaulus/go-ios) — Pure-Go `usbmuxd` / AFC / `installation_proxy` implementation enabling cross-platform USB installation on Apple devices.
 - [**wailsapp/wails**](https://github.com/wailsapp/wails) — Lightweight Go + Web frontend desktop application framework.
-- [**dickwu/apple-design-skill**](https://github.com/dickwu/apple-design-skill) — Apple Human Interface Guidelines design reference and WCAG contrast verification tooling.
 - [**jkcoxson/idevice**](https://github.com/jkcoxson/idevice) — Open-source protocol research and test-vector references for Apple's RemotePairing and OPACK protocols.
 - [**nab138/iloader**](https://github.com/nab138/iloader) — Product and workflow inspiration for iOS 27+ USB-free wireless pairing.
+- [**dickwu/apple-design-skill**](https://github.com/dickwu/apple-design-skill) — Apple Human Interface Guidelines design reference and WCAG contrast verification tooling.
 
 ---
 

@@ -293,9 +293,9 @@ go build -o ipatool .
 - [**majd/ipatool**](https://github.com/majd/ipatool) — 提供强大的 App Store 认证、搜索、已购列表、历史版本查询以及原版 `.ipa` 下载与 macOS `.pkg` 原生解密核心；
 - [**danielpaulus/go-ios**](https://github.com/danielpaulus/go-ios) — 纯 Go 实现的 `usbmuxd` / AFC / `installation_proxy` 协议库，支撑跨平台直连 Apple 设备原生安装；
 - [**wailsapp/wails**](https://github.com/wailsapp/wails) — 轻量优雅的 Go + Web 前端原生桌面应用框架；
-- [**dickwu/apple-design-skill**](https://github.com/dickwu/apple-design-skill) — 提供 Apple Human Interface Guidelines 设计规范参考与 WCAG 对比度审计工具；
 - [**jkcoxson/idevice**](https://github.com/jkcoxson/idevice) — 提供苹果 RemotePairing 与 OPACK 私有协议的开源社区研究与测试向量参考；
-- [**nab138/iloader**](https://github.com/nab138/iloader) — 为 iOS 27+ 免 USB 无线配对功能提供产品与交互灵感。
+- [**nab138/iloader**](https://github.com/nab138/iloader) — 为 iOS 27+ 免 USB 无线配对功能提供产品与交互灵感；
+- [**dickwu/apple-design-skill**](https://github.com/dickwu/apple-design-skill) — 提供 Apple Human Interface Guidelines 设计规范参考与 WCAG 对比度审计工具。
 
 ---
 
