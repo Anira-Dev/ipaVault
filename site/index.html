@@ -364,34 +364,30 @@
                   </svg>
                   <span>macOS</span>
                 </div>
-                <span class="dl-card__badge" id="badge-macos" data-i18n="dl.macSourceBadge">实测可用 · 源码编译</span>
+                <span class="dl-card__badge" id="badge-macos" data-i18n="dl.winBadge">已实测</span>
               </div>
-              <p class="dl-card__desc" id="desc-macos" data-i18n="dl.macSourceDesc">
-                社区已真机实测登录、下载与安装均正常（原生 WKWebView）。因 GitHub Actions 免费 macOS 构建机长期排队超时，当前 Release 暂不附带预编译 .dmg，可按 README 步骤本地编译。
+              <p class="dl-card__desc" id="desc-macos" data-i18n="dl.macDesc">
+                提供 Apple Silicon（arm64）与 Intel（amd64）预编译磁盘镜像，原生 WKWebView 渲染，社区已真机实测登录、下载与安装均正常。首次打开如遇隔离提示可执行 xattr 解除。
               </p>
               <div class="dl-card__actions" id="actions-macos">
                 <a
                   id="dl-mac-primary"
-                  href="https://github.com/Anira-Dev/ipaVault#%E6%9C%AC%E5%9C%B0%E4%BB%8E%E6%BA%90%E7%A0%81%E7%BC%96%E8%AF%91"
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  href="https://github.com/Anira-Dev/ipaVault/releases/latest/download/ipaVault-macos-arm64.dmg"
                   class="btn btn--tinted btn--sm"
-                  data-i18n="dl.macBuildGuide"
+                  data-i18n="dl.macArm"
                 >
-                  查看从源码编译步骤 →
+                  Apple Silicon (.dmg)
                 </a>
                 <a
                   id="dl-mac-secondary"
-                  href="https://github.com/Anira-Dev/ipaVault/releases"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="btn btn--plain btn--sm"
-                  data-i18n="dl.allReleases"
+                  href="https://github.com/Anira-Dev/ipaVault/releases/latest/download/ipaVault-macos-amd64.dmg"
+                  class="btn btn--tinted btn--sm"
+                  data-i18n="dl.macIntel"
                 >
-                  查看历史版本 →
+                  Intel (.dmg)
                 </a>
               </div>
-              <p class="dl-card__meta" id="meta-macos">Go 1.26+ · Node 20+ · WKWebView</p>
+              <p class="dl-card__meta" id="meta-macos">v2.1.0 · arm64 / amd64 · WKWebView</p>
             </div>
 
             <!-- Linux -->

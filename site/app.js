@@ -3,7 +3,7 @@
 
   const REPO = 'Anira-Dev/ipaVault';
   const RELEASES_URL = `https://github.com/${REPO}/releases/latest`;
-  const RELEASE_CACHE_KEY = 'ipavault.pages.latestRelease.v1';
+  const RELEASE_CACHE_KEY = 'ipavault.pages.latestRelease.v2';
   const LANG_STORAGE_KEY = 'ipavault.pages.lang.v1';
   const FALLBACK_VERSION = 'v2.1.0';
   const darkMedia = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
@@ -182,7 +182,7 @@
         '社区已真机实测登录、下载与安装均正常（原生 WKWebView）。因 GitHub Actions 免费 macOS 构建机长期排队超时，当前 Release 暂不附带预编译 .dmg，可按 README 步骤本地编译。',
       'dl.macBuildGuide': '查看从源码编译步骤 →',
       'dl.macDesc':
-        '提供 Apple Silicon（arm64）与 Intel（amd64）磁盘镜像，原生 WKWebView 渲染。首次打开如遇隔离提示可执行 xattr 解除。',
+        '提供 Apple Silicon（arm64）与 Intel（amd64）预编译磁盘镜像，原生 WKWebView 渲染，社区已真机实测登录、下载与安装均正常。首次打开如遇隔离提示可执行 xattr 解除。',
       'dl.macArm': 'Apple Silicon (.dmg)',
       'dl.macIntel': 'Intel (.dmg)',
       'dl.linuxDesc':
@@ -285,7 +285,7 @@
         'Verified on real macOS hardware by the community (sign-in, downloads, and installation all work on native WKWebView). Prebuilt .dmg installers are currently omitted due to CI runner queue timeouts — build locally from source.',
       'dl.macBuildGuide': 'View macOS Build Guide →',
       'dl.macDesc':
-        'Disk images for Apple Silicon (arm64) and Intel (amd64) using native WKWebView. Clear quarantine via xattr on first launch if prompted.',
+        'Prebuilt disk images for Apple Silicon (arm64) and Intel (amd64) using native WKWebView, verified on real macOS hardware by the community. Clear quarantine via xattr on first launch if prompted.',
       'dl.macArm': 'Apple Silicon (.dmg)',
       'dl.macIntel': 'Intel (.dmg)',
       'dl.linuxDesc':
@@ -454,17 +454,20 @@
     const macSecondary = document.getElementById('dl-mac-secondary');
     const macMeta = document.getElementById('meta-macos');
 
-    if (macArm || macIntel) {
+    const macArmFallbackUrl = `https://github.com/${REPO}/releases/latest/download/ipaVault-macos-arm64.dmg`;
+    const macIntelFallbackUrl = `https://github.com/${REPO}/releases/latest/download/ipaVault-macos-amd64.dmg`;
+
+    if (macArm || macIntel || !releaseData) {
       if (macBadge) macBadge.textContent = t('dl.winBadge');
       if (macDesc) macDesc.textContent = t('dl.macDesc');
       if (macPrimary) {
-        macPrimary.href = macArm ? macArm.browser_download_url : macIntel.browser_download_url;
-        macPrimary.textContent = macArm ? t('dl.macArm') : t('dl.macIntel');
+        macPrimary.href = macArm ? macArm.browser_download_url : macIntel ? macIntel.browser_download_url : macArmFallbackUrl;
+        macPrimary.textContent = macArm || !releaseData ? t('dl.macArm') : t('dl.macIntel');
         macPrimary.removeAttribute('target');
       }
       if (macSecondary) {
-        if (macArm && macIntel) {
-          macSecondary.href = macIntel.browser_download_url;
+        if ((macArm && macIntel) || !releaseData) {
+          macSecondary.href = macIntel ? macIntel.browser_download_url : macIntelFallbackUrl;
           macSecondary.textContent = t('dl.macIntel');
           macSecondary.className = 'btn btn--tinted btn--sm';
           macSecondary.removeAttribute('target');
@@ -478,6 +481,7 @@
       if (macMeta) {
         const parts = [ver, 'arm64 / amd64'];
         if (macArm && macArm.size) parts.push(`DMG ${formatMB(macArm.size)}`);
+        else parts.push('WKWebView');
         macMeta.textContent = parts.join(' · ');
       }
     } else {
@@ -527,8 +531,8 @@
         heroBtn.href = winSetup ? winSetup.browser_download_url : RELEASES_URL;
         heroLabel.textContent = t('cta.win').replace('{ver}', ver);
       } else if (userOS === 'macos') {
-        if (macArm || macIntel) {
-          heroBtn.href = (macArm || macIntel).browser_download_url;
+        if (macArm || macIntel || !releaseData) {
+          heroBtn.href = macArm ? macArm.browser_download_url : macIntel ? macIntel.browser_download_url : macArmFallbackUrl;
           heroLabel.textContent = t('cta.mac').replace('{ver}', ver);
         } else {
           heroBtn.href = '#download';
