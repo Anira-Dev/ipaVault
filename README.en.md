@@ -75,7 +75,7 @@
 Download the latest standalone binary from [**GitHub Releases**](https://github.com/Anira-Dev/ipaVault/releases) — no Go, Node.js, or external runtime required:
 
 - **Windows**: `ipaVault-setup-windows-amd64.exe` (NSIS installer, recommended) or `ipaVault-windows-amd64.zip` (portable; uses Windows 10/11 built-in WebView2; install Apple Devices or iTunes drivers for USB device installation)
-- **macOS (Community Verified · Build from Source)**: Verified on real hardware (sign-in, downloads, and installation all work); due to GitHub Actions macOS runner queue timeouts, prebuilt `.dmg` installers are currently omitted — build natively from source below
+- **macOS**: `ipaVault-macos-arm64.dmg` (Apple Silicon, community verified) or `ipaVault-macos-amd64.dmg` (Intel). Builds are ad-hoc signed and not notarized, so browser downloads carry the macOS quarantine flag; if macOS reports the app "is damaged and can't be opened", run `xattr -dr com.apple.quarantine ~/Downloads/ipaVault-macos-*.dmg` before mounting, and run `xattr -dr com.apple.quarantine /Applications/ipaVault.app` after dragging to Applications if still blocked (for wireless pairing, allow ipaVault under *System Settings → Privacy & Security → Local Network*)
 - **Linux (Untested)**: `ipaVault-linux-amd64.tar.gz` (requires GTK3 & WebKit2GTK)
 
 ---

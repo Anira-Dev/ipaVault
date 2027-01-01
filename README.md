@@ -75,7 +75,7 @@
 前往 [**GitHub Releases**](https://github.com/Anira-Dev/ipaVault/releases) 下载对应系统的独立可执行包，**普通用户无需安装 Go、Node.js 或任何运行环境**，解压双击即可使用：
 
 - **Windows**：`ipaVault-setup-windows-amd64.exe`（NSIS 安装版，推荐，免管理员权限、带开始菜单/桌面快捷方式与卸载程序）或 `ipaVault-windows-amd64.zip`（绿色便携版；复用系统自带 WebView2；USB 直装需安装 Apple 设备或 iTunes 驱动）
-- **macOS（社区已实测 · 从源码编译）**：社区已真机实测登录、下载与安装均正常运行；因 GitHub Actions 免费 macOS 构建机排队超时，当前 Release 暂不附带预编译 `.dmg`，请按下方步骤本地从源码编译运行
+- **macOS**：`ipaVault-macos-arm64.dmg`（Apple Silicon，实测可用）或 `ipaVault-macos-amd64.dmg`（Intel）。由于应用采用开源 ad-hoc 签名、未经 Apple Developer 公证，通过浏览器下载后会带有系统隔离标记；首次打开若提示「已损坏，无法打开」，请先在终端执行 `xattr -dr com.apple.quarantine ~/Downloads/ipaVault-macos-*.dmg` 再挂载，拖入「应用程序」后若仍被拦截，执行 `xattr -dr com.apple.quarantine /Applications/ipaVault.app` 即可正常打开（若使用无线配对，请在「系统设置 → 隐私与安全性 → 本地网络」允许 ipaVault）
 - **Linux（未实测）**：`ipaVault-linux-amd64.tar.gz`（需系统已安装 GTK3 与 WebKit2GTK）
 
 ---

@@ -182,7 +182,7 @@
         '社区已真机实测登录、下载与安装均正常（原生 WKWebView）。因 GitHub Actions 免费 macOS 构建机长期排队超时，当前 Release 暂不附带预编译 .dmg，可按 README 步骤本地编译。',
       'dl.macBuildGuide': '查看从源码编译步骤 →',
       'dl.macDesc':
-        '提供 Apple Silicon（arm64）与 Intel（amd64）预编译磁盘镜像，原生 WKWebView 渲染，社区已真机实测登录、下载与安装均正常。首次打开如遇隔离提示可执行 xattr 解除。',
+        '提供 Apple Silicon（arm64）与 Intel（amd64）预编译磁盘镜像，原生 WKWebView 渲染，社区已真机实测。未公证包首次打开如遇「已损坏」提示，请先在终端执行 xattr -dr com.apple.quarantine ~/Downloads/ipaVault-macos-*.dmg 再打开（拖入应用程序后如仍拦截，对 /Applications/ipaVault.app 执行同一命令）。',
       'dl.macArm': 'Apple Silicon (.dmg)',
       'dl.macIntel': 'Intel (.dmg)',
       'dl.linuxDesc':
@@ -285,7 +285,7 @@
         'Verified on real macOS hardware by the community (sign-in, downloads, and installation all work on native WKWebView). Prebuilt .dmg installers are currently omitted due to CI runner queue timeouts — build locally from source.',
       'dl.macBuildGuide': 'View macOS Build Guide →',
       'dl.macDesc':
-        'Prebuilt disk images for Apple Silicon (arm64) and Intel (amd64) using native WKWebView, verified on real macOS hardware by the community. Clear quarantine via xattr on first launch if prompted.',
+        'Prebuilt disk images for Apple Silicon (arm64) and Intel (amd64) using native WKWebView (ad-hoc signed, unnotarized). If macOS reports the app is damaged, run xattr -dr com.apple.quarantine ~/Downloads/ipaVault-macos-*.dmg before opening (and on /Applications/ipaVault.app if still blocked).',
       'dl.macArm': 'Apple Silicon (.dmg)',
       'dl.macIntel': 'Intel (.dmg)',
       'dl.linuxDesc':

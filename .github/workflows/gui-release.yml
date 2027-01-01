@@ -201,11 +201,11 @@ jobs:
           generate_release_notes: true
 
   # Build both macOS architectures on a single macOS runner so we only queue for 1 runner.
-  # Non-blocking: failure or runner scarcity never prevents publishing the Release above.
+  # Release is gated only on Windows/Linux above, so a macOS failure never blocks publishing;
+  # macOS assets are attached only when this job actually succeeds.
   build-macos:
-    name: Build macOS (arm64 + amd64, optional)
+    name: Build macOS (arm64 + amd64)
     runs-on: macos-latest
-    continue-on-error: true
     timeout-minutes: 30
     steps:
       - name: Checkout repository
@@ -246,6 +246,13 @@ jobs:
           set -euo pipefail
           VERSION="${GITHUB_REF_NAME#gui-v}"
           if [ -z "$VERSION" ] || [ "$VERSION" = "main" ]; then VERSION="1.0.0"; fi
+          MACOS_MIN="11.0"
+          if [[ "$VERSION" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]]; then
+            BUILD_VERSION="$VERSION"
+          else
+            echo "::warning::version '$VERSION' is not a dotted number; using 1.0.0 for CFBundleVersion"
+            BUILD_VERSION="1.0.0"
+          fi
 
           mkdir -p ../release-assets build/AppIcon.iconset
           for sz in 16 32 128 256 512; do
@@ -266,8 +273,8 @@ jobs:
             cp build/AppIcon.icns "${APP_DIR}/Contents/Resources/AppIcon.icns"
 
             CGO_ENABLED=1 GOOS=darwin GOARCH="${ARCH}" \
-              CGO_CFLAGS="-arch ${CLANG_ARCH}" \
-              CGO_LDFLAGS="-arch ${CLANG_ARCH}" \
+              CGO_CFLAGS="-arch ${CLANG_ARCH} -mmacosx-version-min=${MACOS_MIN}" \
+              CGO_LDFLAGS="-arch ${CLANG_ARCH} -mmacosx-version-min=${MACOS_MIN}" \
               go build -tags "production" -ldflags "-w -s -X main.appVersion=${VERSION}" -o "${APP_DIR}/Contents/MacOS/ipaVault" .
 
             cat << EOF > "${APP_DIR}/Contents/Info.plist"
@@ -279,9 +286,21 @@ jobs:
             <key>CFBundleIconFile</key><string>AppIcon</string>
             <key>CFBundleIdentifier</key><string>com.aniradev.ipavault</string>
             <key>CFBundleName</key><string>ipaVault</string>
+            <key>CFBundleDisplayName</key><string>ipaVault</string>
             <key>CFBundlePackageType</key><string>APPL</string>
-            <key>CFBundleShortVersionString</key><string>${VERSION}</string>
+            <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+            <key>CFBundleDevelopmentRegion</key><string>en</string>
+            <key>CFBundleShortVersionString</key><string>${BUILD_VERSION}</string>
+            <key>CFBundleVersion</key><string>${BUILD_VERSION}</string>
+            <key>LSMinimumSystemVersion</key><string>${MACOS_MIN}</string>
             <key>NSHighResolutionCapable</key><true/>
+            <key>NSLocalNetworkUsageDescription</key>
+            <string>ipaVault needs local network access to discover and pair with iPhone/iPad devices over Wi-Fi for wireless IPA installation.</string>
+            <key>NSBonjourServices</key>
+            <array>
+              <string>_remotepairing-pairable-host._tcp</string>
+              <string>_remotepairing._tcp</string>
+            </array>
             <key>CFBundleDocumentTypes</key>
             <array>
               <dict>
@@ -302,6 +321,14 @@ jobs:
           </plist>
           EOF
 
+            plutil -lint "${APP_DIR}/Contents/Info.plist"
+
+            # Seal the entire app bundle (binary + Info.plist + resources) with an ad-hoc
+            # signature so clearing com.apple.quarantine allows launch cleanly on Apple Silicon.
+            # (Developer ID signing + notarization is still required to open without xattr.)
+            codesign --force --deep --sign - "${APP_DIR}"
+            codesign --verify --deep --strict --verbose=2 "${APP_DIR}"
+
             ditto -c -k --sequesterRsrc --keepParent "${APP_DIR}" "../release-assets/ipaVault-macos-${ARCH}.zip"
 
             cp -R "${APP_DIR}" "${DMG_STAGE}/"
@@ -310,7 +337,13 @@ jobs:
           }
 
           build_arch arm64 arm64
-          build_arch amd64 x86_64 || echo "::warning::macOS amd64 cross-build failed; continuing with arm64"
+          if ! build_arch amd64 x86_64; then
+            echo "::warning::macOS amd64 cross-build failed; continuing with arm64 only"
+          fi
+
+          # arm64 is the primary Apple Silicon artifact and must always exist
+          test -f ../release-assets/ipaVault-macos-arm64.dmg
+          test -f ../release-assets/ipaVault-macos-arm64.zip
 
       - name: Upload macOS artifacts
         uses: actions/upload-artifact@v7

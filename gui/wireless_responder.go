@@ -17,7 +17,6 @@ import (
 	"time"
 
 	"github.com/danielpaulus/go-ios/ios/opack"
-	"github.com/grandcat/zeroconf"
 	"github.com/miekg/dns"
 	"github.com/tadglines/go-pkgs/crypto/srp"
 	"golang.org/x/crypto/chacha20poly1305"
@@ -34,20 +33,80 @@ const (
 )
 
 type pairableHostAdvertiser struct {
-	server *zeroconf.Server
-	cancel context.CancelFunc
+	backend string
+	summary string
+	warn    string
+	closeFn func()
 }
 
 func (a *pairableHostAdvertiser) Close() {
-	if a == nil {
+	if a == nil || a.closeFn == nil {
 		return
 	}
-	if a.cancel != nil {
-		a.cancel()
+	a.closeFn()
+}
+
+type wirelessInterfaceInfo struct {
+	iface net.Interface
+	ipv4s []string
+}
+
+var pairableHostAdvertiserStarter = startPlatformPairableHostAdvertiser
+
+func encodeDNSTXTRecord(entries []string) ([]byte, error) {
+	if len(entries) == 0 {
+		return []byte{0}, nil
 	}
-	if a.server != nil {
-		a.server.Shutdown()
+	var buf bytes.Buffer
+	for _, entry := range entries {
+		if len(entry) > 255 {
+			return nil, fmt.Errorf("DNS TXT entry exceeds 255 bytes (%d)", len(entry))
+		}
+		buf.WriteByte(byte(len(entry)))
+		buf.WriteString(entry)
 	}
+	return buf.Bytes(), nil
+}
+
+func isVirtualWirelessInterfaceName(name string) bool {
+	lower := strings.ToLower(strings.TrimSpace(name))
+	if lower == "" {
+		return true
+	}
+	prefixes := []string{
+		"utun", "awdl", "llw", "bridge", "vmnet", "veth", "docker", "br-",
+		"tailscale", "wg", "tun", "tap", "vboxnet", "anpi", "ap", "lo",
+		"vethernet", "wsl", "virbr", "zt", "nordlynx", "meta", "mihomo", "clash",
+	}
+	for _, p := range prefixes {
+		if strings.HasPrefix(lower, p) {
+			return true
+		}
+	}
+	return strings.Contains(lower, "virtual") ||
+		strings.Contains(lower, "hyper-v") ||
+		strings.Contains(lower, "vmware") ||
+		strings.Contains(lower, "virtualbox") ||
+		strings.Contains(lower, "loopback") ||
+		strings.Contains(lower, "tailscale") ||
+		strings.Contains(lower, "wintun") ||
+		strings.Contains(lower, "wireguard")
+}
+
+func filterPreferredWirelessInterfaces(all []wirelessInterfaceInfo) []wirelessInterfaceInfo {
+	if len(all) == 0 {
+		return nil
+	}
+	preferred := make([]wirelessInterfaceInfo, 0, len(all))
+	for _, item := range all {
+		if !isVirtualWirelessInterfaceName(item.iface.Name) {
+			preferred = append(preferred, item)
+		}
+	}
+	if len(preferred) > 0 {
+		return preferred
+	}
+	return all
 }
 
 func pairableHostMDNSTXTRecords(displayName, hostID string, hostAltIRK []byte) []string {
@@ -64,27 +123,22 @@ func pairableHostMDNSTXTRecords(displayName, hostID string, hostAltIRK []byte) [
 	}
 }
 
-func listActiveWirelessIPv4Interfaces() ([]net.Interface, []string) {
+func listActiveWirelessIPv4Interfaces() ([]wirelessInterfaceInfo, []string) {
 	ifaces, err := net.Interfaces()
 	if err != nil {
 		return nil, nil
 	}
-	var (
-		selected []net.Interface
-		ips      []string
-		seenIP   = make(map[string]bool)
-	)
+	var all []wirelessInterfaceInfo
 	for _, ifi := range ifaces {
 		if (ifi.Flags&net.FlagUp) == 0 || (ifi.Flags&net.FlagMulticast) == 0 || (ifi.Flags&net.FlagLoopback) != 0 {
 			continue
 		}
-		// Skip common virtual hypervisor/VPN switches when real LAN adapters exist?
-		// Keep all non-loopback non-link-local IPv4s so Wi-Fi/Ethernet always works.
 		addrs, err := ifi.Addrs()
 		if err != nil {
 			continue
 		}
-		matched := false
+		var ifIPs []string
+		seenLocal := make(map[string]bool)
 		for _, addr := range addrs {
 			ipNet, ok := addr.(*net.IPNet)
 			if !ok || ipNet.IP == nil {
@@ -95,14 +149,30 @@ func listActiveWirelessIPv4Interfaces() ([]net.Interface, []string) {
 				continue
 			}
 			s := v4.String()
-			if !seenIP[s] {
-				seenIP[s] = true
-				ips = append(ips, s)
+			if !seenLocal[s] {
+				seenLocal[s] = true
+				ifIPs = append(ifIPs, s)
 			}
-			matched = true
 		}
-		if matched {
-			selected = append(selected, ifi)
+		if len(ifIPs) > 0 {
+			all = append(all, wirelessInterfaceInfo{
+				iface: ifi,
+				ipv4s: ifIPs,
+			})
+		}
+	}
+
+	selected := filterPreferredWirelessInterfaces(all)
+	var (
+		ips    []string
+		seenIP = make(map[string]bool)
+	)
+	for _, item := range selected {
+		for _, ip := range item.ipv4s {
+			if !seenIP[ip] {
+				seenIP[ip] = true
+				ips = append(ips, ip)
+			}
 		}
 	}
 	return selected, ips
@@ -125,10 +195,9 @@ func sanitizeMDNSHostLabel(raw string) string {
 	return out
 }
 
-// startPairableHostAdvertiser publishes _remotepairing-pairable-host._tcp via
-// both zeroconf.RegisterProxy AND periodic unsolicited RFC 6762 outbound mDNS
-// announcements so iOS 27+ devices see the host even on Windows Public Wi-Fi
-// profiles where inbound multicast UDP 5353 is firewalled.
+// startPairableHostAdvertiser publishes _remotepairing-pairable-host._tcp using
+// the native macOS Bonjour daemon (DNSServiceRegister) on Darwin and
+// zeroconf.RegisterProxy + outbound RFC 6762 announcements on Windows/Linux.
 func startPairableHostAdvertiser(ctx context.Context, displayName, hostID string, hostAltIRK []byte, port int) (*pairableHostAdvertiser, error) {
 	ifaces, ips := listActiveWirelessIPv4Interfaces()
 	if len(ips) == 0 {
@@ -138,28 +207,7 @@ func startPairableHostAdvertiser(ctx context.Context, displayName, hostID string
 	txt := pairableHostMDNSTXTRecords(displayName, hostID, hostAltIRK)
 	hostFQDN := sanitizeMDNSHostLabel(wirelessHostDisplayName()) + ".local."
 
-	srv, srvErr := zeroconf.RegisterProxy(
-		hostID,
-		pairableHostServiceType,
-		remotePairingDomain,
-		port,
-		strings.TrimSuffix(hostFQDN, ".local."),
-		ips,
-		txt,
-		ifaces,
-	)
-
-	advCtx, cancel := context.WithCancel(ctx)
-	go runUnsolicitedPairableHostAnnouncements(advCtx, hostID, hostFQDN, port, ips, txt)
-
-	if srvErr != nil && len(ips) == 0 {
-		cancel()
-		return nil, fmt.Errorf("register mDNS pairable-host service: %w", srvErr)
-	}
-	return &pairableHostAdvertiser{
-		server: srv,
-		cancel: cancel,
-	}, nil
+	return pairableHostAdvertiserStarter(ctx, hostID, hostFQDN, port, ifaces, txt)
 }
 
 func buildPairableHostAnnouncementPacket(hostID, hostFQDN string, port int, localIP net.IP, txt []string, ttl uint32) ([]byte, error) {
@@ -196,30 +244,37 @@ func buildPairableHostAnnouncementPacket(hostID, hostFQDN string, port int, loca
 	return msg.Pack()
 }
 
-func runUnsolicitedPairableHostAnnouncements(ctx context.Context, hostID, hostFQDN string, port int, ips []string, txt []string) {
+func sendPairableHostAnnouncementBurst(hostID, hostFQDN string, port int, ips []string, txt []string, ttl uint32) int {
 	mdnsDst := &net.UDPAddr{IP: net.IPv4(224, 0, 0, 251), Port: 5353}
-
-	broadcast := func(ttl uint32) {
-		for _, ipStr := range ips {
-			lip := net.ParseIP(ipStr).To4()
-			if lip == nil {
-				continue
-			}
-			pkt, err := buildPairableHostAnnouncementPacket(hostID, hostFQDN, port, lip, txt, ttl)
-			if err != nil {
-				continue
-			}
-			conn, err := net.ListenUDP("udp4", &net.UDPAddr{IP: lip, Port: 0})
-			if err != nil {
-				continue
-			}
-			_, _ = conn.WriteToUDP(pkt, mdnsDst)
-			_ = conn.Close()
+	sent := 0
+	for _, ipStr := range ips {
+		lip := net.ParseIP(ipStr).To4()
+		if lip == nil {
+			continue
 		}
+		pkt, err := buildPairableHostAnnouncementPacket(hostID, hostFQDN, port, lip, txt, ttl)
+		if err != nil {
+			continue
+		}
+		// Prefer source port 5353 per RFC 6762 §11 so Apple's mDNSResponder
+		// accepts multicast announcements; fall back to ephemeral port if 5353
+		// is unavailable on the host OS.
+		conn, err := net.ListenUDP("udp4", &net.UDPAddr{IP: lip, Port: 5353})
+		if err != nil {
+			conn, err = net.ListenUDP("udp4", &net.UDPAddr{IP: lip, Port: 0})
+			if err != nil {
+				continue
+			}
+		}
+		if _, err := conn.WriteToUDP(pkt, mdnsDst); err == nil {
+			sent++
+		}
+		_ = conn.Close()
 	}
+	return sent
+}
 
-	// Send an initial burst so iOS Developer Mode picker shows us immediately.
-	broadcast(120)
+func runUnsolicitedPairableHostAnnouncements(ctx context.Context, hostID, hostFQDN string, port int, ips []string, txt []string) {
 	ticker := time.NewTicker(pairableHostAnnounceInterval)
 	defer ticker.Stop()
 
@@ -227,10 +282,10 @@ func runUnsolicitedPairableHostAnnouncements(ctx context.Context, hostID, hostFQ
 		select {
 		case <-ctx.Done():
 			// Send TTL=0 goodbye packet so iOS removes the stale entry cleanly.
-			broadcast(0)
+			sendPairableHostAnnouncementBurst(hostID, hostFQDN, port, ips, txt, 0)
 			return
 		case <-ticker.C:
-			broadcast(120)
+			sendPairableHostAnnouncementBurst(hostID, hostFQDN, port, ips, txt, 120)
 		}
 	}
 }
@@ -375,7 +430,7 @@ func (r *rpPairingResponder) handshake(ctx context.Context) error {
 			"_1": map[string]any{
 				"handshake": map[string]any{
 					"_0": map[string]any{
-						"wireProtocolVersion":               pairableHostWireProtocolVer,
+						"wireProtocolVersion":                 pairableHostWireProtocolVer,
 						"minimumSupportedWireProtocolVersion": 8,
 						"deviceOptions": map[string]any{
 							"allowsPairSetup":                 true,
@@ -640,10 +695,15 @@ func (a *App) runWirelessPairableHostBody(ctx context.Context, sess *wirelessPai
 		})
 	}
 
-	listener, err := net.Listen("tcp4", ":0")
+	// Prefer dual-stack TCP so macOS Bonjour IPv6/IPv4 clients can both connect;
+	// fall back to tcp4 if IPv6 is disabled on the host.
+	listener, err := net.Listen("tcp", ":0")
 	if err != nil {
-		fail(fmt.Errorf("启动无线配对监听失败 (listen failed): %w", err))
-		return
+		listener, err = net.Listen("tcp4", ":0")
+		if err != nil {
+			fail(fmt.Errorf("启动无线配对监听失败 (listen failed): %w", err))
+			return
+		}
 	}
 	defer listener.Close()
 
@@ -677,6 +737,13 @@ func (a *App) runWirelessPairableHostBody(ctx context.Context, sess *wirelessPai
 		return
 	}
 	defer adv.Close()
+
+	if adv.summary != "" {
+		a.addLog("info", "install", "Advertising iOS 27+ wireless pairable host", adv.summary)
+	}
+	if adv.warn != "" {
+		a.addLog("warn", "install", "Wireless pairable-host advertiser fallback active", adv.warn)
+	}
 
 	a.emitWirelessPairEvent(WirelessPairEventDTO{
 		SessionID: sess.id,

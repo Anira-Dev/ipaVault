@@ -367,7 +367,7 @@
                 <span class="dl-card__badge" id="badge-macos" data-i18n="dl.winBadge">已实测</span>
               </div>
               <p class="dl-card__desc" id="desc-macos" data-i18n="dl.macDesc">
-                提供 Apple Silicon（arm64）与 Intel（amd64）预编译磁盘镜像，原生 WKWebView 渲染，社区已真机实测登录、下载与安装均正常。首次打开如遇隔离提示可执行 xattr 解除。
+                提供 Apple Silicon（arm64）与 Intel（amd64）预编译磁盘镜像，原生 WKWebView 渲染，社区已真机实测。未公证包首次打开如遇「已损坏」提示，请先在终端执行 xattr -dr com.apple.quarantine ~/Downloads/ipaVault-macos-*.dmg 再打开（拖入应用程序后如仍拦截，对 /Applications/ipaVault.app 执行同一命令）。
               </p>
               <div class="dl-card__actions" id="actions-macos">
                 <a

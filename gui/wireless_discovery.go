@@ -250,35 +250,11 @@ func browseRemotePairingMDNS(ctx context.Context) ([]wirelessEndpoint, error) {
 // queries for _remotepairing._tcp.local. from each active non-loopback IPv4
 // interface and parses PTR/SRV/TXT/A/AAAA records from replies.
 func browseRemotePairingMDNSUnicast(ctx context.Context) ([]wirelessEndpoint, error) {
-	ifaces, err := net.Interfaces()
-	if err != nil {
-		return nil, err
-	}
-
+	_, ipStrings := listActiveWirelessIPv4Interfaces()
 	var localIPs []net.IP
-	seenIP := make(map[string]bool)
-	for _, ifi := range ifaces {
-		if (ifi.Flags&net.FlagUp) == 0 || (ifi.Flags&net.FlagMulticast) == 0 || (ifi.Flags&net.FlagLoopback) != 0 {
-			continue
-		}
-		addrs, err := ifi.Addrs()
-		if err != nil {
-			continue
-		}
-		for _, addr := range addrs {
-			ipNet, ok := addr.(*net.IPNet)
-			if !ok || ipNet.IP == nil {
-				continue
-			}
-			v4 := ipNet.IP.To4()
-			if v4 == nil || v4.IsLoopback() || v4.IsLinkLocalUnicast() {
-				continue
-			}
-			s := v4.String()
-			if !seenIP[s] {
-				seenIP[s] = true
-				localIPs = append(localIPs, v4)
-			}
+	for _, s := range ipStrings {
+		if v4 := net.ParseIP(s).To4(); v4 != nil {
+			localIPs = append(localIPs, v4)
 		}
 	}
 	if len(localIPs) == 0 {

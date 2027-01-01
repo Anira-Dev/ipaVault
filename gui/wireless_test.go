@@ -851,8 +851,8 @@ func TestShimAwareRsdProvider(t *testing.T) {
 	p := shimAwareRsdProvider{
 		resp: ios.RsdHandshakeResponse{
 			Services: map[string]ios.RsdServiceEntry{
-				"com.apple.afc.shim.remote":                        {Port: 50001},
-				"com.apple.mobile.installation_proxy.shim.remote":  {Port: 50002},
+				"com.apple.afc.shim.remote":                       {Port: 50001},
+				"com.apple.mobile.installation_proxy.shim.remote": {Port: 50002},
 			},
 		},
 	}
@@ -1323,5 +1323,69 @@ func TestProbeWirelessDeviceMetadata_LogsFailure(t *testing.T) {
 	}
 	if !foundWarn {
 		t.Fatalf("expected warn log on probeWirelessDeviceMetadata failure, got logs: %+v", logs)
+	}
+}
+
+func TestEncodeDNSTXTRecord(t *testing.T) {
+	wire, err := encodeDNSTXTRecord([]string{"name=ipaVault", "ver=26"})
+	if err != nil {
+		t.Fatalf("encodeDNSTXTRecord failed: %v", err)
+	}
+	want := append([]byte{13}, []byte("name=ipaVault")...)
+	want = append(want, 6)
+	want = append(want, []byte("ver=26")...)
+	if !bytes.Equal(wire, want) {
+		t.Fatalf("TXT wire mismatch: got %x, want %x", wire, want)
+	}
+
+	emptyWire, err := encodeDNSTXTRecord(nil)
+	if err != nil || !bytes.Equal(emptyWire, []byte{0}) {
+		t.Fatalf("expected single 0x00 byte for empty TXT, got %x (err=%v)", emptyWire, err)
+	}
+
+	if _, err := encodeDNSTXTRecord([]string{strings.Repeat("a", 256)}); err == nil {
+		t.Fatal("expected error for TXT entry > 255 bytes")
+	}
+}
+
+func TestFilterPreferredWirelessInterfaces(t *testing.T) {
+	all := []wirelessInterfaceInfo{
+		{iface: net.Interface{Name: "utun0"}, ipv4s: []string{"10.0.0.1"}},
+		{iface: net.Interface{Name: "awdl0"}, ipv4s: []string{"169.254.1.2"}},
+		{iface: net.Interface{Name: "bridge0"}, ipv4s: []string{"192.168.64.1"}},
+		{iface: net.Interface{Name: "vmnet8"}, ipv4s: []string{"172.16.1.1"}},
+		{iface: net.Interface{Name: "vEthernet (WSL)"}, ipv4s: []string{"172.25.0.1"}},
+		{iface: net.Interface{Name: "en0"}, ipv4s: []string{"192.168.1.42"}},
+	}
+	got := filterPreferredWirelessInterfaces(all)
+	if len(got) != 1 || got[0].iface.Name != "en0" {
+		t.Fatalf("expected only physical interface en0, got %+v", got)
+	}
+
+	// Fallback when only virtual interfaces are present
+	onlyVirtual := all[:2]
+	fallback := filterPreferredWirelessInterfaces(onlyVirtual)
+	if len(fallback) != 2 {
+		t.Fatalf("expected fallback to keep all %d virtual interfaces, got %d", len(onlyVirtual), len(fallback))
+	}
+}
+
+func TestStartPairableHostAdvertiser_PropagatesFailure(t *testing.T) {
+	orig := pairableHostAdvertiserStarter
+	t.Cleanup(func() { pairableHostAdvertiserStarter = orig })
+
+	pairableHostAdvertiserStarter = func(
+		_ context.Context,
+		_, _ string,
+		_ int,
+		_ []wirelessInterfaceInfo,
+		_ []string,
+	) (*pairableHostAdvertiser, error) {
+		return nil, errors.New("simulated bonjour register failure")
+	}
+
+	_, err := startPairableHostAdvertiser(context.Background(), "ipaVault-Test", "HOST-UUID", make([]byte, 16), 54321)
+	if err == nil || !strings.Contains(err.Error(), "simulated bonjour register failure") {
+		t.Fatalf("expected advertiser error to propagate, got: %v", err)
 	}
 }
