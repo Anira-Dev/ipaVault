@@ -121,6 +121,9 @@ func exchangeWirelessCDTunnelParameters(stream io.ReadWriter) (cdTunnelParameter
 	if err != nil {
 		return cdTunnelParameters{}, err
 	}
+	if len(reqBody) > 32768 {
+		return cdTunnelParameters{}, fmt.Errorf("CDTunnel handshake request too large (%d bytes)", len(reqBody))
+	}
 	pkt := make([]byte, len(cdTunnelMagic)+2+len(reqBody))
 	copy(pkt, cdTunnelMagic)
 	binary.BigEndian.PutUint16(pkt[len(cdTunnelMagic):len(cdTunnelMagic)+2], uint16(len(reqBody)))

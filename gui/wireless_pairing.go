@@ -680,13 +680,17 @@ func parseWirelessPeerInfoFromTLV(tlvBytes []byte) (wirelessPeerDeviceInfo, erro
 var errWirelessPairVerifyFailed = errors.New("wireless pair-verify failed")
 
 type rpPairingClient struct {
-	conn           net.Conn
-	sendingHost    string
-	seq            int
-	encSeq         uint64
-	sharedSecret   []byte
-	clientCipher   interface{ Seal(dst, nonce, plaintext, additionalData []byte) []byte }
-	serverCipher   interface{ Open(dst, nonce, ciphertext, additionalData []byte) ([]byte, error) }
+	conn         net.Conn
+	sendingHost  string
+	seq          int
+	encSeq       uint64
+	sharedSecret []byte
+	clientCipher interface {
+		Seal(dst, nonce, plaintext, additionalData []byte) []byte
+	}
+	serverCipher interface {
+		Open(dst, nonce, ciphertext, additionalData []byte) ([]byte, error)
+	}
 }
 
 func newRPPairingClient(conn net.Conn, sendingHost string) *rpPairingClient {
@@ -1020,19 +1024,26 @@ func (c *rpPairingClient) sendPairVerifyFailed() error {
 	})
 }
 
+// applePairSetupSRPKeyDerivation implements the exact SRP-3072 (RFC 5054) private
+// key derivation mandated by Apple's HAP / CoreDevice RemotePairing Pair-Setup
+// protocol: x = SHA-512(salt || SHA-512("Pair-Setup:" || setupCode)).
+// This derives an ephemeral per-session pairing verifier and is not used for password storage.
+func applePairSetupSRPKeyDerivation(salt, setupCode []byte) []byte {
+	inner := sha512.New()
+	inner.Write([]byte("Pair-Setup:"))
+	inner.Write(setupCode)
+	outer := sha512.New()
+	outer.Write(salt)
+	outer.Write(inner.Sum(nil))
+	return outer.Sum(nil)
+}
+
 func newWirelessSRPSession(salt, serverPublicKey []byte, pin string) (clientPub, clientProof, sessionKey []byte, verifyServer func([]byte) bool, err error) {
 	trimmed := strings.TrimSpace(pin)
 	if len(trimmed) < 6 {
 		return nil, nil, nil, nil, errors.New("PIN must be 6 digits")
 	}
-	s, err := srp.NewSRP("rfc5054.3072", sha512.New, func(sSalt, password []byte) []byte {
-		h2 := sha512.New()
-		h2.Write([]byte("Pair-Setup:" + string(password)))
-		h1 := sha512.New()
-		h1.Write(sSalt)
-		h1.Write(h2.Sum(nil))
-		return h1.Sum(nil)
-	})
+	s, err := srp.NewSRP("rfc5054.3072", sha512.New, applePairSetupSRPKeyDerivation)
 	if err != nil {
 		return nil, nil, nil, nil, fmt.Errorf("initialize SRP-3072: %w", err)
 	}

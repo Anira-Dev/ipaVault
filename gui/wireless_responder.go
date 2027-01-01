@@ -489,14 +489,7 @@ func (r *rpPairingResponder) acceptPairSetup(
 		}
 	}
 
-	srpCtx, err := srp.NewSRP("rfc5054.3072", sha512.New, func(sSalt, password []byte) []byte {
-		h2 := sha512.New()
-		h2.Write([]byte("Pair-Setup:" + string(password)))
-		h1 := sha512.New()
-		h1.Write(sSalt)
-		h1.Write(h2.Sum(nil))
-		return h1.Sum(nil)
-	})
+	srpCtx, err := srp.NewSRP("rfc5054.3072", sha512.New, applePairSetupSRPKeyDerivation)
 	if err != nil {
 		return wirelessPeerDeviceInfo{}, fmt.Errorf("initialize SRP-3072 server: %w", err)
 	}
