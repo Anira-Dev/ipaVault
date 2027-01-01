@@ -482,6 +482,9 @@ func TestUpdateSettingsDiagnosticLogSanitizesProxyCredentials(t *testing.T) {
 	t.Setenv("APPDATA", cfgDir)
 	t.Setenv("XDG_CONFIG_HOME", cfgDir)
 	t.Setenv("HOME", cfgDir)
+	t.Cleanup(func() {
+		_ = applyProxySetting(ProxyModeDirect, "")
+	})
 
 	app := &App{
 		settings: AppSettings{
@@ -492,7 +495,7 @@ func TestUpdateSettingsDiagnosticLogSanitizesProxyCredentials(t *testing.T) {
 		logs: make([]LogEntryDTO, 0, 8),
 	}
 
-	secretProxy := "http://alice:super-secret-pass@127.0.0.1:7890"
+	secretProxy := "http://alice:super-secret-pass@127.0.0.1:19"
 	updated, err := app.UpdateSettings(AppSettings{
 		GlassMode:              "liquid",
 		ProxyMode:              "custom",
