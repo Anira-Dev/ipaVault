@@ -868,15 +868,12 @@ func (a *App) runWirelessPairableHostBody(ctx context.Context, sess *wirelessPai
 		})
 	}
 
-	// Prefer dual-stack TCP so macOS Bonjour IPv6/IPv4 clients can both connect;
-	// fall back to tcp4 if IPv6 is disabled on the host.
-	listener, err := net.Listen("tcp", ":0")
+	// Prefer dual-stack TCP (with Darwin SO_RECV_ANYIF on macOS) so IPv6/IPv4
+	// and peer-to-peer links can all connect cleanly; fall back to tcp4 if IPv6 is disabled.
+	listener, err := listenWirelessPairableHost(ctx)
 	if err != nil {
-		listener, err = net.Listen("tcp4", ":0")
-		if err != nil {
-			fail(fmt.Errorf("启动无线配对监听失败 (listen failed): %w", err))
-			return
-		}
+		fail(fmt.Errorf("启动无线配对监听失败 (listen failed): %w", err))
+		return
 	}
 	defer listener.Close()
 

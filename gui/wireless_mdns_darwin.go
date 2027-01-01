@@ -41,6 +41,7 @@ static void DNSSD_API ipavault_dns_register_trampoline(
 
 static DNSServiceErrorType ipavault_dns_service_register(
 	DNSServiceRef *sdRef,
+	uint32_t interfaceIndex,
 	const char *name,
 	const char *regtype,
 	const char *domain,
@@ -52,7 +53,7 @@ static DNSServiceErrorType ipavault_dns_service_register(
 	return DNSServiceRegister(
 		sdRef,
 		0,
-		kDNSServiceInterfaceIndexAny,
+		interfaceIndex,
 		name,
 		regtype,
 		domain,
@@ -132,10 +133,21 @@ func startPlatformPairableHostAdvertiser(
 	}
 	handle := cgo.NewHandle(state)
 
+	// Pin Bonjour advertisement to the primary active physical LAN/Wi-Fi interface
+	// (e.g. en0) when a single preferred interface is detected, avoiding virtual/VPN
+	// or AWDL address pollution while keeping kDNSServiceInterfaceIndexAny as fallback.
+	ifaceIdx := uint32(C.kDNSServiceInterfaceIndexAny)
+	ifaceIdxLabel := "any"
+	if len(ifaces) == 1 && ifaces[0].iface.Index > 0 {
+		ifaceIdx = uint32(ifaces[0].iface.Index)
+		ifaceIdxLabel = fmt.Sprintf("%d(%s)", ifaceIdx, ifaces[0].iface.Name)
+	}
+
 	var sdRef C.DNSServiceRef
 	// Pass NULL domain so mDNSResponder registers in its canonical default local domain.
 	rc := C.ipavault_dns_service_register(
 		&sdRef,
+		C.uint32_t(ifaceIdx),
 		cName,
 		cRegType,
 		nil,
@@ -277,7 +289,7 @@ func startPlatformPairableHostAdvertiser(
 		}()
 	}
 
-	summary := fmt.Sprintf("backend=bonjour-native port=%d ifaces=[%s]", port, strings.Join(names, ","))
+	summary := fmt.Sprintf("backend=bonjour-native port=%d ifaceIdx=%s ifaces=[%s]", port, ifaceIdxLabel, strings.Join(names, ","))
 	if confirmed != "" {
 		summary += " " + confirmed
 	}
