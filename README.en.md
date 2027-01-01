@@ -128,7 +128,21 @@ go build -o ipatool .
 
 ## Changelog
 
-### `v2.1.0` (2027-01-01) — iOS 27+ Wireless Pairing & USB-Free Remote Installation
+### `v2.1.1` (2027-01-01) — Offline Bundled Unicorn Runtime, Native macOS Bonjour Pairing & Bundle Signing
+- **Offline Bundled Unicorn Auth Runtime (Zero External Downloads on First Sign-In)**:
+  - Bundles gzip-compressed, SHA-256–verified Unicorn runtime libraries directly inside release packages (Windows `libunicorn.dll.gz`, macOS `Contents/Resources/unicorn/libunicorn.2.dylib.gz`, Linux `libunicorn.so.2.gz`); first-time sign-in extracts and verifies the pinned digest locally in milliseconds without contacting GitHub or mirrors (falling back to hardened multi-mirror downloads with `20s` stall detection if missing or tampered);
+  - Portable Windows in-app auto-updater now extracts and atomically replaces `libunicorn.dll.gz` alongside `ipaVault.exe`.
+- **Native macOS Bonjour Wireless Pairing & Signed App Bundles**:
+  - Uses Apple's native `DNSServiceRegister` (`<dns_sd.h>`) on macOS so `mDNSResponder` advertises `_remotepairing-pairable-host._tcp` cleanly without UDP 5353 port conflicts, listens on dual-stack TCP (IPv4/IPv6), and filters virtual/VPN interfaces (`utun*`, `awdl*`, `bridge*`, `vmnet*`);
+  - Completes macOS `Info.plist` metadata (`CFBundleVersion`, `LSMinimumSystemVersion=11.0`, `NSLocalNetworkUsageDescription`, `NSBonjourServices`), validates with `plutil -lint`, and seals `.app` bundles with `codesign --force --deep --sign -` + strict verification.
+- **Windows Installer & Apple HIG UI Polish**:
+  - Added a components page to the Windows NSIS installer so **Create Desktop Shortcut** is optional;
+  - Fixed the compact-window Tab Bar remaining translucent in Solid appearance mode, fixed 3 destructive confirmation buttons (`btn--destructive`), added WCAG AA (≥ 4.5:1) semantic status text color tokens (`--red-text` / `--green-text` / `--orange-text`), and eliminated stacked modal sheets and double-`Escape` dismissal between Install and Wireless Pairing sheets.
+
+<details>
+<summary>View earlier releases (v1.0.0 – v2.1.0)</summary>
+
+#### `v2.1.0` (2027-01-01) — iOS 27+ Wireless Pairing & USB-Free Remote Installation
 - **iOS 27+ Wireless Pairing & USB-Free Remote `.ipa` Installation (Hardware Verified)**:
   - Pair and install signed `.ipa` packages over the same Wi-Fi network with **no USB cable, no administrator privileges, no virtual TUN driver, and no Apple Devices / iTunes driver required** (verified on Windows 11 + iPhone 17 / iOS 27.3.1 at ~23–25 MB/s over Wi-Fi);
   - Implements dual-strategy `_remotepairing._tcp` mDNS discovery (piercing Windows Public Wi-Fi firewalls), `_remotepairing-pairable-host._tcp` host advertising with SRP-3072 6-digit PIN pairing (plus legacy `awaiting_pin` / `awaiting_trust` fallback), and a gVisor userspace TLS-PSK CoreDevice tunnel with automatic 2-minute idle teardown;
@@ -137,9 +151,6 @@ go build -o ipatool .
 - **Automatic Wireless OS Version Backfill & Human-Readable Apple Model Names**:
   - Reads `OSVersion`, `Model`, and `DeviceClass` directly from RSD handshake `Properties`, persists them locally, and emits `devices:updated` for instant UI refresh;
   - Maps Apple hardware identifiers (e.g. `iPhone18,3`) to friendly product names (`iPhone 17`, `iPhone 17 Pro`, `iPhone Air`, and modern iPhone/iPad models) across the Devices view and Install Sheet with `USB` / `Wi-Fi` / `Wi-Fi · Offline` status pills.
-
-<details>
-<summary>View earlier releases (v1.0.0 – v2.0.8)</summary>
 
 #### `v2.0.8` (2027-01-01) — Multi-Mirror Acceleration for Unicorn Auth Runtime (No-Proxy First Sign-In)
 - **Added cross-platform multi-mirror staggered hedging and fallback for Unicorn runtime downloads**:

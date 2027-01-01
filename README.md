@@ -128,7 +128,21 @@ go build -o ipatool .
 
 ## 更新日志
 
-### `v2.1.0`（2027-01-01）— iOS 27+ 无线配对与免 USB 远程安装
+### `v2.1.1`（2027-01-01）— 离线内置 Unicorn 运行库、macOS 原生无线配对与封签修复
+- **全平台内置 Unicorn 认证运行库（首次登录 0 外网依赖）**：
+  - 安装包与便携包构建期自动拉取、校验并内嵌高压缩 `.gz` 版 Unicorn 运行库（Windows `libunicorn.dll.gz` 约 5.4 MB、macOS `Contents/Resources/unicorn/libunicorn.2.dylib.gz`、Linux `libunicorn.so.2.gz`）；首次登录毫秒级本地解压并严格校验锁定 SHA-256，完全不依赖 GitHub 或代理（校验异常时自动回退联网兜底，且新增非 `gh-proxy` 镜像源与 `20s` 无字节卡死保护）；
+  - Windows 便携版应用内自动更新支持同步提取并原子替换 `libunicorn.dll.gz`。
+- **macOS 原生 Bonjour 无线配对广播 & 打包封签修复**：
+  - macOS 端改为调用系统原生 Bonjour API（`DNSServiceRegister`）交由 `mDNSResponder` 广播 `_remotepairing-pairable-host._tcp`（彻底解决 `zeroconf` 绑定 UDP 5353 冲突导致 iPhone 看不到 Mac 主机的问题），监听升级为 IPv4/IPv6 双栈并自动过滤 `utun*`/`awdl*`/`bridge*`/`vmnet*` 等虚拟网卡；
+  - 补齐 macOS `Info.plist` 必需字段与 `NSLocalNetworkUsageDescription` / `NSBonjourServices` 本地网络权限声明，并加入 `plutil -lint` 与 `codesign --force --deep --sign -` 全包封签校验。
+- **Windows 安装器与 Apple HIG 界面打磨**：
+  - Windows NSIS 安装器新增组件选择页，支持自由勾选/取消**创建桌面快捷方式**；
+  - 修复简洁不透明（`solid`）模式下窄窗底部 Tab Bar 仍透出底层卡片文字的问题，修复 3 处无线配对破坏性确认按钮样式（`btn--destructive`），补齐浅/深色红绿橙文本对比度 Token（全部 ≥ 4.5:1），并消除「安装到设备」跳转「无线配对」时的双层弹窗叠加与 `Esc` 双关问题。
+
+<details>
+<summary>展开查看历史版本（v1.0.0 – v2.1.0）</summary>
+
+#### `v2.1.0`（2027-01-01）— iOS 27+ 无线配对与免 USB 远程安装
 - **全新 iOS 27+ 无线配对与免数据线远程安装（实机验证）**：
   - 支持同一 Wi-Fi 局域网内**全程免 USB 数据线、免管理员权限、免装虚拟网卡与 Apple Devices 驱动**完成无线配对与 `.ipa` 远程原生安装（Windows 11 + iPhone 17 / iOS 27.3.1 真机实测 Wi-Fi 传输 ~23–25 MB/s，70 MB 应用约 6 秒装完）；
   - 实现 `_remotepairing._tcp` 双策略 mDNS 扫描（穿透 Windows 公用 Wi-Fi 防火墙）、`_remotepairing-pairable-host._tcp` 主机广播与 SRP-3072 6 位配对码握手（兼容旧固件 `awaiting_pin` / `awaiting_trust`），以及基于 TLS-PSK + gVisor 用户态网络栈的 CoreDevice 加密隧道（空闲 2 分钟自动断开释放，不增加手机静置耗电）；
@@ -137,9 +151,6 @@ go build -o ipatool .
 - **无线设备系统版本自动回填 & Apple 具体机型名称映射**：
   - 无线隧道 RSD 握手直接读取并持久化回填设备 `OSVersion`、`Model` 与 `DeviceClass`，通过 `devices:updated` 事件实时刷新前端；
   - 设备页与安装弹窗自动将内部代号（如 `iPhone18,3`）映射为直观机型名称（如 `iPhone 17`、`iPhone 17 Pro`、`iPhone Air` 及历代 iPhone / iPad），并区分 `USB` / `Wi-Fi` / `Wi-Fi · 离线` 状态。
-
-<details>
-<summary>展开查看历史版本（v1.0.0 – v2.0.8）</summary>
 
 #### `v2.0.8`（2027-01-01）— Unicorn 认证运行库多镜像加速（国内无代理首次登录秒开）
 - **新增全平台 Unicorn 运行库多镜像阶梯竞速与自动回退**：
