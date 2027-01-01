@@ -919,10 +919,7 @@ func invokeInstallationProxyOnConn(
 		}
 
 		if resp.Error != "" {
-			if resp.ErrorDescription != "" {
-				return fmt.Errorf("%s: %s", resp.Error, resp.ErrorDescription)
-			}
-			return errors.New(resp.Error)
+			return formatInstallProxyError(resp.Error, resp.ErrorDescription)
 		}
 
 		if resp.Status == "Complete" {
@@ -932,6 +929,27 @@ func invokeInstallationProxyOnConn(
 		if onProgress != nil {
 			onProgress(resp.PercentComplete, resp.Status)
 		}
+	}
+}
+
+func formatInstallProxyError(errCode, errDesc string) error {
+	raw := errCode
+	if errDesc != "" {
+		raw = fmt.Sprintf("%s: %s", errCode, errDesc)
+	}
+	lower := strings.ToLower(raw)
+
+	switch {
+	case strings.Contains(lower, "0xe8008029") || strings.Contains(lower, "code signature version is no longer supported"):
+		return fmt.Errorf("该历史版本过旧，缺少 iOS 15+ 要求的 DER 代码签名格式，无法在 iOS 15 及以上系统原生安装；请改选 2021 年下半年之后的较新历史版本重试。(Legacy pre-iOS 15 code signature unsupported on iOS 15+; please choose a newer version) [%s]", raw)
+	case strings.Contains(lower, "deviceosversiontoolow") || strings.Contains(lower, "minimum os version"):
+		return fmt.Errorf("该版本要求的最低系统版本高于当前设备的 iOS 版本，请改选更早的历史版本安装。(App requires a newer iOS version than this device) [%s]", raw)
+	case strings.Contains(lower, "incorrectarchitecture"):
+		return fmt.Errorf("该历史版本仅包含旧版 32 位架构，无法在 iOS 11 及以上 64 位设备安装，请改选较新版本。(32-bit legacy app unsupported on 64-bit iOS) [%s]", raw)
+	case strings.Contains(lower, "mismatchedapplicationidentifierentitlement") || strings.Contains(lower, "different signing"):
+		return fmt.Errorf("设备上已存在不同签名来源的同名应用（如自签/企业签版本），请先卸载原有应用后再安装官方正版。(Existing app has a different signing identity; uninstall it first) [%s]", raw)
+	default:
+		return errors.New(raw)
 	}
 }
 

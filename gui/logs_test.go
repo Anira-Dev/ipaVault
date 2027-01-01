@@ -926,3 +926,28 @@ func TestExtractPortableUpdateFromZipWithBundledSidecar(t *testing.T) {
 		t.Fatalf("extracted sidecar mismatch: err=%v len=%d", err, len(gotSide))
 	}
 }
+
+func TestFormatInstallProxyError(t *testing.T) {
+	err := formatInstallProxyError(
+		"ApplicationVerificationFailed",
+		"Failed to verify code signature of .../Payload/QQ.app : 0xe8008029 (The code signature version is no longer supported.)",
+	)
+	if !strings.Contains(err.Error(), "DER 代码签名") || !strings.Contains(err.Error(), "0xe8008029") {
+		t.Fatalf("expected friendly iOS 15+ DER signature hint, got: %v", err)
+	}
+
+	lowOS := formatInstallProxyError("DeviceOSVersionTooLow", "requires iOS 17.0")
+	if !strings.Contains(lowOS.Error(), "最低系统版本") {
+		t.Fatalf("expected friendly OS version hint, got: %v", lowOS)
+	}
+
+	arch := formatInstallProxyError("IncorrectArchitecture", "32-bit binary")
+	if !strings.Contains(arch.Error(), "32 位") {
+		t.Fatalf("expected friendly 32-bit hint, got: %v", arch)
+	}
+
+	generic := formatInstallProxyError("APIInternalError", "something else")
+	if generic.Error() != "APIInternalError: something else" {
+		t.Fatalf("unexpected generic error formatting: %v", generic)
+	}
+}

@@ -137,6 +137,7 @@ go build -o ipatool .
   - 补齐 macOS `Info.plist` 必需字段与 `NSLocalNetworkUsageDescription` / `NSBonjourServices` 本地网络权限声明，并加入 `plutil -lint` 与 `codesign --force --deep --sign -` 全包封签校验。
 - **Windows 安装器与 Apple HIG 界面打磨**：
   - Windows NSIS 安装器新增组件选择页，支持自由勾选/取消**创建桌面快捷方式**；
+  - 新增常见 iOS 安装系统拒签错误的中英双语友好提示（覆盖 `0xe8008029` 旧版非 DER 签名不支持 iOS 15+、`DeviceOSVersionTooLow` 系统版本过低、`IncorrectArchitecture` 32 位旧包及签名来源冲突，并保留原始错误码）；
   - 修复简洁不透明（`solid`）模式下窄窗底部 Tab Bar 仍透出底层卡片文字的问题，修复 3 处无线配对破坏性确认按钮样式（`btn--destructive`），补齐浅/深色红绿橙文本对比度 Token（全部 ≥ 4.5:1），并消除「安装到设备」跳转「无线配对」时的双层弹窗叠加与 `Esc` 双关问题。
 
 <details>

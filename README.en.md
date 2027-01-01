@@ -137,6 +137,7 @@ go build -o ipatool .
   - Completes macOS `Info.plist` metadata (`CFBundleVersion`, `LSMinimumSystemVersion=11.0`, `NSLocalNetworkUsageDescription`, `NSBonjourServices`), validates with `plutil -lint`, and seals `.app` bundles with `codesign --force --deep --sign -` + strict verification.
 - **Windows Installer & Apple HIG UI Polish**:
   - Added a components page to the Windows NSIS installer so **Create Desktop Shortcut** is optional;
+  - Added friendly bilingual explanations for common iOS installation rejections (`0xe8008029` legacy pre-iOS 15 DER signature incompatibility, `DeviceOSVersionTooLow`, `IncorrectArchitecture` 32-bit apps, and signing identity mismatches, while preserving the raw error code);
   - Fixed the compact-window Tab Bar remaining translucent in Solid appearance mode, fixed 3 destructive confirmation buttons (`btn--destructive`), added WCAG AA (≥ 4.5:1) semantic status text color tokens (`--red-text` / `--green-text` / `--orange-text`), and eliminated stacked modal sheets and double-`Escape` dismissal between Install and Wireless Pairing sheets.
 
 <details>
