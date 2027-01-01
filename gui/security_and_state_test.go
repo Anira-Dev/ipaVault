@@ -10,8 +10,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"sync/atomic"
 	"testing"
+
+	"github.com/majd/ipatool/v2/pkg/appstore"
 )
 
 type roundTripFunc func(*http.Request) (*http.Response, error)
@@ -315,5 +318,234 @@ func TestParseWirelessRSDHandshakeValidationAndPortTypes(t *testing.T) {
 	if resp.GetPort("svc.string") != 5001 || resp.GetPort("svc.uint64") != 5002 ||
 		resp.GetPort("svc.int64") != 5003 || resp.GetPort("svc.float") != 5004 {
 		t.Fatalf("unexpected parsed ports: %+v", resp.Services)
+	}
+}
+
+func TestIconProxyCacheByteBudgetEviction(t *testing.T) {
+	bigPayload := bytes.Repeat([]byte{0x42}, 512*1024) // 512 KiB non-PNG bytes (passed through untouched)
+	var evictionLogs atomic.Int32
+	handler := &iconProxyHandler{
+		cache: make(map[string]cachedIcon),
+		onLog: func(level, category, msg, detail string) {
+			if level == "info" && category == "system" && strings.Contains(msg, "Icon proxy cache reset") && strings.Contains(detail, "entries=") {
+				evictionLogs.Add(1)
+			}
+		},
+		client: &http.Client{
+			Transport: roundTripFunc(func(_ *http.Request) (*http.Response, error) {
+				return &http.Response{
+					StatusCode: http.StatusOK,
+					Header:     http.Header{"Content-Type": []string{"image/jpeg"}},
+					Body:       io.NopCloser(bytes.NewReader(bigPayload)),
+				}, nil
+			}),
+		},
+	}
+
+	// Request 40 distinct icons (~20 MiB > 16 MiB cap) and ensure memory stays bounded
+	for i := 0; i < 40; i++ {
+		u := "https://is1-ssl.mzstatic.com/image/icon_" + url.QueryEscape(string(rune('a'+(i%26)))) + "_" + string(rune('0'+(i/26))) + ".jpg"
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/_icon?u="+url.QueryEscape(u), nil))
+		if w.Code != http.StatusOK {
+			t.Fatalf("icon %d: expected 200, got %d", i, w.Code)
+		}
+	}
+
+	totalEntries, totalBytes := handler.Stats()
+	if totalBytes > iconCacheMaxBytes {
+		t.Fatalf("icon cache exceeded byte cap: got %d > %d", totalBytes, iconCacheMaxBytes)
+	}
+	if totalEntries == 0 || totalEntries > iconCacheMaxEntries {
+		t.Fatalf("unexpected icon cache entry count: %d", totalEntries)
+	}
+	if evictionLogs.Load() == 0 {
+		t.Fatal("expected icon cache eviction to emit diagnostic log")
+	}
+
+	clearedEntries, clearedBytes := handler.Clear()
+	if clearedEntries != totalEntries || clearedBytes != totalBytes {
+		t.Fatalf("Clear returned (%d, %d), expected (%d, %d)", clearedEntries, clearedBytes, totalEntries, totalBytes)
+	}
+	afterEntries, afterBytes := handler.Stats()
+	if afterEntries != 0 || afterBytes != 0 {
+		t.Fatalf("expected empty cache after Clear, got (%d, %d)", afterEntries, afterBytes)
+	}
+}
+
+type fakeDiagnosticStore struct {
+	appstore.AppStore
+	closed      atomic.Int32
+	idleRelease atomic.Int32
+	hook        func(reason string)
+}
+
+func (f *fakeDiagnosticStore) AccountInfo() (appstore.AccountInfoOutput, error) {
+	return appstore.AccountInfoOutput{}, errors.New("not signed in")
+}
+
+func (f *fakeDiagnosticStore) Close() error {
+	f.closed.Add(1)
+	if f.hook != nil {
+		f.hook("close")
+	}
+	return nil
+}
+
+func (f *fakeDiagnosticStore) SetAMDCloseHook(fn func(reason string)) {
+	f.hook = fn
+}
+
+func (f *fakeDiagnosticStore) ReleaseIdleAMDSession() bool {
+	if f.idleRelease.Add(1) == 1 {
+		if f.hook != nil {
+			f.hook("background-trim")
+		}
+		return true
+	}
+	return false
+}
+
+func TestBackgroundMemoryReleaseAndStoreDiagnostics(t *testing.T) {
+	cfgDir := t.TempDir()
+	t.Setenv("APPDATA", cfgDir)
+	t.Setenv("XDG_CONFIG_HOME", cfgDir)
+	t.Setenv("HOME", cfgDir)
+
+	s1 := &fakeDiagnosticStore{}
+	s2 := &fakeDiagnosticStore{}
+	iconHandler := &iconProxyHandler{
+		cache: map[string]cachedIcon{
+			"https://is1-ssl.mzstatic.com/a.png": {data: bytes.Repeat([]byte{1}, 128*1024), contentType: "image/png"},
+		},
+		cacheBytes: 128 * 1024,
+	}
+
+	app := &App{
+		iconHandler: iconHandler,
+		logs:        make([]LogEntryDTO, 0, 16),
+	}
+
+	app.attachStoreDiagnostics(s1)
+	app.replaceStore(s1)
+	app.releaseMemoryForBackground("tray-hide")
+
+	if s1.idleRelease.Load() != 1 {
+		t.Fatalf("expected ReleaseIdleAMDSession called once, got %d", s1.idleRelease.Load())
+	}
+	if entries, bytesLeft := iconHandler.Stats(); entries != 0 || bytesLeft != 0 {
+		t.Fatalf("expected icon cache cleared on background trim, got (%d, %d)", entries, bytesLeft)
+	}
+
+	// Replacing store closes the old store cleanly
+	app.attachStoreDiagnostics(s2)
+	app.replaceStore(s2)
+	if s1.closed.Load() != 1 {
+		t.Fatalf("expected replaced store s1 closed once, got %d", s1.closed.Load())
+	}
+
+	// releaseStoreAMDIfIdle respects active downloads / queue
+	app.activeDownloads = 1
+	app.releaseStoreAMDIfIdle(s2)
+	if s2.idleRelease.Load() != 0 {
+		t.Fatalf("expected releaseStoreAMDIfIdle to skip while downloads active, got %d", s2.idleRelease.Load())
+	}
+	app.activeDownloads = 0
+	app.releaseStoreAMDIfIdle(s2)
+	if s2.idleRelease.Load() != 1 {
+		t.Fatalf("expected releaseStoreAMDIfIdle to release when idle, got %d", s2.idleRelease.Load())
+	}
+
+	logs := app.ListLogs()
+	var sawAMDRelease, sawBgTrim bool
+	for _, entry := range logs {
+		if entry.Message == "Released Unicorn Store AMD runtime" && strings.Contains(entry.Detail, "reason=background-trim") {
+			sawAMDRelease = true
+		}
+		if entry.Message == "Released background memory" &&
+			strings.Contains(entry.Detail, "reason=tray-hide") &&
+			strings.Contains(entry.Detail, "amdReleased=true") &&
+			strings.Contains(entry.Detail, "iconsCleared=1(") {
+			sawBgTrim = true
+		}
+	}
+	if !sawAMDRelease {
+		t.Fatalf("expected AMD release diagnostic log, got logs: %+v", logs)
+	}
+	if !sawBgTrim {
+		t.Fatalf("expected background memory trim diagnostic log, got logs: %+v", logs)
+	}
+}
+
+func TestUpdateSettingsDiagnosticLogSanitizesProxyCredentials(t *testing.T) {
+	cfgDir := t.TempDir()
+	t.Setenv("APPDATA", cfgDir)
+	t.Setenv("XDG_CONFIG_HOME", cfgDir)
+	t.Setenv("HOME", cfgDir)
+
+	app := &App{
+		settings: AppSettings{
+			GlassMode:              "solid",
+			ProxyMode:              "system",
+			MaxConcurrentDownloads: 2,
+		},
+		logs: make([]LogEntryDTO, 0, 8),
+	}
+
+	secretProxy := "http://alice:super-secret-pass@127.0.0.1:7890"
+	updated, err := app.UpdateSettings(AppSettings{
+		GlassMode:              "liquid",
+		ProxyMode:              "custom",
+		ProxyURL:               secretProxy,
+		CloseToTray:            true,
+		MaxConcurrentDownloads: 3,
+		PrivacyMode:            true,
+		ShowLogs:               true,
+	})
+	if err != nil {
+		t.Fatalf("UpdateSettings failed: %v", err)
+	}
+	if updated.GlassMode != "liquid" || updated.ProxyMode != "custom" {
+		t.Fatalf("unexpected updated settings: %+v", updated)
+	}
+
+	logs := app.ListLogs()
+	var found bool
+	for _, entry := range logs {
+		if strings.Contains(entry.Detail, "super-secret-pass") || strings.Contains(entry.Detail, "alice") {
+			t.Fatalf("proxy credentials leaked in log: %+v", entry)
+		}
+		if entry.Message == "Updated application settings" {
+			found = true
+			for _, token := range []string{"glass=solid->liquid", "proxy=system->custom", "tray=true", "concurrency=3", "privacy=true", "showLogs=true"} {
+				if !strings.Contains(entry.Detail, token) {
+					t.Errorf("expected settings log detail to contain %q, got %q", token, entry.Detail)
+				}
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("expected Updated application settings log entry, got %+v", logs)
+	}
+}
+
+func TestGetWindowBackdropMode(t *testing.T) {
+	app := &App{windowBackdropMode: "solid"}
+	if got := app.GetWindowBackdropMode(); got != "solid" {
+		t.Fatalf("expected solid, got %q", got)
+	}
+	app.windowBackdropMode = "translucent"
+	if got := app.GetWindowBackdropMode(); got != "translucent" {
+		t.Fatalf("expected translucent, got %q", got)
+	}
+	// Fallback derives from settings when unset
+	app.windowBackdropMode = ""
+	app.settings.GlassMode = GlassModeSolid
+	if got := app.GetWindowBackdropMode(); got != "solid" {
+		t.Fatalf("expected fallback solid, got %q", got)
+	}
+	app.settings.GlassMode = GlassModeLiquid
+	if got := app.GetWindowBackdropMode(); got != "translucent" {
+		t.Fatalf("expected fallback translucent, got %q", got)
 	}
 }

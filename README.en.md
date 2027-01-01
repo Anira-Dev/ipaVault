@@ -128,7 +128,23 @@ go build -o ipatool .
 
 ## Changelog
 
-### `v2.1.1` (2027-01-01) — Offline Bundled Unicorn Runtime, Native macOS Bonjour Pairing & Bundle Signing
+### `v2.1.2` (2027-01-01) — Deep Memory Optimization, Seamless Zero-Console Restart & Enhanced Diagnostic Logging
+- **End-to-End Memory Optimization (~66% lower foreground Private RAM, ~30 MB background Working Set on Windows)**:
+  - **Unicorn native memory lifecycle & idle release**: Properly closes replaced/revoked/shutdown `AppStore` instances, adds a `30s` idle auto-close timer for cached Unicorn Store AMD sessions, and releases idle sessions right after startup background purchases prefetch finishes — cutting Go process Private RAM from ~`682 MB` to ~`79 MB` (-88%);
+  - **Lean WebView2 & opaque native Solid window**: Sets a `160 MiB` Go soft memory limit and lean WebView2 browser flags; uses pure opaque native windows (`BackgroundTypeSolid` / no DWM Acrylic) in default Solid mode, and mounts the SVG Liquid Glass refraction filter only when `liquid` mode is active;
+  - **Bounded icon proxy cache**: Caps `/_icon` in-memory artwork cache at `16 MiB` / `256` entries (`2 MiB` max single entry) with eviction telemetry;
+  - **Background memory trim on minimize / hide to tray**: Releases idle Unicorn sessions, clears icon cache, triggers GC + OS page return, and trims the working set of `ipaVault.exe` and all descendant `msedgewebview2.exe` processes on Windows (~`30 MB` total Working Set while background downloads continue uninterrupted).
+- **1-Click Zero-Console Restart for Native Material Transitions**:
+  - Displays an inline **Restart Now** banner in Settings whenever switching across the Solid ↔ Frosted / Liquid Glass boundary (switching between Frosted ↔ Liquid Glass remains instant without restarting);
+  - Uses native `--wait-pid` handoff (`OpenProcess(SYNCHRONIZE)` + `WaitForSingleObject` on Windows) before Wails single-instance lock initialization — completely eliminating CMD/Terminal flashes for a fast, seamless restart.
+- **Privacy-Safe Diagnostic Logging Improvements**:
+  - Adds a structured startup environment banner (version, OS/Arch, Go runtime, CPU count, glass & native backdrop mode, tray/proxy mode, WebView2 lean flag, memory limit, and initial heap);
+  - Logs Unicorn release reasons, background memory trim deltas and trimmed process counts, icon cache eviction stats, sanitized settings deltas (never logging proxy credentials), and USB/Wireless install transport & stage timings.
+
+<details>
+<summary>View earlier releases (v1.0.0 – v2.1.1)</summary>
+
+#### `v2.1.1` (2027-01-01) — Offline Bundled Unicorn Runtime, Native macOS Bonjour Pairing & Bundle Signing
 - **Offline Bundled Unicorn Auth Runtime (Zero External Downloads on First Sign-In)**:
   - Bundles gzip-compressed, SHA-256–verified Unicorn runtime libraries directly inside release packages (Windows `libunicorn.dll.gz`, macOS `Contents/Resources/unicorn/libunicorn.2.dylib.gz`, Linux `libunicorn.so.2.gz`); first-time sign-in extracts and verifies the pinned digest locally in milliseconds without contacting GitHub or mirrors (falling back to hardened multi-mirror downloads with `20s` stall detection if missing or tampered);
   - Portable Windows in-app auto-updater now extracts and atomically replaces `libunicorn.dll.gz` alongside `ipaVault.exe`.
@@ -139,9 +155,6 @@ go build -o ipatool .
   - Added a components page to the Windows NSIS installer so **Create Desktop Shortcut** is optional;
   - Added friendly bilingual explanations for common iOS installation rejections (`0xe8008029` legacy pre-iOS 15 DER signature incompatibility, `DeviceOSVersionTooLow`, `IncorrectArchitecture` 32-bit apps, and signing identity mismatches, while preserving the raw error code);
   - Fixed the compact-window Tab Bar remaining translucent in Solid appearance mode, fixed 3 destructive confirmation buttons (`btn--destructive`), added WCAG AA (≥ 4.5:1) semantic status text color tokens (`--red-text` / `--green-text` / `--orange-text`), and eliminated stacked modal sheets and double-`Escape` dismissal between Install and Wireless Pairing sheets.
-
-<details>
-<summary>View earlier releases (v1.0.0 – v2.1.0)</summary>
 
 #### `v2.1.0` (2027-01-01) — iOS 27+ Wireless Pairing & USB-Free Remote Installation
 - **iOS 27+ Wireless Pairing & USB-Free Remote `.ipa` Installation (Hardware Verified)**:

@@ -80,6 +80,17 @@ export const wailsBridge = {
     return callApp<{ platform: string; arch: string }>('GetSystemInfo');
   },
 
+  async getWindowBackdropMode(): Promise<'solid' | 'translucent'> {
+    if (!isWailsRuntime()) return 'translucent';
+    const mode = await callApp<string>('GetWindowBackdropMode');
+    return mode === 'solid' ? 'solid' : 'translucent';
+  },
+
+  async restartApp(): Promise<void> {
+    if (!isWailsRuntime()) return;
+    return callApp<void>('RestartApp');
+  },
+
   async setUILocale(locale: string): Promise<void> {
     if (!isWailsRuntime()) return;
     return callApp<void>('SetUILocale', locale);

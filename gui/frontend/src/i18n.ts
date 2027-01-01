@@ -219,11 +219,18 @@ export const messages = {
     'settings.glassModeFrosted': '标准磨砂',
     'settings.glassModeSolid': '简洁不透明',
     'settings.glassModeLiquidDesc':
-      '进阶 Liquid Glass：悬浮工具栏与侧边栏启用曲面边缘折射、镜面高光与滚动穿透（Windows 自动叠加 Acrylic 窗口材质，非 Chromium 平台平滑降级）',
+      '进阶 Liquid Glass：悬浮工具栏与侧边栏启用曲面边缘折射、镜面高光与滚动穿透（从简洁不透明切换至此模式，重启后启用原生窗口背景透视）',
     'settings.glassModeFrostedDesc':
-      '标准高斯磨砂玻璃：保留悬浮穿透与镜面描边，关闭 SVG 边缘折射，兼顾通透质感与低 GPU 占用',
+      '标准高斯磨砂玻璃：保留悬浮穿透与镜面描边，关闭 SVG 边缘折射（从简洁不透明切换至此模式，重启后启用原生窗口背景透视）',
     'settings.glassModeSolidDesc':
-      '纯色不透明功能层：完全关闭透明与模糊滤镜，最省电且对比度最高',
+      '纯色不透明功能层：完全关闭透明合成、模糊与离屏折射滤镜，内存占用最低、对比度最高（从玻璃模式切回后重启可彻底释放窗口透视层）',
+    'settings.glassRestartToTranslucent':
+      '当前窗口以纯色低内存模式启动，需重启应用以启用原生窗口透明背景渲染。',
+    'settings.glassRestartToSolid':
+      '已切换至纯色外观；重启应用可彻底关闭系统透明合成层，进一步降低内存占用。',
+    'settings.restartNowBtn': '立即重启',
+    'settings.restartingBtn': '正在重启…',
+    'settings.restartRequiredToast': '已保存外观材质，请点击「立即重启」以切换原生窗口背景渲染',
     'settings.networkSection': '网络与代理',
     'settings.proxyModeDirect': '系统直连',
     'settings.proxyModeSystem': '跟随系统代理',
@@ -736,11 +743,18 @@ export const messages = {
     'settings.glassModeFrosted': 'Frosted',
     'settings.glassModeSolid': 'Solid',
     'settings.glassModeLiquidDesc':
-      'Advanced Liquid Glass: floating toolbar and sidebar with curved-edge optical refraction, specular rim highlights, scroll-through, and Windows Acrylic backdrop (gracefully falls back on non-Chromium engines)',
+      'Advanced Liquid Glass: floating toolbar and sidebar with curved-edge optical refraction, specular rim highlights, and scroll-through (relaunch to enable native window backdrop when switching from Solid)',
     'settings.glassModeFrostedDesc':
-      'Standard frosted glass: keeps floating blur and specular edges without SVG refraction for lower GPU usage',
+      'Standard frosted glass: keeps floating blur and specular edges without SVG refraction (relaunch to enable native window backdrop when switching from Solid)',
     'settings.glassModeSolidDesc':
-      'Opaque solid surfaces: disables transparency and blur filters for maximum contrast and battery life',
+      'Opaque solid surfaces: disables native window translucency, blur, and offscreen SVG filters for lowest memory usage and maximum contrast (relaunch after switching from glass modes to release the compositor backdrop)',
+    'settings.glassRestartToTranslucent':
+      'This window started in low-memory solid mode. Restart ipaVault to enable native translucent window rendering.',
+    'settings.glassRestartToSolid':
+      'Switched to Solid appearance. Restart ipaVault to disable the native compositor backdrop and reclaim extra memory.',
+    'settings.restartNowBtn': 'Restart Now',
+    'settings.restartingBtn': 'Restarting…',
+    'settings.restartRequiredToast': 'Material saved. Click “Restart Now” to apply native window backdrop changes.',
     'settings.networkSection': 'Network & Proxy',
     'settings.proxyModeDirect': 'Direct',
     'settings.proxyModeSystem': 'System Proxy',

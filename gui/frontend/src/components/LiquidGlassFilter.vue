@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { onBeforeUnmount, onMounted, ref } from 'vue';
 
 const pillMapUrl = ref('');
 const circleMapUrl = ref('');
@@ -98,6 +98,15 @@ onMounted(() => {
   pillMapUrl.value = buildBezelDisplacementMap(256, 64, 31, 18);
   circleMapUrl.value = buildBezelDisplacementMap(128, 128, 63, 30);
   sidebarMapUrl.value = buildBezelDisplacementMap(256, 512, 22, 18);
+});
+
+onBeforeUnmount(() => {
+  if (typeof document !== 'undefined') {
+    document.documentElement.dataset.liquidRefract = 'false';
+  }
+  pillMapUrl.value = '';
+  circleMapUrl.value = '';
+  sidebarMapUrl.value = '';
 });
 </script>
 

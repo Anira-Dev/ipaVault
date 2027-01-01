@@ -136,13 +136,15 @@ func (a *App) buildStoreForProfile(profileID string) (appstore.AppStore, error) 
 		Label:   serviceName,
 	})
 
-	return appstore.NewAppStore(appstore.Args{
+	st := appstore.NewAppStore(appstore.Args{
 		StateDirectory:  stateDir,
 		CookieJar:       jar,
 		OperatingSystem: osSvc,
 		Keychain:        kc,
 		Machine:         mach,
-	}), nil
+	})
+	a.attachStoreDiagnostics(st)
+	return st, nil
 }
 
 func (a *App) upsertActiveProfileMetadata(profileID string, label string, acc appstore.Account) {
@@ -224,9 +226,7 @@ func (a *App) SwitchAccountProfile(profileID string) (*AccountDTO, error) {
 		return nil, err
 	}
 
-	a.mu.Lock()
-	a.store = store
-	a.mu.Unlock()
+	a.replaceStore(store)
 	a.invalidatePurchasesCache()
 
 	a.profilesMu.Lock()
@@ -302,6 +302,7 @@ func (a *App) AddAccountProfile(req AddProfileLoginDTO) LoginResponseDTO {
 		AuthCode: strings.TrimSpace(req.AuthCode),
 	})
 	if err != nil {
+		closeAppStore(store)
 		if errors.Is(err, appstore.ErrAuthCodeRequired) {
 			a.addLog("warn", "auth", "Two-factor verification code required", email)
 			return LoginResponseDTO{Success: false, Requires2FA: true, ProfileID: profileID}
@@ -310,9 +311,7 @@ func (a *App) AddAccountProfile(req AddProfileLoginDTO) LoginResponseDTO {
 		return LoginResponseDTO{Success: false, Error: err.Error(), ProfileID: profileID}
 	}
 
-	a.mu.Lock()
-	a.store = store
-	a.mu.Unlock()
+	a.replaceStore(store)
 	a.invalidatePurchasesCache()
 
 	a.upsertActiveProfileMetadata(profileID, req.Label, out.Account)
@@ -353,6 +352,7 @@ func (a *App) UpdateAccountProfileLabel(profileID string, label string) ([]Accou
 func (a *App) DeleteAccountProfile(profileID string) ([]AccountProfileDTO, error) {
 	if store, err := a.buildStoreForProfile(profileID); err == nil {
 		_ = store.Revoke()
+		closeAppStore(store)
 	}
 
 	if profileID != defaultProfileID {
@@ -386,9 +386,7 @@ func (a *App) DeleteAccountProfile(profileID string) ([]AccountProfileDTO, error
 	a.profilesMu.Unlock()
 
 	if wasActive {
-		a.mu.Lock()
-		a.store = nil
-		a.mu.Unlock()
+		a.replaceStore(nil)
 		a.invalidatePurchasesCache()
 		if len(next) > 0 {
 			_, _ = a.SwitchAccountProfile(newActive)

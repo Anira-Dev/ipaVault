@@ -7,11 +7,15 @@ import (
 	"fmt"
 	"io/fs"
 	"net/url"
+	"runtime/debug"
 	"strings"
+	"time"
 
 	"github.com/byteness/keyring"
 	"github.com/majd/ipatool/v2/internal/storeauth"
 )
+
+const defaultAMDIdleTTL = 30 * time.Second
 
 type amdSession interface {
 	Headers(endpoint string, hardwareID []byte) (map[string]string, []byte, error)
@@ -86,12 +90,97 @@ func (t *appstore) prewarmStoreAMD(ctx context.Context) {
 		session, err := storeauth.OpenStoreAMDSession(ctx, stateCopy)
 		warmup.session = session
 		warmup.err = err
+
+		if err == nil && session != nil {
+			t.authStateMu.Lock()
+			if t.amdWarmup == warmup {
+				t.scheduleAMDIdleCloseLocked()
+			}
+			t.authStateMu.Unlock()
+		}
 	}()
 }
 
-// resetStoreAMDSession closes any cached or in-flight AMD session when the
+// SetAMDCloseHook registers an optional callback invoked whenever a cached
+// Store AMD (Unicorn) session is released (e.g. "idle-timeout", "background-trim",
+// "close", or "state-changed").
+func (t *appstore) SetAMDCloseHook(fn func(reason string)) {
+	t.authStateMu.Lock()
+	t.amdCloseHook = fn
+	t.authStateMu.Unlock()
+}
+
+// ReleaseIdleAMDSession immediately closes any cached Store AMD session when
+// the authentication state lock is not currently contended. Returns true if a
+// resident session or warmup was actually released.
+func (t *appstore) ReleaseIdleAMDSession() bool {
+	if !t.authStateMu.TryLock() {
+		return false
+	}
+	hadSession := t.amdSession != nil || t.amdWarmup != nil
+	hook := t.amdCloseHook
+	if hadSession {
+		t.resetStoreAMDSessionLocked()
+	}
+	t.authStateMu.Unlock()
+	if hadSession {
+		debug.FreeOSMemory()
+		if hook != nil {
+			hook("background-trim")
+		}
+	}
+	return hadSession
+}
+
+// Close releases any resident native Unicorn Store AMD session and returns
+// freed pages to the OS. Safe to call multiple times.
+func (t *appstore) Close() error {
+	t.authStateMu.Lock()
+	hadSession := t.amdSession != nil || t.amdWarmup != nil
+	hook := t.amdCloseHook
+	t.resetStoreAMDSessionLocked()
+	t.authStateMu.Unlock()
+	debug.FreeOSMemory()
+	if hadSession && hook != nil {
+		hook("close")
+	}
+	return nil
+}
+
+func (t *appstore) scheduleAMDIdleCloseLocked() {
+	ttl := t.amdIdleTTL
+	if ttl <= 0 {
+		ttl = defaultAMDIdleTTL
+	}
+	t.amdLastUsed = time.Now()
+	if t.amdIdleTimer != nil {
+		t.amdIdleTimer.Stop()
+	}
+	t.amdIdleTimer = time.AfterFunc(ttl, func() {
+		t.authStateMu.Lock()
+		shouldClose := (t.amdSession != nil || t.amdWarmup != nil) && time.Since(t.amdLastUsed) >= ttl
+		hook := t.amdCloseHook
+		if shouldClose {
+			t.resetStoreAMDSessionLocked()
+		}
+		t.authStateMu.Unlock()
+		if shouldClose {
+			debug.FreeOSMemory()
+			if hook != nil {
+				hook("idle-timeout")
+			}
+		}
+	})
+}
+
+// resetStoreAMDSessionLocked closes any cached or in-flight AMD session when the
 // underlying anisette provisioning state changes. Caller must hold authStateMu.
 func (t *appstore) resetStoreAMDSessionLocked() {
+	if t.amdIdleTimer != nil {
+		t.amdIdleTimer.Stop()
+		t.amdIdleTimer = nil
+	}
+
 	if t.amdSession != nil {
 		_ = t.amdSession.Close()
 		t.amdSession = nil
@@ -185,6 +274,9 @@ func (t *appstore) storeAMDProof(ctx context.Context, endpoint string, hardwareI
 	}
 
 	if bytes.Equal(state, t.anisetteState) {
+		if t.amdSession != nil {
+			t.scheduleAMDIdleCloseLocked()
+		}
 		return proof, nil
 	}
 
@@ -195,6 +287,9 @@ func (t *appstore) storeAMDProof(ctx context.Context, endpoint string, hardwareI
 	}
 
 	t.anisetteState = state
+	if t.amdSession != nil {
+		t.scheduleAMDIdleCloseLocked()
+	}
 
 	return proof, nil
 }

@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"image"
 	"image/draw"
 	_ "image/jpeg"
@@ -21,22 +22,54 @@ import (
 // cannot be smuggled in before the validated hostname is checked below.
 var allowedIconURLRe = regexp.MustCompile(`(?i)^https://(?:[a-z0-9-]+\.)*mzstatic\.com(?:/[^\s]*)?$`)
 
+const (
+	iconCacheMaxBytes   = 16 * 1024 * 1024
+	iconCacheMaxEntries = 256
+	iconCacheMaxSingle  = 2 * 1024 * 1024
+)
+
 type cachedIcon struct {
 	data        []byte
 	contentType string
 }
 
 type iconProxyHandler struct {
-	mu     sync.RWMutex
-	cache  map[string]cachedIcon
-	client *http.Client
+	mu         sync.RWMutex
+	cache      map[string]cachedIcon
+	cacheBytes int64
+	client     *http.Client
+	onLog      func(level, category, msg, detail string)
 }
 
-func newIconHandler() http.Handler {
+func newIconHandler() *iconProxyHandler {
 	return &iconProxyHandler{
 		cache:  make(map[string]cachedIcon),
 		client: newIconHTTPClient(),
 	}
+}
+
+func (h *iconProxyHandler) Clear() (int, int64) {
+	if h == nil {
+		return 0, 0
+	}
+	h.mu.Lock()
+	entries := len(h.cache)
+	bytesCleared := h.cacheBytes
+	if entries > 0 {
+		h.cache = make(map[string]cachedIcon)
+		h.cacheBytes = 0
+	}
+	h.mu.Unlock()
+	return entries, bytesCleared
+}
+
+func (h *iconProxyHandler) Stats() (int, int64) {
+	if h == nil {
+		return 0, 0
+	}
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return len(h.cache), h.cacheBytes
 }
 
 func newIconHTTPClient() *http.Client {
@@ -111,12 +144,27 @@ func (h *iconProxyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	trimmed, trimmedCT := trimTransparentIcon(body, ct)
 	item := cachedIcon{data: trimmed, contentType: trimmedCT}
 
-	h.mu.Lock()
-	if len(h.cache) > 600 {
-		h.cache = make(map[string]cachedIcon)
+	if len(trimmed) <= iconCacheMaxSingle {
+		var evictedEntries int
+		var evictedBytes int64
+		h.mu.Lock()
+		if prev, exists := h.cache[rawURL]; exists {
+			h.cacheBytes -= int64(len(prev.data))
+		}
+		if len(h.cache) >= iconCacheMaxEntries || h.cacheBytes+int64(len(trimmed)) > iconCacheMaxBytes {
+			evictedEntries = len(h.cache)
+			evictedBytes = h.cacheBytes
+			h.cache = make(map[string]cachedIcon)
+			h.cacheBytes = 0
+		}
+		h.cache[rawURL] = item
+		h.cacheBytes += int64(len(trimmed))
+		logFn := h.onLog
+		h.mu.Unlock()
+		if evictedEntries > 0 && logFn != nil {
+			logFn("info", "system", "Icon proxy cache reset (memory cap reached)", fmt.Sprintf("entries=%d bytes=%.1fMB", evictedEntries, float64(evictedBytes)/(1024*1024)))
+		}
 	}
-	h.cache[rawURL] = item
-	h.mu.Unlock()
 
 	writeCachedIcon(w, item)
 }

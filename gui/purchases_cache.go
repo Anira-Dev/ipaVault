@@ -254,6 +254,7 @@ func (a *App) loadOrFetchPurchases(store appstore.AppStore, acc appstore.Account
 			if time.Since(updatedAt) > 10*time.Minute {
 				go func() {
 					_, _ = a.fetchPurchasesSingleflight(store, acc)
+					a.releaseStoreAMDIfIdle(store)
 				}()
 			}
 			return diskApps, nil
@@ -261,6 +262,18 @@ func (a *App) loadOrFetchPurchases(store appstore.AppStore, acc appstore.Account
 	}
 
 	return a.fetchPurchasesSingleflight(store, acc)
+}
+
+func (a *App) releaseStoreAMDIfIdle(store appstore.AppStore) {
+	a.downloadsMu.RLock()
+	busy := a.activeDownloads > 0 || len(a.downloadQueue) > 0
+	a.downloadsMu.RUnlock()
+	if busy {
+		return
+	}
+	if releaser, ok := store.(amdIdleReleaser); ok {
+		releaser.ReleaseIdleAMDSession()
+	}
 }
 
 // prefetchPurchasesAsync warms the active account's Purchases library and first page
@@ -279,6 +292,7 @@ func (a *App) prefetchPurchasesAsync() {
 			return
 		}
 		apps, err := a.loadOrFetchPurchases(store, info.Account, false)
+		a.releaseStoreAMDIfIdle(store)
 		if err != nil || len(apps) == 0 {
 			return
 		}

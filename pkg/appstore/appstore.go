@@ -73,6 +73,10 @@ type appstore struct {
 	authenticationHeaders  gohttp.Header
 	amdSession             amdSession
 	amdWarmup              *amdWarmupState
+	amdIdleTTL             time.Duration
+	amdIdleTimer           *time.Timer
+	amdLastUsed            time.Time
+	amdCloseHook           func(reason string)
 	bagMu                  sync.Mutex
 	cachedBags             map[string]urlBag
 }

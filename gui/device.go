@@ -460,8 +460,30 @@ func (a *App) StartInstall(req InstallRequestDTO) (InstallTaskDTO, error) {
 }
 
 func (a *App) runInstall(req InstallRequestDTO, taskID string) {
+	startedAt := time.Now()
+	stage := "connect"
+	transport := "unknown"
+	var pkgSizeMB float64
+	if st, err := os.Stat(req.IPAPath); err == nil {
+		pkgSizeMB = float64(st.Size()) / (1024 * 1024)
+	}
+
 	fail := func(err error) {
-		a.addLog("error", "install", "Device installation failed", fmt.Sprintf("%s on %s — %v", req.AppName, req.DeviceName, err))
+		a.addLog(
+			"error",
+			"install",
+			"Device installation failed",
+			fmt.Sprintf(
+				"%s on %s (transport=%s stage=%s size=%.1fMB elapsed=%.1fs) — %v",
+				req.AppName,
+				req.DeviceName,
+				transport,
+				stage,
+				pkgSizeMB,
+				time.Since(startedAt).Seconds(),
+				err,
+			),
+		)
 		a.updateInstall(taskID, func(t *InstallTaskDTO) {
 			t.Status = "failed"
 			t.Progress = 0
@@ -481,6 +503,14 @@ func (a *App) runInstall(req InstallRequestDTO, taskID string) {
 		return
 	}
 	defer session.Close()
+	transport = session.Transport()
+	stage = "prepare"
+	a.addLog(
+		"info",
+		"install",
+		fmt.Sprintf("Connected to Apple device (%s)", transport),
+		fmt.Sprintf("%s -> %s (size=%.1fMB blockUpdates=%t)", req.AppName, req.DeviceName, pkgSizeMB, req.BlockUpdates),
+	)
 
 	bundleID, rawMetadata, inspectErr := inspectIPAForInstall(req.IPAPath)
 	if inspectErr != nil {
@@ -538,6 +568,8 @@ func (a *App) runInstall(req InstallRequestDTO, taskID string) {
 		t.StatusMessage = "Transferring IPA to device…"
 	})
 
+	stage = "upload"
+	uploadStartedAt := time.Now()
 	lastEmit := time.Now()
 	remoteRelPath, cleanupUpload, err := session.UploadIPA(req.IPAPath, remoteFileName, func(readBytes, totalBytes int64) {
 		if totalBytes <= 0 || time.Since(lastEmit) < 180*time.Millisecond {
@@ -562,6 +594,9 @@ func (a *App) runInstall(req InstallRequestDTO, taskID string) {
 		defer cleanupUpload()
 	}
 
+	uploadDur := time.Since(uploadStartedAt)
+	stage = "install"
+	installStartedAt := time.Now()
 	a.updateInstall(taskID, func(t *InstallTaskDTO) {
 		t.Status = "installing"
 		t.Stage = "installing"
@@ -589,6 +624,8 @@ func (a *App) runInstall(req InstallRequestDTO, taskID string) {
 		return
 	}
 
+	installDur := time.Since(installStartedAt)
+	totalDur := time.Since(startedAt)
 	a.updateInstall(taskID, func(t *InstallTaskDTO) {
 		t.Status = "completed"
 		t.Stage = "completed"
@@ -597,7 +634,22 @@ func (a *App) runInstall(req InstallRequestDTO, taskID string) {
 		t.StatusMessage = "Installed"
 		t.CompletedAt = time.Now().Format(time.RFC3339)
 	})
-	a.addLog("success", "install", fmt.Sprintf("Installed natively on Apple device (%s)", session.Transport()), fmt.Sprintf("%s -> %s", req.AppName, req.DeviceName))
+	a.addLog(
+		"success",
+		"install",
+		fmt.Sprintf("Installed natively on Apple device (%s)", session.Transport()),
+		fmt.Sprintf(
+			"%s -> %s (size=%.1fMB upgrade=%t blockUpdates=%t upload=%.1fs install=%.1fs total=%.1fs)",
+			req.AppName,
+			req.DeviceName,
+			pkgSizeMB,
+			upgradeExisting,
+			req.BlockUpdates,
+			uploadDur.Seconds(),
+			installDur.Seconds(),
+			totalDur.Seconds(),
+		),
+	)
 }
 
 func findDeviceByUDID(udid string) (ios.DeviceEntry, error) {

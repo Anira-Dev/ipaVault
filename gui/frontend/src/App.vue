@@ -1573,7 +1573,7 @@ watch(platform, () => {
 </script>
 
 <template>
-  <LiquidGlassFilter />
+  <LiquidGlassFilter v-if="settings.glassMode === 'liquid'" />
   <div
     class="shell"
     data-file-drop-target

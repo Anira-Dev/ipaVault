@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"sync"
@@ -36,19 +37,19 @@ type AccountDTO struct {
 }
 
 type AppInfoDTO struct {
-	ID             int64    `json:"id"`
-	BundleID       string   `json:"bundleID"`
-	Name           string   `json:"name"`
-	Version        string   `json:"version"`
-	Price          float64  `json:"price"`
-	PurchaseDate   string   `json:"purchaseDate,omitempty"`
-	Platforms      []string `json:"platforms,omitempty"`
-	ArtworkURL     string   `json:"artworkUrl,omitempty"`
-	Developer      string   `json:"developer,omitempty"`
-	Genre          string   `json:"genre,omitempty"`
-	Rating         float64  `json:"rating,omitempty"`
-	RatingCount    int64    `json:"ratingCount,omitempty"`
-	FileSizeBytes  int64    `json:"fileSizeBytes,omitempty"`
+	ID                       int64    `json:"id"`
+	BundleID                 string   `json:"bundleID"`
+	Name                     string   `json:"name"`
+	Version                  string   `json:"version"`
+	Price                    float64  `json:"price"`
+	PurchaseDate             string   `json:"purchaseDate,omitempty"`
+	Platforms                []string `json:"platforms,omitempty"`
+	ArtworkURL               string   `json:"artworkUrl,omitempty"`
+	Developer                string   `json:"developer,omitempty"`
+	Genre                    string   `json:"genre,omitempty"`
+	Rating                   float64  `json:"rating,omitempty"`
+	RatingCount              int64    `json:"ratingCount,omitempty"`
+	FileSizeBytes            int64    `json:"fileSizeBytes,omitempty"`
 	Description              string   `json:"description,omitempty"`
 	FormattedPrice           string   `json:"formattedPrice,omitempty"`
 	NotAvailableInStorefront bool     `json:"notAvailableInStorefront,omitempty"`
@@ -209,6 +210,11 @@ type App struct {
 	wirelessDiscovery *wirelessDiscoveryState
 	wirelessPairing   *wirelessPairingManager
 	wirelessTunnels   *wirelessTunnelManager
+
+	iconHandler        *iconProxyHandler
+	windowBackdropMode string
+	memTrimMu          sync.Mutex
+	lastMemTrimAt      time.Time
 }
 
 func NewApp() *App {
@@ -218,17 +224,17 @@ func NewApp() *App {
 	_ = applyProxySetting(cfg.ProxyMode, cfg.ProxyURL)
 	verCache, verSeenAt := loadVersionMetaCacheFromDisk()
 	return &App{
-		settings:        cfg,
-		itunes:          newItunesCache(),
-		downloads:       make(map[string]*DownloadTaskDTO),
-		cancels:         make(map[string]context.CancelFunc),
-		installs:        make(map[string]*InstallTaskDTO),
-		bookmarks:       loadBookmarksFromDisk(),
-		logs:            make([]LogEntryDTO, 0, 64),
-		pkgMeta:         loadPackageMetaIndex(),
-		activeProfileID: ps.ActiveID,
-		profiles:        ps.Profiles,
-		localPkgCache:   make(map[string]cachedLocalPackage, 32),
+		settings:          cfg,
+		itunes:            newItunesCache(),
+		downloads:         make(map[string]*DownloadTaskDTO),
+		cancels:           make(map[string]context.CancelFunc),
+		installs:          make(map[string]*InstallTaskDTO),
+		bookmarks:         loadBookmarksFromDisk(),
+		logs:              make([]LogEntryDTO, 0, 64),
+		pkgMeta:           loadPackageMetaIndex(),
+		activeProfileID:   ps.ActiveID,
+		profiles:          ps.Profiles,
+		localPkgCache:     make(map[string]cachedLocalPackage, 32),
 		verMetaCache:      verCache,
 		verMetaSeenAt:     verSeenAt,
 		verMetaPersist:    true,
@@ -250,7 +256,36 @@ func (a *App) startup() {
 	ctx, cancel := context.WithCancel(context.Background())
 	a.ctx = ctx
 	a.ctxCancel = cancel
-	a.addLog("info", "system", "Application started", fmt.Sprintf("%s/%s (Wails v3)", runtime.GOOS, runtime.GOARCH))
+
+	cfg := a.GetSettings()
+	var ms runtime.MemStats
+	runtime.ReadMemStats(&ms)
+	backdrop := a.windowBackdropMode
+	if backdrop == "" {
+		backdrop = "unknown"
+	}
+	leanWV2 := strings.Contains(os.Getenv("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"), "--disable-background-networking")
+	a.addLog(
+		"info",
+		"system",
+		"Application started",
+		fmt.Sprintf(
+			"v%s %s/%s go=%s cpus=%d glass=%s backdrop=%s tray=%t proxy=%s privacy=%t webview2Lean=%t memLimit=%dMB heap=%.1fMB",
+			appVersion,
+			runtime.GOOS,
+			runtime.GOARCH,
+			runtime.Version(),
+			runtime.NumCPU(),
+			cfg.GlassMode,
+			backdrop,
+			cfg.CloseToTray,
+			cfg.ProxyMode,
+			cfg.PrivacyMode,
+			leanWV2,
+			goSoftMemoryLimitBytes>>20,
+			float64(ms.HeapAlloc)/(1024*1024),
+		),
+	)
 	_, _ = a.ensureStore()
 	a.prefetchPurchasesAsync()
 }
@@ -271,9 +306,109 @@ func (a *App) shutdown() {
 		cancel()
 	}
 	a.downloadsMu.Unlock()
+	a.replaceStore(nil)
 	if a.ctxCancel != nil {
 		a.ctxCancel()
 	}
+}
+
+func closeAppStore(s appstore.AppStore) {
+	if c, ok := s.(io.Closer); ok {
+		_ = c.Close()
+	}
+}
+
+type amdCloseHookSetter interface {
+	SetAMDCloseHook(fn func(reason string))
+}
+
+type amdIdleReleaser interface {
+	ReleaseIdleAMDSession() bool
+}
+
+func (a *App) attachStoreDiagnostics(s appstore.AppStore) {
+	if s == nil {
+		return
+	}
+	if setter, ok := s.(amdCloseHookSetter); ok {
+		setter.SetAMDCloseHook(func(reason string) {
+			var ms runtime.MemStats
+			runtime.ReadMemStats(&ms)
+			a.addLog(
+				"info",
+				"system",
+				"Released Unicorn Store AMD runtime",
+				fmt.Sprintf("reason=%s heap=%.1fMB sys=%.1fMB", reason, float64(ms.HeapAlloc)/(1024*1024), float64(ms.HeapSys)/(1024*1024)),
+			)
+		})
+	}
+}
+
+func (a *App) replaceStore(next appstore.AppStore) {
+	a.mu.Lock()
+	old := a.store
+	a.store = next
+	a.mu.Unlock()
+	if old != nil && old != next {
+		closeAppStore(old)
+	}
+}
+
+func (a *App) releaseMemoryForBackground(reason string) {
+	var before runtime.MemStats
+	runtime.ReadMemStats(&before)
+
+	var amdReleased bool
+	a.mu.Lock()
+	st := a.store
+	a.mu.Unlock()
+	if releaser, ok := st.(amdIdleReleaser); ok {
+		amdReleased = releaser.ReleaseIdleAMDSession()
+	}
+
+	iconsCleared, iconBytes := a.iconHandler.Clear()
+
+	runtime.GC()
+	debug.FreeOSMemory()
+	procsTrimmed := trimProcessTreeWorkingSet()
+
+	var after runtime.MemStats
+	runtime.ReadMemStats(&after)
+	a.addLog(
+		"info",
+		"system",
+		"Released background memory",
+		fmt.Sprintf(
+			"reason=%s heap=%.1fMB->%.1fMB sys=%.1fMB->%.1fMB amdReleased=%t iconsCleared=%d(%.1fMB) procsTrimmed=%d",
+			reason,
+			float64(before.HeapAlloc)/(1024*1024),
+			float64(after.HeapAlloc)/(1024*1024),
+			float64(before.HeapSys)/(1024*1024),
+			float64(after.HeapSys)/(1024*1024),
+			amdReleased,
+			iconsCleared,
+			float64(iconBytes)/(1024*1024),
+			procsTrimmed,
+		),
+	)
+}
+
+func (a *App) releaseMemoryForBackgroundAsync(reason string) {
+	a.memTrimMu.Lock()
+	if time.Since(a.lastMemTrimAt) < 5*time.Second {
+		a.memTrimMu.Unlock()
+		return
+	}
+	a.lastMemTrimAt = time.Now()
+	a.memTrimMu.Unlock()
+
+	go func() {
+		time.Sleep(350 * time.Millisecond)
+		if a.quitting.Load() {
+			return
+		}
+		a.releaseMemoryForBackground(reason)
+	}()
 }
 
 func (a *App) emitEvent(name string, data any) {
@@ -382,12 +517,17 @@ func (a *App) ensureStore() (appstore.AppStore, error) {
 	}
 
 	a.mu.Lock()
+	var discarded appstore.AppStore
 	if a.store == nil {
 		a.store = s
 	} else {
+		discarded = s
 		s = a.store
 	}
 	a.mu.Unlock()
+	if discarded != nil {
+		closeAppStore(discarded)
+	}
 	return s, nil
 }
 
@@ -398,9 +538,41 @@ func (a *App) GetSystemInfo() SystemInfoDTO {
 	}
 }
 
+func (a *App) GetWindowBackdropMode() string {
+	if a.windowBackdropMode == "solid" || a.windowBackdropMode == "translucent" {
+		return a.windowBackdropMode
+	}
+	if a.GetSettings().GlassMode == GlassModeSolid {
+		return "solid"
+	}
+	return "translucent"
+}
+
+func (a *App) RestartApp() error {
+	exePath, err := os.Executable()
+	if err != nil {
+		return fmt.Errorf("resolve executable path: %w", err)
+	}
+	if resolved, evalErr := filepath.EvalSymlinks(exePath); evalErr == nil && resolved != "" {
+		exePath = resolved
+	}
+	cfg := a.GetSettings()
+	a.addLog("info", "system", "Restarting application", fmt.Sprintf("glass=%s backdrop=%s", cfg.GlassMode, a.GetWindowBackdropMode()))
+	if err := scheduleSelfRelaunch(exePath, os.Getpid()); err != nil {
+		a.addLog("error", "system", "Failed to schedule application restart", err.Error())
+		return err
+	}
+	go func() {
+		time.Sleep(80 * time.Millisecond)
+		a.QuitApp()
+	}()
+	return nil
+}
+
 func (a *App) WindowMinimise() {
 	if a.mainWin != nil {
 		a.mainWin.Minimise()
+		a.releaseMemoryForBackgroundAsync("window-minimise")
 	}
 }
 
@@ -431,6 +603,7 @@ func (a *App) ShowMainWindow() {
 func (a *App) HideToTray() {
 	if a.mainWin != nil {
 		a.mainWin.Hide()
+		a.releaseMemoryForBackgroundAsync("tray-hide")
 	}
 }
 
@@ -445,6 +618,7 @@ func (a *App) WindowClose() {
 	if !a.quitting.Load() && a.GetSettings().CloseToTray && a.mainWin != nil && a.tray != nil {
 		a.mainWin.Hide()
 		a.addLog("info", "system", "Minimized to system tray", "Background downloads continue running")
+		a.releaseMemoryForBackgroundAsync("tray-hide")
 		return
 	}
 	a.QuitApp()
@@ -482,19 +656,40 @@ func (a *App) UpdateSettings(next AppSettings) (AppSettings, error) {
 	}
 
 	a.mu.Lock()
-	prevLang := a.settings.Language
-	prevCloseToTray := a.settings.CloseToTray
+	prev := a.settings
 	a.settings = next
 	a.mu.Unlock()
 
 	if err := saveSettings(next); err != nil {
 		return next, err
 	}
-	if next.CloseToTray != prevCloseToTray {
+	if next.CloseToTray != prev.CloseToTray {
 		a.syncTrayState(next.CloseToTray)
-	} else if next.Language != prevLang {
+	} else if next.Language != prev.Language {
 		a.refreshTrayMenu()
 		a.refreshTrayTooltip()
+	}
+	var changes []string
+	if next.GlassMode != prev.GlassMode {
+		changes = append(changes, fmt.Sprintf("glass=%s->%s", prev.GlassMode, next.GlassMode))
+	}
+	if next.ProxyMode != prev.ProxyMode {
+		changes = append(changes, fmt.Sprintf("proxy=%s->%s", prev.ProxyMode, next.ProxyMode))
+	}
+	if next.CloseToTray != prev.CloseToTray {
+		changes = append(changes, fmt.Sprintf("tray=%t", next.CloseToTray))
+	}
+	if next.MaxConcurrentDownloads != prev.MaxConcurrentDownloads {
+		changes = append(changes, fmt.Sprintf("concurrency=%d", next.MaxConcurrentDownloads))
+	}
+	if next.PrivacyMode != prev.PrivacyMode {
+		changes = append(changes, fmt.Sprintf("privacy=%t", next.PrivacyMode))
+	}
+	if next.ShowLogs != prev.ShowLogs {
+		changes = append(changes, fmt.Sprintf("showLogs=%t", next.ShowLogs))
+	}
+	if len(changes) > 0 {
+		a.addLog("info", "system", "Updated application settings", strings.Join(changes, " "))
 	}
 	a.dispatchDownloadQueue()
 	return next, nil

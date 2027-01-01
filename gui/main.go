@@ -6,10 +6,31 @@ import (
 	"net/http"
 	"os"
 	"runtime"
+	"runtime/debug"
+	"strings"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 )
+
+const (
+	goSoftMemoryLimitBytes = 160 << 20
+	leanWebView2Args       = "--disable-background-networking --disable-component-update --disable-extensions --disable-sync --disable-default-apps --disable-features=Translate,OptimizationHints,MediaRouter --js-flags=--max-old-space-size=128"
+)
+
+func configureLeanWebView2Args() {
+	if runtime.GOOS != "windows" {
+		return
+	}
+	existing := strings.TrimSpace(os.Getenv("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"))
+	if existing == "" {
+		_ = os.Setenv("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", leanWebView2Args)
+		return
+	}
+	if !strings.Contains(existing, "--disable-background-networking") {
+		_ = os.Setenv("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", existing+" "+leanWebView2Args)
+	}
+}
 
 //go:embed all:frontend/dist
 var assets embed.FS
@@ -98,12 +119,22 @@ func buildAppMenu(wailsApp *application.App, app *App) *application.Menu {
 }
 
 func main() {
+	waitForParentExitIfRequested(os.Args[1:])
+
+	// Soft memory limit guides Go GC to promptly return freed pages to the OS
+	// after large .ipa downloads/inspections without risking OOM crashes.
+	debug.SetMemoryLimit(goSoftMemoryLimitBytes)
+
 	if !ensureWebView2Runtime() {
 		os.Exit(1)
 	}
+	configureLeanWebView2Args()
 
 	app := NewApp()
 	isWin := runtime.GOOS == "windows"
+	iconHandler := newIconHandler()
+	iconHandler.onLog = app.addLog
+	app.iconHandler = iconHandler
 
 	appIcon := appIconPNG
 	if isWin && len(appIconICO) > 0 {
@@ -126,7 +157,7 @@ func main() {
 		},
 		Assets: application.AssetOptions{
 			Handler:        application.AssetFileServerFS(assets),
-			Middleware:     iconProxyMiddleware(newIconHandler()),
+			Middleware:     iconProxyMiddleware(iconHandler),
 			DisableLogging: true,
 		},
 		Mac: application.MacOptions{
@@ -142,6 +173,23 @@ func main() {
 		wailsApp.Menu.Set(buildAppMenu(wailsApp, app))
 	}
 
+	// Option A memory optimization: in default Solid mode, skip DWM Acrylic /
+	// translucent window compositing entirely to save GPU & compositor memory.
+	initialGlass := app.GetSettings().GlassMode
+	bgType := application.BackgroundTypeTranslucent
+	bgColor := application.NewRGBA(242, 242, 247, 0)
+	macBackdrop := application.MacBackdropTranslucent
+	winBackdrop := application.Acrylic
+	if initialGlass == GlassModeSolid {
+		bgType = application.BackgroundTypeSolid
+		bgColor = application.NewRGBA(242, 242, 247, 255)
+		macBackdrop = application.MacBackdropNormal
+		winBackdrop = application.None
+		app.windowBackdropMode = "solid"
+	} else {
+		app.windowBackdropMode = "translucent"
+	}
+
 	mainWindow := wailsApp.Window.NewWithOptions(application.WebviewWindowOptions{
 		Name:               "main",
 		Title:              "ipaVault",
@@ -152,14 +200,14 @@ func main() {
 		Frameless:          isWin,
 		EnableFileDrop:     true,
 		ZoomControlEnabled: false,
-		BackgroundType:     application.BackgroundTypeTranslucent,
-		BackgroundColour:   application.NewRGBA(242, 242, 247, 0),
+		BackgroundType:     bgType,
+		BackgroundColour:   bgColor,
 		Mac: application.MacWindow{
 			TitleBar: application.MacTitleBarHiddenInset,
-			Backdrop: application.MacBackdropTranslucent,
+			Backdrop: macBackdrop,
 		},
 		Windows: application.WindowsWindow{
-			BackdropType:        application.Acrylic,
+			BackdropType:        winBackdrop,
 			Theme:               application.SystemDefault,
 			DisableMenu:         true,
 			EnableSwipeGestures: false,
@@ -177,11 +225,17 @@ func main() {
 			e.Cancel()
 			mainWindow.Hide()
 			app.addLog("info", "system", "Minimized to system tray", "Background downloads continue running")
+			app.releaseMemoryForBackgroundAsync("tray-hide")
 			return
 		}
 		e.Cancel()
 		app.quitting.Store(true)
 		go wailsApp.Quit()
+	})
+
+	// Release idle memory when the window is minimised (via titlebar, taskbar, or OS shortcut).
+	mainWindow.OnWindowEvent(events.Common.WindowMinimise, func(_ *application.WindowEvent) {
+		app.releaseMemoryForBackgroundAsync("window-minimise")
 	})
 
 	// Native OS file drop handler (.ipa -> InstallSheet, .pkg -> Package Inspector).

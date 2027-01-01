@@ -59,6 +59,8 @@ const importingBackup = ref(false);
 const fileAssoc = ref<FileAssociationStatus>({ supported: false, associated: false });
 const togglingFileAssoc = ref(false);
 const showAddSource = ref(false);
+const windowBackdropMode = ref<'solid' | 'translucent' | null>(null);
+const restartingApp = ref(false);
 
 onMounted(async () => {
   if (props.isNative) {
@@ -66,6 +68,11 @@ onMounted(async () => {
       fileAssoc.value = await wailsBridge.getIPAFileAssociation();
     } catch {
       fileAssoc.value = { supported: false, associated: false };
+    }
+    try {
+      windowBackdropMode.value = await wailsBridge.getWindowBackdropMode();
+    } catch {
+      windowBackdropMode.value = null;
     }
   }
 });
@@ -106,6 +113,32 @@ const glassModeDesc = computed(() => {
   if (glassMode.value === 'solid') return t('settings.glassModeSolidDesc');
   return t('settings.glassModeLiquidDesc');
 });
+const needsBackdropRestart = computed(() => {
+  if (!props.isNative || windowBackdropMode.value === null) return false;
+  return (glassMode.value === 'solid') !== (windowBackdropMode.value === 'solid');
+});
+
+function handleSelectGlassMode(mode: GlassMode) {
+  emit('updateSettings', { glassMode: mode });
+  if (
+    props.isNative &&
+    windowBackdropMode.value !== null &&
+    (mode === 'solid') !== (windowBackdropMode.value === 'solid')
+  ) {
+    emit('notify', t('settings.restartRequiredToast'));
+  }
+}
+
+async function handleRestartApp() {
+  if (!props.isNative || restartingApp.value) return;
+  restartingApp.value = true;
+  try {
+    await wailsBridge.restartApp();
+  } catch (err) {
+    restartingApp.value = false;
+    emit('notify', err instanceof Error ? err.message : String(err));
+  }
+}
 const proxyModeOptions: Array<{
   value: ProxyMode;
   labelKey: 'settings.proxyModeDirect' | 'settings.proxyModeSystem' | 'settings.proxyModeCustom';
@@ -326,13 +359,47 @@ async function handleImportBackup() {
               :key="opt.value"
               type="button"
               :aria-pressed="glassMode === opt.value"
-              @click="emit('updateSettings', { glassMode: opt.value })"
+              @click="handleSelectGlassMode(opt.value)"
             >
               {{ t(opt.labelKey) }}
             </button>
           </div>
           <div class="list-row__subtitle" style="margin: 0; line-height: 1.45">
             {{ glassModeDesc }}
+          </div>
+          <div
+            v-if="needsBackdropRestart"
+            role="status"
+            style="
+              display: flex;
+              align-items: center;
+              justify-content: space-between;
+              gap: 12px;
+              margin-top: 2px;
+              padding: 10px 12px;
+              border-radius: 10px;
+              background: color-mix(in srgb, var(--accent) 10%, transparent);
+              border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent);
+            "
+          >
+            <div class="list-row__subtitle" style="margin: 0; color: var(--label); line-height: 1.45">
+              {{
+                glassMode === 'solid'
+                  ? t('settings.glassRestartToSolid')
+                  : t('settings.glassRestartToTranslucent')
+              }}
+            </div>
+            <button
+              type="button"
+              class="btn btn--prominent"
+              style="flex-shrink: 0"
+              :disabled="restartingApp"
+              @click="handleRestartApp"
+            >
+              <Loader2 v-if="restartingApp" :size="14" class="spin" />
+              <RotateCcw v-else :size="14" />
+              {{ restartingApp ? t('settings.restartingBtn') : t('settings.restartNowBtn') }}
+            </button>
           </div>
         </div>
 
