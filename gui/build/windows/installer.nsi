@@ -1,4 +1,4 @@
-; ipaVault Windows Installer (NSIS Unicode, per-user install, no admin required)
+﻿; ipaVault Windows Installer (NSIS Unicode, per-user install, no admin required)
 Unicode True
 
 !include "MUI2.nsh"

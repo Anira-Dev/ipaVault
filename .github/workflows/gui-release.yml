@@ -114,7 +114,7 @@ jobs:
             choco install nsis -y --no-progress
             $makensis = "C:\Program Files (x86)\NSIS\makensis.exe"
           }
-          & $makensis "/DAPP_VERSION=$version" build/windows/installer.nsi
+          & $makensis "/INPUTCHARSET" "UTF8" "/DAPP_VERSION=$version" build/windows/installer.nsi
           Copy-Item build/bin/ipaVault-setup-windows-amd64.exe ../release-assets/ -Force
 
       - name: Upload Windows artifacts
